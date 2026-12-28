@@ -1,3 +1,4 @@
+import {reworkTugai} from './tugai-rework';
 import {WILLOW_GATE,WILLOW_LAYOUT} from './willow-route';
 import {build} from './expedition-build';
 import {EMPTY_NEST_GATE,EMPTY_NEST_LAYOUT as N,EMPTY_NEST_MASK,EMPTY_NEST_ROOM} from './empty-nest-route';
@@ -21,7 +22,7 @@ export function makeEmptyNest(splitLink=false,willowLink=false):RoomDef{
     openings.push([x,t,x,b]);
     ents.push({type:'gate',x,y:t,w:1,h:b-t+1,style:'shutter',flag:WILLOW_GATE});
   }
-  return build(EMPTY_NEST_ROOM,'Пустое гнездо',17,15,[...EMPTY_NEST_MASK],{
+  return reworkTugai(build(EMPTY_NEST_ROOM,'Пустое гнездо',17,15,[...EMPTY_NEST_MASK],{
     piers:[[1,88,1]],sealBoundaries:true,openings,
     shafts:[
       [77,22,88,27],[ll,21,lr,45],
@@ -35,5 +36,5 @@ export function makeEmptyNest(splitLink=false,willowLink=false):RoomDef{
       [19,20,11],
     ],
     blocks:[[79,43,84,43]],
-  },ents,{zone:'tugai',indoor:true,dark:.15,sceneryDensity:0,platformRating:4,puzzleRating:1});
+  },ents,{zone:'tugai',indoor:true,dark:.15,sceneryDensity:0,platformRating:4,puzzleRating:1}));
 }

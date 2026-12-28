@@ -1,3 +1,4 @@
+import {cliffGaugeBackOrder} from './entities/riverbank';
 import {expeditionLegacyTravelReady} from '../story/expedition-legacy-travel';
 import {neonEndPair,neonEndTraversal,neonEndCrossing,neonEndTravelReady,neonEndLinked} from '../story/expedition-neon-end-route';
 import {RIM_NEON_END_ROOM,isAuthoredRimNeonEnd} from '../world/neon-rim-end-route';
@@ -463,7 +464,8 @@ import { RELIEF_WINCH_ROOM,reliefWinchCheckpoint } from '../world/expedition-rel
 import { RELIEF_LEDGE_ROOM,reliefLedgeCheckpoint } from '../world/expedition-relief-ledge';
 import { HOOK_SHRINE_ROOM, hookShrineCheckpoint } from '../world/expedition-hook-shrine';
 import { isAuthoredWindLedge, WIND_LEDGE_ROOM, windLedgeCheckpoint, windLedgeWind } from '../world/expedition-wind-ledge';
-import { ICE_GULLY_ROOM, iceGullyCheckpoint } from '../world/expedition-ice-gully';
+import { WATCH_ROUTE as GULLY_WATCH } from '../world/pamir-watch-route';
+import { ICE_GULLY_ROOM, iceGullyCheckpoint,gullyReliefMounted,gullyReliefDraft } from '../world/expedition-ice-gully';
 import { watchGullyPasses, watchGullyRule } from '../world/watch-gully-seam';
 import { WATCH_BOARD_ROOM, watchBoardCheckpoint } from '../world/expedition-watch-board';
 import { TURN_PLATFORM_ROOM, turnPlatformCheckpoint } from '../world/expedition-turn-platform';
@@ -516,7 +518,8 @@ import { stairArchitecture } from '../gfx/expedition-stair';
 import { watchArchitecture } from '../gfx/expedition-watch';
 import { drawYardBore, yardArchitecture } from '../gfx/expedition-yard';
 import { frescoHallArchitecture } from '../gfx/expedition-frescoes';
-import { hallArchitecture } from '../gfx/expedition-hall';
+import { hasMasonsRest,MASONS_LID,masonsTreadVeils,masonsWallRestoreAllowed,strikesMasonsLid } from '../world/expedition-hall';
+import { drawMasonsRestTerrain,hallArchitecture } from '../gfx/expedition-hall';
 import { shrineArchitecture } from '../gfx/expedition-shrine';
 import { courtArchitecture } from '../gfx/expedition-court';
 import { templeArchitecture } from '../gfx/expedition-temple';
@@ -662,10 +665,11 @@ function bakeCached(def: RoomDef, map: Tilemap, back: Uint8Array | null, seed: n
   const showVoid = expedition && !atlas && isAuthoredCrystal(def);
   const quietVeil=expedition&&!atlas&&!rush&&id===FANN_ROOTS_ROOM&&underDropSeamKey(def,getRoom(UNDER_DROP_ROOM))
     ?ROOTS_DROP_FACE:undefined;
+  const masonsVeils=expedition&&!atlas&&!rush?masonsTreadVeils(def):undefined;
   let h = 0x811c9dc5;
   for (let i = 0; i < map.data.length; i++) h = Math.imul(h ^ map.data[i]!, 0x01000193);
   if (back) for (let i = 0; i < back.length; i++) h = Math.imul(h ^ (back[i]! + 7), 0x01000193);
-  const key = `${worldRevision}:${id}:${zone}:${seed}:${scenery?.seed ?? '-'}:${sceneryDensity ?? 1}:${scenery?.manualKey ?? '-'}:${map.w}x${map.h}:${back ? 1 : 0}:${h >>> 0}:${showVoid ? 'cutout' : '-'}${quietVeil?':quiet-drop':''}${wetSpikeVisuals?':wet-teeth':''}`;
+  const key = `${worldRevision}:${id}:${zone}:${seed}:${scenery?.seed ?? '-'}:${sceneryDensity ?? 1}:${scenery?.manualKey ?? '-'}:${map.w}x${map.h}:${back ? 1 : 0}:${h >>> 0}:${showVoid ? 'cutout' : '-'}${quietVeil?':quiet-drop':''}${wetSpikeVisuals?':wet-teeth':''}${masonsVeils?':masons-veil':''}`;
   const hit = BAKED.get(key);
   if (hit) return hit;
   // Резерв по оценке пика: холсты + временные ImageData + два Uint16-поля расстояний.
@@ -674,7 +678,7 @@ function bakeCached(def: RoomDef, map: Tilemap, back: Uint8Array | null, seed: n
   const mine = isFannMine(id);
   const distances = (map.pw + TILE * 2) * (map.ph + TILE * 2) * 4 + (mine ? map.pw * map.ph * 2 : 0);
   BAKED.prepare(pixels * 2 + distances);
-  const layers = bakeRoom(map, zone, back, seed, scenery, mine,quietVeil,wetSpikeVisuals);
+  const layers = bakeRoom(map, zone, back, seed, scenery, mine,quietVeil,wetSpikeVisuals,masonsVeils);
   // The classic painter uses fixed local beams in this room. The authored
   // mine bakes the new supports from its own geometry instead.
   if (!(expedition && (isAuthoredFannAscent(def) || isAuthoredFannGallery(def) || (!atlas && (isAuthoredFannEcho(def) || isAuthoredFannWell(def) || isAuthoredFannDark(def) || isAuthoredFannDrain(def)))))) paintFannMine(layers, id, map);
@@ -932,6 +936,9 @@ export class Play implements Scene, PlayerHost {
     return out;
   }
   wind(): number {
+    if(expedition&&!atlas&&!this.rush&&this.def&&gullyReliefMounted(this.def))
+      return gullyReliefDraft(this.player.cx,this.player.cy,this.time,(this.save.flags[GULLY_WATCH.clear]??0)>0)*
+        (amuletOn(this,'anchor')?WIND_ANCHOR:1);
     if(expedition&&!atlas&&!this.rush&&this.def&&isAuthoredRimNeonRoad(this.def))return rimNeonRoadWind(this.player.cx,this.player.cy,this.time)*(amuletOn(this,'anchor')?WIND_ANCHOR:1);
     if(expedition&&!atlas&&!this.rush&&this.def&&isAuthoredRimWindRoad(this.def))return (rimWindRoadWind(this.player.cx,this.player.cy,this.time)+(this.windCacheSeam?windCacheWind(this.player.cx,this.player.cy,this.time):0))*(amuletOn(this,'anchor')?WIND_ANCHOR:1);
     if(expedition&&!atlas&&!this.rush&&this.def&&isAuthoredPamirCopper(this.def))return pamirCopperWind(this.player.cx,this.player.cy,this.time)*(amuletOn(this,'anchor')?WIND_ANCHOR:1);
@@ -1913,6 +1920,10 @@ export class Play implements Scene, PlayerHost {
     for (const k of this.save.collected) {
       if (!k.startsWith(`wall:${id}:`)) continue;
       const [bx, by] = k.slice(k.lastIndexOf(':') + 1).split(',').map(Number) as [number, number];
+      // For the new Hall slab, only the three canonical wall identities
+      // can restore a broken group. Older unrelated wall keys keep their
+      // existing migration behaviour.
+      if(!masonsWallRestoreAllowed(def,k,bx,by))continue;
       const stack: [number, number][] = [[bx, by]];
       for (let n = 0; stack.length && n < 256; n++) {
         const [x, y] = stack.pop()!;
@@ -3467,6 +3478,10 @@ export class Play implements Scene, PlayerHost {
   }
 
   breakWall(tx: number, ty: number): void {
+    // Raking a sword sideways while traversing the old shared Hall must not
+    // open the quarry hatch. Purely optional: no world gate or ability changes.
+    if(expedition&&!atlas&&!this.rush&&ty===MASONS_LID.y&&tx>=MASONS_LID.left&&tx<=MASONS_LID.right&&
+      hasMasonsRest(this.def)&&!strikesMasonsLid(this.attack?.dir,this.player.onGround,this.player.bottom,ty*TILE))return;
     const seal = this.sealAt(tx, ty);
     const campSeal=expedition&&!atlas&&!this.rush&&isAuthoredPamirCamp(this.def)&&
       seal?.x===CAMP_LEDGE_SEAL.x&&seal.y===CAMP_LEDGE_SEAL.y;
@@ -4226,7 +4241,7 @@ export class Play implements Scene, PlayerHost {
     this.copperDrawView=amuletOn(this,COPPER_GLINT_ID)&&!this.disposablePreview&&getRoom(this.def.id)===this.def
       ?{x:fcx,y:fcy,w:viewW,h:viewH}:null;
     // убитые и подобранные уходят из списка раз в полсекунды, а с экрана — сразу
-    for (const e of this.ents) {
+    for (const e of cliffGaugeBackOrder(this)) {
       if (e.z >= 0 || e.dead) continue;
       e.render(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
     }
@@ -4269,6 +4284,11 @@ export class Play implements Scene, PlayerHost {
           keepRootsDropVeil(ctx,this.layers.fake,this.player.body,camX,camY);
       }
     }
+    // The real edges inside this fully veiled niche are cut stone, not
+    // deep-mass ornament. Draw only after true entry, before normal
+    // fog and lighting: its floor can be read without glowing outside.
+    if(expedition&&!atlas&&!this.rush&&this.def.id==='r_hall1')
+      drawMasonsRestTerrain(ctx,this.def,this.map,this.player.body,this.fakeAlpha,camX,camY);
     // Маскировка тайника получает тот же туман, что обычная стена: проём не выдаёт себя пятном.
     if (!fogBack) drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);
     this.parts.render(ctx, camX, camY, false);

@@ -1,3 +1,4 @@
+import {spawnTugaiRework} from './entities/tugai-rework';
 import {NeonEndSavePoint,neonEndMounted} from './entities/rim-neon-end';
 import {NeonEndKeeper,neonEndKeeperMounted} from './entities/rim-neon-end-keeper';
 import {RIM_NEON_END_ROOM,RIM_NEON_END_LAYOUT as NE241} from '../world/neon-rim-end-route';
@@ -247,7 +248,8 @@ import { isAuthoredReedSea } from '../world/expedition-reed-sea';
 import { PostBasket,PostBasketLever } from './entities/post-basket';
 import { isAuthoredPostBasket } from '../world/expedition-post-basket';
 import { WatchGullyFlap } from './entities/watch-gully-flap';
-import { isAuthoredIceGully } from '../world/expedition-ice-gully';
+import { GullyReliefVent } from './entities/gully-relief-vent';
+import { GULLY_VENTS,gullyReliefMounted,isAuthoredIceGully } from '../world/expedition-ice-gully';
 import { isAuthoredTurnPlatform } from '../world/expedition-turn-platform';
 import { TurnDeck, TurnPedal } from './entities/turn-platform';
 import { isAuthoredFabricSail } from '../world/expedition-fabric-sail';
@@ -271,6 +273,8 @@ import { isAuthoredUpperPier,UPPER_PIER_NET } from '../world/expedition-upper-pi
 import { UpperPierCrane } from './entities/upper-pier-crane';
 import { WaterGaugeRope } from './entities/water-gauge-rope';
 import { FannSaltCage, FannSaltCall } from './entities/fann-salt-lift';
+import { BELLOWS_HAUL,isAuthoredFannBellows } from '../world/fann-bellows';
+import { BellowsHaul,BellowsHaulRail } from './entities/bellows-haul';
 import { FannBellows } from './entities/fann-bellows';
 /** Фабрика сущностей по описанию из данных комнаты. */
 import { TILE } from '../config';
@@ -295,6 +299,7 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     return p.save.collected.includes(key) ? null : key;
   };
   switch (def.type) {
+    case 'tugaiRework': return expedition&&!atlas&&!p.rush?spawnTugaiRework(p,def.part,x,y):null;
     case 'rimShiftCacheSeam':
       return expedition&&!atlas&&!p.rush&&x===SC.control[0]&&y===SC.control[1]&&p.def.ents?.filter(e=>e.type==='rimShiftCacheSeam').length===1&&shiftCacheSeamMounted(p)?new RimShiftCacheSeam():null;
     case 'rimShiftCacheClaim':
@@ -841,6 +846,9 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'fannSaltCall':
       return expedition && !atlas && isAuthoredFannSaltLift(p.def)
         ? new FannSaltCall(x,y,def.dock === 2 ? 2 : def.dock === 1 ? 1 : 0,def.brake === true) : null;
+    case 'bellowsHaulRail':
+      return expedition&&!atlas&&!p.rush&&isAuthoredFannBellows(p.def)&&
+        x===BELLOWS_HAUL[0].x&&y===BELLOWS_HAUL[0].y?new BellowsHaulRail(x,y):null;
     case 'fannBellows':
       return expedition && !atlas && p.def.id === 'k_bellows' && (def.part === 'left' || def.part === 'right' || def.part === 'tank')
         ? new FannBellows(x,y,num(def.w,3),def.part) : null;
@@ -855,6 +863,9 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return expedition && !atlas && isAuthoredTurnPlatform(p.def) ? new TurnPedal(x,y,def.boardLink===true) : null;
     case 'turnDeck':
       return expedition && !atlas && isAuthoredTurnPlatform(p.def) ? new TurnDeck(p,x,y,num(def.w,8)) : null;
+    case 'gullyReliefVent':
+      return expedition&&!atlas&&!p.rush&&gullyReliefMounted(p.def)&&GULLY_VENTS.some(([tx,ty])=>tx===x&&ty===y)
+        ?new GullyReliefVent(x,y):null;
     case 'watchGullyFlap':
       return expedition&&!atlas&&isAuthoredIceGully(p.def) ? new WatchGullyFlap(x,y) : null;
     case 'start':
@@ -1076,6 +1087,12 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'rocks':
       return new RockSpawner(x, y, num(def.w, 6), num(def.every, 90), str(def.stopFlag, '') || null);
     case 'platform': {
+      if(def.bellowsHaul===true){
+        const track=BELLOWS_HAUL.find(a=>a.x===x&&a.y===y&&a.w===def.w&&a.dx===def.dx&&
+          a.period===def.period&&(def.dy===undefined||def.dy===0));
+        return expedition&&!atlas&&!p.rush&&isAuthoredFannBellows(p.def)&&track
+          ?new BellowsHaul(p,x,y,track.w,track.dx,0,track.period):null;
+      }
       if(def.liftResonance===true){
         const lift=RESONANCE_LIFT_LAYOUT.lift;
         return expedition&&!atlas&&!p.rush&&isAuthoredResonanceLift(p.def)&&x===lift.x&&y===lift.y&&

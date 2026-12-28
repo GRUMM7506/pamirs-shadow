@@ -600,3 +600,246 @@ test('Каменные весы: снять настоящий тормоз, д�
   expect(await raw(page)).toBe(earned);
   await j.snap(info,'scale-physical-return-into-salt-shaft');
 });
+
+// R14 dynamics pilot browser QA. Appended to e2e/expedition-fann-bellows.spec.ts.
+// Existing journey, raw, feet, siphonWest, enter, net, launch and climbEast helpers are used unmodified.
+type HaulDir='left'|'right';
+const dryFloor=26*16;
+async function haulRead(page:Page){
+  return page.evaluate(()=>{
+    const g=(window as unknown as W).__game,p=g.scene as Play,q=p.player;
+    const carts=p.ents.filter(e=>'dxT'in e&&'ox'in e&&'solid'in e&&
+      (e.ox===105*16||e.ox===185*16)&&e.y===24*16&&e.w===64)
+      .map(e=>{
+        const c=e as unknown as {ox:number;x:number;y:number;w:number;t:number;dxT:number;solid:{x:number;y:number;w:number;h:number;oneWay:boolean;active:boolean}};
+        return {ox:c.ox,x:c.x,y:c.y,w:c.w,t:c.t,dxT:c.dxT,solid:{...c.solid}};
+      }).sort((a,b)=>a.ox-b.ox);
+    return {carts,x:q.cx,px:q.x,w:q.body.w,feet:q.bottom,ground:q.body.onGround(p.map),dx:q.platformDx,
+      frame:p.roomTime,room:p.def.id,wet:q.inWater,hp:p.hp,deaths:p.save.deaths,device:g.input.device};
+  });
+}
+type HaulRead=Awaited<ReturnType<typeof haulRead>>;
+function cartContact(s:HaulRead,i:number){
+  const c=s.carts[i];
+  return !!c&&c.solid.active&&s.feet===c.y&&s.px+s.w>c.x&&s.px<c.x+c.w&&s.ground;
+}
+async function prepareHaul(page:Page,j:J,dir:HaulDir){
+  const origin=dir==='right'?107:187;
+  await j.tick(12);await j.walk(origin,.12);await j.tick(12);
+  const seen=await haulRead(page);
+  expect(seen).toMatchObject({room:bellows,feet:dryFloor,hp:5,deaths:0,ground:true,wet:false});
+  expect(Math.abs(seen.x-origin*16)).toBeLessThan(4);
+  expect(seen.carts.map(c=>({ox:c.ox,w:c.w,dx:c.dxT,active:c.solid.active,oneWay:c.solid.oneWay})))
+    .toEqual([{ox:105*16,w:64,dx:35,active:true,oneWay:true},{ox:185*16,w:64,dx:-38,active:true,oneWay:true}]);
+  expect(seen.carts[0]!.t).toBe(seen.carts[1]!.t);
+  const wait=(300-seen.carts[0]!.t%300)%300;
+  if(wait)await j.tick(wait);
+  const s=await haulRead(page);
+  expect(s.carts.map(c=>c.t%300)).toEqual([0,0]);
+  expect(s.carts.map(c=>c.x)).toEqual([105*16,185*16]);
+  expect(s.x).toBe(seen.x);
+  return {s,wait};
+}
+async function dryHaul(page:Page,j:J,dir:HaulDir){
+  const {s}=await prepareHaul(page,j,dir);
+  const end=(dir==='right'?187:107)*16,sign=dir==='right'?1:-1;
+  const k=dir==='right'?right:left;
+  await page.keyboard.down(k);
+  let ticks:number;
+  try{
+    ticks=await page.evaluate(({end,sign})=>{
+      const g=(window as unknown as W).__game,p=g.scene as Play;
+      let t=0;
+      while((end-p.player.cx)*sign>0&&t<620){
+        g.update();t++;
+        if(p.def.id!=='k_bellows'||p.hp!==5||p.player.inWater||p.player.bottom!==26*16)
+          throw new Error('dry haul did not stay on the old continuous floor');
+      }
+      return t;
+    },{end,sign});
+  }finally{await page.keyboard.up(k);}
+  const final=await haulRead(page);
+  expect((end-final.x)*sign).toBeLessThanOrEqual(0);
+  expect(final.frame-s.frame).toBe(ticks);
+  expect(ticks).toBeGreaterThan(530);expect(ticks).toBeLessThan(590);
+  return ticks;
+}
+async function relayHaul(page:Page,j:J,dir:HaulDir,miss:boolean,phone=false,info?:TestInfo){
+  const {s,wait}=await prepareHaul(page,j,dir);
+  const a=dir==='right'?0:1,b=1-a,sign=dir==='right'?1:-1;
+  const end=(dir==='right'?187:107)*16,move=dir==='right'?right:left;
+  const touch=phone?new FannTouch(page,await page.context().newCDPSession(page)):null;
+  const keys=new Set<string>();
+  const apply=async(want:string[])=>{
+    if(want.length===keys.size&&want.every(k=>keys.has(k)))return;
+    if(touch){
+      // Only end a gesture actually established by the previous apply.
+      // The pointer-up events clear native touchMask before the next fingers.
+      if(keys.size)await touch.releaseAtNextFrame();
+      await page.waitForFunction(()=>(window as unknown as FannWindow).__game.input.touchMask===0);
+      if(want.includes(move))await touch.stick(sign*45,0);
+      if(want.includes(jump))await touch.button('jump');
+      if(want.length)await touch.mask((want.includes(move)?(sign<0?BIT.left:BIT.right):0)|(want.includes(jump)?BIT.jump:0));
+    }else{
+      for(const k of keys)if(!want.includes(k))await page.keyboard.up(k);
+      for(const k of want)if(!keys.has(k))await page.keyboard.down(k);
+    }
+    keys.clear();for(const k of want)keys.add(k);
+  };
+  let current=s,first=false,second=false,movingFirst=false,movingSecond=false,caught=false,t=0;
+  const step=async(want:string[])=>{
+    await apply(want);
+    // A real fixed game tick: Play and native Input update in their normal order.
+    await j.tick(1);current=await haulRead(page);
+    if(current.room!==bellows||current.hp!==5||current.wet||current.deaths!==0)throw Error('haul interrupted '+JSON.stringify(current));
+    if(phone&&want.length)expect(current.device).toBe('touch');
+  };
+  const auditStart=phone?await page.evaluate(()=>(window as unknown as FannWindow).__fannTouchAudit.keyboard):0;
+  try{
+    for(;t<440&&(end-current.x)*sign>0;t++){
+      const want:string[]=[];
+      if(t<20)want.push(jump);
+      const c=current.carts[a]!;
+      const target=dir==='right'?c.x+c.w-4:c.x+4;
+      if(t>72&&t<142&&(target-current.x)*sign>0)want.push(move);
+      if(t>=142&&t<172){if(!miss)want.push(jump);want.push(move);}
+      if(t>172&&!second)want.push(move);
+      if(cartContact(current,b)&&t>245&&(end-current.x)*sign<85)want.push(move);
+      await step(want);
+      if(info&&t===150)await j.snap(info,'haul-transfer-'+dir+(phone?'-touch-low':'-keyboard')+(miss?'-miss':''));
+      if(t>20&&cartContact(current,a)){first=true;if(current.dx!==0)movingFirst=true;}
+      if(t>143&&cartContact(current,b)){second=true;if(current.dx!==0)movingSecond=true;}
+      if(miss&&t>162&&current.feet===dryFloor){caught=true;break;}
+    }
+    expect(first).toBe(true);expect(movingFirst).toBe(true);
+    if(miss){
+      expect(caught).toBe(true);
+      expect(second).toBe(false);
+      const start=current.x;
+      for(let i=0;i<7;i++)await step([move]);
+      expect((current.x-start)*sign).toBeGreaterThan(4);
+      for(let i=0;i<360&&(end-current.x)*sign>0;i++)await step([move]);
+      expect(current.feet).toBe(dryFloor);
+    }else{
+      expect(second).toBe(true);expect(movingSecond).toBe(true);
+      expect(t).toBeLessThan(350);
+    }
+    expect((end-current.x)*sign).toBeLessThanOrEqual(0);
+    expect(current.carts.map(c=>c.t%300)[0]).toBe(current.carts.map(c=>c.t%300)[1]);
+    if(phone){
+      const audit=await page.evaluate(()=>(window as unknown as FannWindow).__fannTouchAudit);
+      expect(audit.keyboard).toBe(auditStart);expect(audit.synthetic).toBe(0);
+      expect(audit.maxActive).toBeGreaterThanOrEqual(2);
+    }
+    return {ticks:current.frame-s.frame,wait,end:current};
+  }finally{await apply([]);}
+}
+
+// Unlike prepareHaul, use the exact phase left behind by genuine play.
+// Sample the cart's approach while the hero is already walking, never freeze,
+// reposition, phase-align, or wait for a boarding window.
+async function unalignedFloorFallback(page:Page,j:J,info:TestInfo){
+  const start=await haulRead(page),east=start.carts[1]!;
+  expect(start).toMatchObject({room:bellows,feet:dryFloor,hp:5,deaths:0,ground:true,wet:false});
+  expect(Math.abs(start.x-187*16)).toBeLessThan(8);
+  expect(east.t%300).toBeGreaterThan(24);expect(east.t%300).toBeLessThan(276);
+  expect(east.x+east.w).toBeLessThan(start.x-6*16); // the departure cart is genuinely away
+  const advance=async(dir:HaulDir,sampleApproach:boolean)=>{
+    const move=dir==='left'?left:right,sign=dir==='left'?-1:1,end=(dir==='left'?107:187)*16;
+    await page.keyboard.down(move);
+    try{
+      const walk=async(stopForApproach:boolean)=>page.evaluate(({sign,end,stopForApproach})=>{
+        const g=(window as unknown as W).__game,p=g.scene as Play,q=p.player;
+        const east=p.ents.find(e=>'ox' in e&&e.ox===185*16&&'solid' in e);
+        if(!east)throw new Error('right haul cart missing');
+        let t=0,advanceAt24:number|null=null,approach:null|{x:number;previousCartX:number;cartX:number;gap:number;phase:number}=null;
+        const from=q.cx;
+        while((end-q.cx)*sign>0&&t<650){
+          const cartX=east.x;
+          g.update();t++;
+          if(p.def.id!=='k_bellows'||p.hp!==5||p.save.deaths!==0||q.inWater||q.bottom!==26*16)
+            throw new Error('floor fallback was blocked or unsafe');
+          if(t===24)advanceAt24=(q.cx-from)*sign;
+          const gap=q.cx-(east.x+east.w/2);
+          // The cart is actively approaching from in front, within the normal
+          // camera view. Capture this frame rather than staging a static dock.
+          if(stopForApproach&&t>24&&east.x>cartX&&gap>=2*16&&gap<=6*16){
+            approach={x:q.cx,previousCartX:cartX,cartX:east.x,gap,phase:east.t%300};break;
+          }
+        }
+        return {ticks:t,advanceAt24,approach,x:q.cx,frame:p.roomTime};
+      },{sign,end,stopForApproach});
+      const first=await walk(sampleApproach);
+      expect(first.advanceAt24).not.toBeNull();
+      expect(first.advanceAt24!).toBeGreaterThan(0); // no waiting for the schedule
+      if(sampleApproach){
+        expect(first.approach).not.toBeNull();
+        expect(first.approach!.cartX).toBeGreaterThan(first.approach!.previousCartX);
+        await j.snap(info,'haul-unaligned-approaching-cart-safe-lower-road');
+        const rest=await walk(false);
+        expect((end-rest.x)*sign).toBeLessThanOrEqual(0);
+        return {first,rest,ticks:first.ticks+rest.ticks};
+      }
+      expect((end-first.x)*sign).toBeLessThanOrEqual(0);
+      return {first,rest:null,ticks:first.ticks};
+    }finally{await page.keyboard.up(move);}
+  };
+  const west=await advance('left',true);
+  expect(west.first.approach).not.toBeNull();
+  const back=await advance('right',false);
+  const final=await haulRead(page);
+  expect(final.frame-start.frame).toBe(west.ticks+back.ticks); // all time was real movement
+  expect(final).toMatchObject({room:bellows,feet:dryFloor,hp:5,deaths:0,ground:true,wet:false});
+  expect(Math.abs(final.x-187*16)).toBeLessThan(8);
+  return {start,west,back,final};
+}
+
+async function floorFromHaul(j:J){
+  await j.tick(15);
+  if((await j.read()).y===24)await j.keys([down,jump],1,24);
+  await j.tick(12);
+  await feet(j,bellows,26);
+}
+
+test('Haul relay: real Siphon entry, dry baseline, moving transfer both ways, missed transfer and real return',async({page},info)=>{
+  test.setTimeout(420000);
+  const j=await journey(page);
+  const before=await raw(page);
+  await siphonWest(page,j);await enter(j);await net(j);await launch(page,j);
+  const dryTicks=await dryHaul(page,j,'left');
+  const east=await relayHaul(page,j,'right',false,false,info);
+  expect(east.ticks).toBeLessThan(dryTicks);
+  await j.snap(info,'haul-east-completed-real-moving-rides');
+  await floorFromHaul(j);
+  const west=await relayHaul(page,j,'left',false,false,info);
+  expect(west.ticks).toBeLessThan(dryTicks);
+  await j.snap(info,'haul-west-completed-real-moving-rides');
+  await floorFromHaul(j);
+  const miss=await relayHaul(page,j,'right',true,false,info);
+  expect(miss.end.feet).toBe(dryFloor);
+  const unaligned=await unalignedFloorFallback(page,j,info);
+  await j.walk(201.5,.18);await net(j);await climbEast(page,j);await leave(j);
+  expect(await raw(page)).toBe(before);
+  await j.boot();expect((await j.read()).room).toBe(siphon);
+  expect(await raw(page)).toBe(before);
+  // Numbers describe timed dock-to-dock travel separately from actual schedule waiting.
+  await writeFile(info.outputPath('haul-state.json'),JSON.stringify({dryTicks,east,west,miss,unaligned},null,2));
+});
+
+test.describe('Haul relay trusted touch',()=>{
+  test.use({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1});
+  test('real touch travel and jump with low graphics after physical Siphon approach',async({page},info)=>{
+    test.setTimeout(300000);
+    await auditTouches(page);
+    await page.addInitScript(()=>localStorage.setItem('expedition4:pamir_shadow_settings',JSON.stringify({lang:'ru',quality:1,music:0,sfx:0})));
+    const j=await journey(page);
+    const initial=await raw(page);
+    // Fixed-step keyboard staging only for the long unchanged Siphon route.
+    // From first boarding through transfer to final arrival, every input is real touch.
+    await siphonWest(page,j);await enter(j);await net(j);await launch(page,j);
+    const transit=await relayHaul(page,j,'left',false,true,info);
+    expect(transit.ticks).toBeLessThan(350);
+    await j.snap(info,'haul-rotated-touch-low-dock');
+    expect(await raw(page)).toBe(initial);
+  });
+});

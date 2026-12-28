@@ -8,6 +8,7 @@ import type { Play } from '../src/game/play';
 import type { Loop } from '../src/engine/loop';
 import type { Title } from '../src/ui/title';
 import type { WaterGaugeRope } from '../src/game/entities/water-gauge-rope';
+import { auditTouches,FannTouch,type FannWindow } from './fann-input';
 
 test.use({serviceWorkers:'block'});
 type W=Window & {__game:Game;__loop:Loop};
@@ -16,14 +17,14 @@ const lift='design:lift', west='design:west';
 const right='ArrowRight',left='ArrowLeft',up='ArrowUp',down='ArrowDown',jump='Space';
 const originals={coins:73,collected:['coins:k_root:31,14'],abilities:['dash','wall','pogo','light','swim','double'],bosses:['nahang','bronze','dark']};
 
-async function boot(page:Page, room=scale, brake=1, lifted=0,lowered=0, extra:{abilities?:string[];visited?:string[];bosses?:string[];sfx?:number;flags?:Record<string,number>}={}) {
+async function boot(page:Page, room=scale, brake=1, lifted=0,lowered=0, extra:{abilities?:string[];visited?:string[];bosses?:string[];sfx?:number;flags?:Record<string,number>;amulets?:string[];equipped?:string[];quality?:number}={}) {
   await page.addInitScript(({slot,room,brake,lifted,lowered,originals,lift,west,extra})=>{
     let loop:Loop;
     Object.defineProperty(window,'__loop',{configurable:true,get:()=>loop,set(v:Loop){loop=v;v.stop();}});
     localStorage.setItem('expedition4:pamir_shadow_last','0');
-    localStorage.setItem('expedition4:pamir_shadow_settings',JSON.stringify({lang:'ru',sfx:extra.sfx??0,music:0}));
+    localStorage.setItem('expedition4:pamir_shadow_settings',JSON.stringify({lang:'ru',sfx:extra.sfx??0,music:0,...(extra.quality!==undefined?{quality:extra.quality}:{})}));
     if(!localStorage.getItem(slot))localStorage.setItem(slot,JSON.stringify({
-      version:3,room,saveId:room,...originals,abilities:extra.abilities??originals.abilities,bosses:extra.bosses??originals.bosses,difficulty:'normal',amulets:[],equipped:[],visited:['l_cave','r_sogd_names',room,...(extra.visited??[])],
+      version:3,room,saveId:room,...originals,abilities:extra.abilities??originals.abilities,bosses:extra.bosses??originals.bosses,difficulty:'normal',amulets:extra.amulets??[],equipped:extra.equipped??[],visited:['l_cave','r_sogd_names',room,...(extra.visited??[])],
       flags:{'sogd_public:open':1,r_threshold_witnessed:1,'crypt:open':1,r_sogd_shutters:1,
         fann_echo_addressed:1,[lift]:brake,[west]:lifted,...(lowered ? {'design:net':lowered} : {}),...extra.flags},
     }));
@@ -649,7 +650,12 @@ test('Козырёк: обе пары дверей, три окна, канат 
   await goUp(143);await feet(j,beach,51);await goUp(123);await feet(j,beach,49);
   await goUp(72);await j.walk(70.6);await feet(j,beach,45);
   await j.keys([left,jump],14);await j.keys([left],1);await j.keys([left,'KeyC'],10);await j.keys([left],21,35);
-  await feet(j,beach,47);await goUp(16);await j.walk(2.5);
+  // The completed Horn shaft has a real catch tread on x61..64 at row 44.
+  // The return dash lands above the old row-47 shore, rather than inside it.
+  await feet(j,beach,44);
+  const catchStep=await j.read();expect(catchStep.x).toBeGreaterThan(60);expect(catchStep.x).toBeLessThan(65);
+  await j.walk(59.5);await j.tick(15);await feet(j,beach,47);
+  await goUp(16);await j.walk(2.5);
   await until(j,left,s=>s.room===pier);await j.tick(15);await feet(j,pier,28);
   await j.snapshot(info,'054-native-return-to-crown');
   expect(await j.raw()).toEqual(opened);
@@ -3538,3 +3544,213 @@ test('Край тугаёв: звёздный прыжок и поддельны
   await j.keys([right],45,14);await feet(j,edge081,11);
   expect(await j.raw()).toEqual(before);
 });
+
+// Watch Gully dynamic pilot: tests-only, actual Play/Input with old route fixtures.
+const gullyPilot='p_watch_gully',boardPilot='p_watch_board',windyPilot='p_wind',pinPilot='p_watch_route_clear';
+type GullyDir='left'|'right';
+async function gullyState(page:Page){
+  return page.evaluate(()=>{
+    const g=(window as unknown as W).__game,p=g.scene as Play,q=p.player;
+    return {room:p.def.id,x:q.cx/16,f:q.bottom/16,g:q.onGround,wind:p.wind(),
+      phase:p.time%248,time:p.time,wet:q.inWater,hp:p.hp,deaths:p.save.deaths,device:g.input.device,
+      abilities:[...p.save.abilities],flags:{...p.save.flags},equipped:[...p.save.equipped],
+      vents:p.ents.filter(e=>e.x===96*16&&e.y===4*16||e.x===80*16&&e.y===4*16).length,
+      roof:[73,74,75,76].map(x=>p.map.get(x,0))};
+  });
+}
+async function enterGullyPilot(j:J){
+  await feet(j,boardPilot,28);
+  await j.walk(2.5);expect(await j.preview()).toBe(gullyPilot);
+  await until(j,left,s=>s.room===gullyPilot);await j.tick(14);await feet(j,gullyPilot,11);
+}
+async function leaveGullyPilot(j:J){
+  await j.walk(117.5,.22);expect(await j.preview()).toBe(boardPilot);
+  await until(j,right,s=>s.room===boardPilot);await j.tick(14);await feet(j,boardPilot,28);
+}
+async function stageGullyPilot(page:Page,j:J,dir:GullyDir,phase:number){
+  const start=dir==='left'?100.5:55;
+  await j.tick(12);await j.walk(start,.14);await j.tick(12);
+  const settled=await gullyState(page);
+  expect(settled).toMatchObject({room:gullyPilot,f:11,g:true,wet:false,hp:5,deaths:0,wind:0,vents:2,roof:[1,1,1,1]});
+  expect(Math.abs(settled.x-start)).toBeLessThan(.25);
+  const wait=(phase-settled.phase+248)%248;
+  await j.tick(wait);
+  const s=await gullyState(page);
+  expect(s.phase).toBe(phase);expect(s.x).toBe(settled.x);
+  return s;
+}
+async function dryGullyPilot(page:Page,j:J,dir:GullyDir,phase:number){
+  const before=await stageGullyPilot(page,j,dir,phase);
+  const end=dir==='left'?55:100.5,sign=dir==='left'?-1:1,move=dir==='left'?left:right;
+  await page.keyboard.down(move);
+  let ticks:number;
+  try{
+    ticks=await page.evaluate(({end,sign})=>{
+      const g=(window as unknown as W).__game,p=g.scene as Play;
+      let n=0;
+      while((end-p.player.cx/16)*sign>0&&n<380){
+        g.update();n++;
+        if(p.def.id!=='p_watch_gully'||p.player.bottom!==11*16||p.wind()!==0||p.player.inWater||p.hp!==5||p.save.deaths!==0)
+          throw Error('the old lower path lost dry sheltered movement');
+      }
+      return n;
+    },{end,sign});
+  }finally{await page.keyboard.up(move);}
+  const final=await gullyState(page);
+  expect((end-final.x)*sign).toBeLessThanOrEqual(0);
+  expect(final.time-before.time).toBe(ticks);
+  expect(ticks).toBeGreaterThan(310);expect(ticks).toBeLessThan(330);
+  return ticks;
+}
+async function highGullyPilot(page:Page,j:J,phase:number,miss=false,phone=false,info?:TestInfo,label=''){
+  const start=await stageGullyPilot(page,j,'left',phase);
+  const touch=phone?new FannTouch(page,await page.context().newCDPSession(page)):null;
+  const held=new Set<string>();
+  const apply=async(want:string[])=>{
+    if(want.length===held.size&&want.every(k=>held.has(k)))return;
+    if(touch){
+      // Only end a gesture actually established by the previous apply.
+      // The pointer-up events clear native touchMask before the next fingers.
+      if(held.size)await touch.releaseAtNextFrame();
+      await page.waitForFunction(()=>(window as unknown as FannWindow).__game.input.touchMask===0);
+      if(want.includes(left))await touch.stick(-45,0);
+      if(want.includes(jump))await touch.button('jump');
+      if(want.length)await touch.mask((want.includes(left)?peakBits.left:0)|(want.includes(jump)?peakBits.jump:0));
+    }else{
+      for(const k of held)if(!want.includes(k))await page.keyboard.up(k);
+      for(const k of want)if(!held.has(k))await page.keyboard.down(k);
+    }
+    held.clear();for(const k of want)held.add(k);
+  };
+  let s=start,first=false,second=false,caught=false,launch=-1,n=0,air=0,maxWind=0;
+  let firstShot=false,gapShot=false,twoShot=false;
+  const first20:{x:number;f:number;phase:number;wind:number}[]=[];
+  const keyHistory:string[][]=[];
+  const auditStart=phone?await page.evaluate(()=>(window as unknown as FannWindow).__fannTouchAudit.keyboard):0;
+  try{
+    while(s.x>55&&n<600){
+      const want=[left];
+      const onFirst=s.g&&s.f===8&&s.x>=86;
+      if(onFirst)first=true;
+      if(first&&onFirst&&s.x<=86.5&&launch<0)launch=n;
+      if(s.g&&s.f===8&&s.x<82)second=true;
+      if(first&&!second&&s.x<85&&s.g&&s.f===11)caught=true;
+      if(n<20||launch>=0&&n-launch<22&&!miss)want.push(jump);
+      if(s.wind!==0){expect(s.wind).toBeLessThan(0);air++;maxWind=Math.max(maxWind,-s.wind);}
+      if(info&&onFirst&&!firstShot){await j.snapshot(info,label+'-first-real-landing');firstShot=true;}
+      if(info&&s.x>81&&s.x<86&&!s.g&&!gapShot){await j.snapshot(info,label+'-actual-gap');gapShot=true;}
+      if(info&&second&&!twoShot){await j.snapshot(info,label+'-second-real-landing');twoShot=true;}
+      await apply(want);keyHistory.push([...want]);
+      await j.tick(1);s=await gullyState(page);n++;
+      if(n<=20)first20.push({x:s.x-start.x,f:s.f,phase:s.phase,wind:s.wind});
+      if(s.room!==gullyPilot||s.hp!==5||s.deaths!==0||s.wet)throw Error('gully relay interrupted '+JSON.stringify(s));
+      if(phone)expect(s.device).toBe('touch');
+    }
+    expect(s.x).toBeLessThanOrEqual(55);expect(s.f).toBe(11);
+    expect(n).toBe(s.time-start.time);expect(n).toBeLessThan(600);
+    if(phone){
+      const audit=await page.evaluate(()=>(window as unknown as FannWindow).__fannTouchAudit);
+      expect(audit.keyboard).toBe(auditStart);expect(audit.synthetic).toBe(0);
+      expect(audit.maxActive).toBeGreaterThanOrEqual(2);
+    }
+    return {n,first,second,caught,air,maxWind,launch,first20,keyHistory,finish:s};
+  }finally{await apply([]);}
+}
+async function actualGullyPin(j:J,info:TestInfo){
+  await j.walk(107.5,.24);
+  await j.keys([down,'KeyX'],4,30);await j.keys([jump],30,38);
+  expect((await j.raw()).flags[pinPilot]).toBeUndefined();
+  await j.snapshot(info,'gully-frozen-real-pin-before-downstroke');
+  await j.keys([jump],30);expect((await j.read()).g).toBe(false);
+  await j.keys([down,'KeyX'],13,36);await feet(j,gullyPilot,11);
+  const earned=await j.raw();expect(earned.flags[pinPilot]).toBe(1);
+  await j.keys([jump],30);await j.keys([down,'KeyX'],13,32);
+  expect(await j.raw()).toEqual(earned);
+  await j.snapshot(info,'gully-real-release');
+  return earned;
+}
+test('Gully relief draft: actual board entry and pin, same sheltered route, two jumps, missed jump and true seams',async({page},info)=>{
+  test.setTimeout(620000);
+  const j=await boot(page,boardPilot,1,1,1,{flags:{'design:rear':1},quality:1});
+  const original=await j.raw();await enterGullyPilot(j);
+  await j.keys([right],54,16);await feet(j,gullyPilot,11);expect(await j.preview()).toBeUndefined();
+  expect((await j.raw()).flags[pinPilot]).toBeUndefined();
+  const closedDry=await dryGullyPilot(page,j,'left',62);
+  const closedReverse=await dryGullyPilot(page,j,'right',62);
+  const closedHigh=await highGullyPilot(page,j,62,false,false,info,'gully-closed');
+  expect(closedHigh.air).toBe(0);expect(closedHigh.maxWind).toBe(0);
+  await dryGullyPilot(page,j,'right',62);
+  const earned=await actualGullyPin(j,info);
+  const realBosses=Object.fromEntries(original.bosses.map((id:string)=>['boss:'+id,1]));
+  expect(earned.flags).toEqual({...original.flags,...realBosses,[pinPilot]:1});
+  expect(earned).toMatchObject({...originals,room:boardPilot,saveId:boardPilot});
+  const openDry=await dryGullyPilot(page,j,'left',62);
+  const openReverse=await dryGullyPilot(page,j,'right',62);
+  expect(Math.abs(openDry-closedDry)).toBeLessThanOrEqual(3);
+  expect(Math.abs(openReverse-closedReverse)).toBeLessThanOrEqual(3);
+  const strong=await highGullyPilot(page,j,62,false,false,info,'gully-open-strong');
+  expect(strong).toMatchObject({first:true,second:true,caught:false});
+  expect(strong.n).toBeLessThan(235);expect(strong.n).toBeLessThan(closedHigh.n);
+  expect(strong.air).toBeGreaterThan(100);expect(strong.maxWind).toBeGreaterThan(.75);
+  expect(strong.keyHistory.slice(0,20)).toEqual(closedHigh.keyHistory.slice(0,20));
+  await dryGullyPilot(page,j,'right',186);
+  const lull=await highGullyPilot(page,j,186,false,false,info,'gully-open-lull');
+  expect(lull).toMatchObject({first:true,second:true,caught:false});
+  expect(lull.n).toBeLessThan(235);
+  await dryGullyPilot(page,j,'right',62);
+  const failed=await highGullyPilot(page,j,62,true,false,info,'gully-missed-transfer');
+  expect(failed).toMatchObject({first:true,second:false,caught:true});
+  expect(failed.n).toBeLessThan(350);
+  expect(await j.raw()).toEqual(earned);
+  await dryGullyPilot(page,j,'right',62);await leaveGullyPilot(j);
+  expect(await j.raw()).toEqual(earned);
+  // Independent, unchanged lower route to the actual west seam and reciprocal east entry.
+  await enterGullyPilot(j);await j.walk(109.5);
+  for(const [keys,n] of [[[left],140],[[left],330],[[right],28],[[down,jump],2],[[left],330]] as const)await j.keys([...keys],n,47);
+  await until(j,left,s=>s.room===windyPilot);await j.tick(15);
+  expect(await j.read()).toMatchObject({room:windyPilot,f:45,g:true,wet:false,deaths:0});
+  expect(await j.preview()).toBe(gullyPilot);
+  await until(j,right,s=>s.room===gullyPilot);await j.tick(14);
+  expect(await j.read()).toMatchObject({room:gullyPilot,f:62,g:true,wet:false,deaths:0});
+  expect(await j.raw()).toEqual(earned);
+  // Continue from the genuinely earned checkpoint, not a synthetic room or new flag.
+  await page.reload();await page.waitForFunction(()=>!!(window as unknown as W).__loop);
+  await j.tick(15);await j.keys(['Enter'],3,2);
+  if(await page.evaluate(()=>((window as unknown as W).__game.scene as Title).page)==='news')await j.keys(['Escape'],2,2);
+  await j.keys(['Enter'],2,70);await feet(j,boardPilot,28);
+  expect(await j.raw()).toEqual(earned);
+  await enterGullyPilot(j);
+  expect((await gullyState(page)).flags[pinPilot]).toBe(1);
+  expect(await j.preview()).toBe(boardPilot);
+});
+
+test('Gully relief draft: old positive clear and real owned Heavy Boots reduce the same airflow',async({page},info)=>{
+  test.setTimeout(240000);
+  const j=await boot(page,boardPilot,1,1,1,{flags:{'design:rear':1,[pinPilot]:1},amulets:['anchor'],equipped:['anchor'],quality:1});
+  const old=await j.raw();await enterGullyPilot(j);
+  expect((await gullyState(page)).equipped).toEqual(['anchor']);
+  const boots=await highGullyPilot(page,j,62,false,false,info,'gully-heavy-boots');
+  expect(boots).toMatchObject({first:true,second:true,caught:false});
+  expect(boots.n).toBeGreaterThan(245);expect(boots.n).toBeLessThan(310);
+  expect(boots.maxWind).toBeGreaterThan(.17);expect(boots.maxWind).toBeLessThanOrEqual(.2151);
+  await dryGullyPilot(page,j,'right',62);await leaveGullyPilot(j);
+  expect(await j.raw()).toEqual(old);
+});
+
+for(const viewport of [{width:844,height:390},{width:390,height:844}]){
+  test.describe('Gully relief draft touch '+viewport.width+'x'+viewport.height,()=>{
+    test.use({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1});
+    test('ordinary two jumps through a genuine released vent, Low and trusted touch',async({page},info)=>{
+      test.setTimeout(240000);
+      await auditTouches(page);
+      const j=await boot(page,boardPilot,1,1,1,{flags:{'design:rear':1,[pinPilot]:1},quality:1});
+      const before=await j.raw();await enterGullyPilot(j);
+      // Actual title/ingress staged by keyboard as before. After alignment at the foot,
+      // the entire measured two-jump run uses only real CDP touch, no keyboard.
+      const route=await highGullyPilot(page,j,62,false,true,info,'gully-touch-'+viewport.width);
+      expect(route).toMatchObject({first:true,second:true,caught:false});
+      expect(route.n).toBeLessThan(235);expect(route.air).toBeGreaterThan(100);
+      expect(await j.raw()).toEqual(before);
+    });
+  });
+}

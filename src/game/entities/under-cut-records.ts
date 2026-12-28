@@ -6,6 +6,7 @@ import {UNDER_CUT_LAYOUT as L,isAuthoredUnderCut} from '../../world/under-cut-ro
 import {Entity} from '../entity';
 import type {Play} from '../play';
 import {prompt} from './items';
+import {UnderCutCompare} from '../../ui/under-cut-compare';
 
 type Pos=readonly[number,number];
 const center=(x:number)=>(x+.5)*TILE,feet=(y:number)=>(y+1)*TILE;
@@ -88,7 +89,17 @@ export class UnderCutRecords extends Entity{
     if(this.reaches(p,L.choice)){
       p.input.consume();
       if(this.completed){p.toastMsg(words.solved,cream);return;}
-      if(this.observed.every(Boolean)){this.armed=true;p.toastMsg(words.selecting,cream);}
+      if(this.observed.every(Boolean)){
+        const ready=()=>p.ents.includes(this)&&p.hp>0&&!p.deathT&&!p.respawnT&&
+          !this.completed&&this.observed.every(Boolean)&&this.allMounted(p)&&this.reaches(p,L.choice);
+        this.armed=true;
+        p.modal=new UnderCutCompare(p.game.settings.lang,ready,index=>{
+          this.armed=false;
+          if(index===null||!ready()||!cutHasEarlyStep(index))return;
+          this.completed=true;
+          p.toastMsg(words.solved,cream);
+        });
+      }
       else p.toastMsg(words.need,cream);
       return;
     }
@@ -98,15 +109,8 @@ export class UnderCutRecords extends Entity{
     const index=L.stations.findIndex(pos=>this.reaches(p,pos));
     if(index<0)return;
     p.input.consume();
-    if(this.armed){
-      this.armed=false;
-      if(this.observed.every(Boolean)&&cutHasEarlyStep(index)){
-        this.completed=true;p.toastMsg(words.solved,cream);
-      }else p.toastMsg(words.wrong,cream);
-      return;
-    }
-    // A replay, not a select, even from a previously watched station; the
-    // compare console must explicitly arm a fresh choice.
+    // A physical station always shows its own film. The console alone can
+    // compare the collected reels, without another trip across the room.
     this.active=index;this.elapsed=0;this.review=null;
     if(!this.observed.some(Boolean))p.toastMsg(words.start,cream);
   }
@@ -136,7 +140,7 @@ export class UnderCutRecords extends Entity{
       const i=L.stations.findIndex(s=>this.reaches(p,s));
       if(i>=0){
         const [u,v]=pos(L.stations[i]!);
-        prompt(p,u,v-66,this.active===i?words.watching:this.armed?words.choose:this.observed[i]?words.repeat:words.watch);
+        prompt(p,u,v-66,this.active===i?words.watching:this.observed[i]?words.repeat:words.watch);
       }
     }
   }

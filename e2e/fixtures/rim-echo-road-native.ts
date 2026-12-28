@@ -4,7 +4,6 @@ import {T} from '../../src/engine/tilemap';
 import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
 import type {SaveData} from '../../src/game/save';
-import type {RimEchoRoadTrial} from '../../src/game/entities/rim-echo-road';
 import {type TrackNative,type Stroke,continuousTrackKeys} from './pamir-track-native';
 import {trackTenRead,D,J,L,R,U} from './pamir-track-ten-native';
 import {oldCut,cut,waves,retake,chalk,frame} from './under-cut-native';
@@ -19,7 +18,10 @@ export async function echoBoot(page:Page,extra:Partial<SaveData>={},room:string=
 }
 export async function echoRead(page:Page,render=false){
  const b=await trackTenRead(page,[],render),e=await page.evaluate(({CUT,ROAD})=>{
-  const p=(window as unknown as W).__game.scene as Play,q=p.player,a=p.ents.find(e=>e.constructor.name==='RimEchoRoadTrial') as RimEchoRoadTrial|undefined;
+  const p=(window as unknown as W).__game.scene as Play,q=p.player;
+  // Production minification changes constructor.name. This live getter
+  // finds the same actual instance used by Play's hook/event dispatch.
+  const a=p.echoRoadTrial;
   const old=p.ents.find(e=>'playing'in e&&'seen'in e&&'solved'in e) as unknown as {playing:number|null;seen:boolean[];solved:boolean}|undefined;
   return {facing:q.facing,ringEntities:p.ents.filter(e=>'anchor'in e&&e.anchor===true).map(e=>[e.cx/16,e.cy/16]),trial:a?{phase:a.phase,samples:a.lightWitness,shining:a.shining,ready:a.ringReady(p),hook:a.hookWitness,pop:a.hookReleased,landing:a.landingWitness,earned:a.earned}:null,
    oldRecords:old?{playing:old.playing,seen:old.seen,solved:old.solved}:null,

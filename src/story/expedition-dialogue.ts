@@ -4,6 +4,7 @@ import { nasibaCall } from './varzob';
 import { lineFour } from './line-four';
 import { rafikRoom, type Talk } from '../game/lore';
 import { UPPER_BEACON } from '../world/varzob-cliff';
+import { FIFTH, FIFTH_TALK, fifthMeeting } from './expedition-rating';
 
 type Row = [who: string, ru: string, tg: string, en: string];
 export type ExpeditionConversation = { lines: Talk; key: string | null };
@@ -433,6 +434,9 @@ export function expeditionConversation(s: SaveData, id: string, lang = 'ru', roo
   }
   if (id !== 'rafik' && id !== 'bobo') return null;
   const f = s.flags;
+  // Одна встреча после поправки; прочитанная, она уступает прежним разговорам в любой главе.
+  if (id === 'rafik' && !atlas && room === 'c_bazaar' && f[FIFTH.quest] === 2 && f.c_house_lit && !f[FIFTH_TALK])
+    return { lines: fifthMeeting(lang), key: FIFTH_TALK };
   if (
     id === 'bobo' &&
     !f['boss:dev'] &&

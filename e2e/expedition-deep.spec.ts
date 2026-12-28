@@ -168,6 +168,26 @@ test('Глубина: из Катера в сухой колокол, добро
   await j.walk(50.5,.55);
   await swim(50.5,28.4);
 
+  // The unchanged boss randomly selects a ram, bubbles or a whirl. The
+  // longer prior route may consume different RNG ticks, so observe the real
+  // next ram warning rather than assuming the opening attack is always a ram.
+  // Only normal no-input simulation, with a strict bound and no deaths allowed.
+  const wait = await page.evaluate(() => {
+    const g = (window as unknown as W).__game;
+    const p = g.scene as Play;
+    const seen: number[] = [];
+    for (let tick = 0; tick <= 560; tick++) {
+      const b = p.bossActive as Boss | null;
+      if (!b || p.save.deaths || p.hp <= 0) return { tick, seen, warning: false };
+      if (!seen.includes(b.state)) seen.push(b.state);
+      if (b.introT === 0 && b.state === 1 && b.windup > 0 && p.player.inWater)
+        return { tick, seen, warning: true };
+      g.update();
+    }
+    return { tick: 560, seen, warning: false };
+  });
+  expect(wait.warning, JSON.stringify(wait)).toBe(true);
+  expect((await j.read()).deaths).toBe(0);
   // Stay put underwater long enough to lose the first attempt. Only normal game inputs.
   const tell = await encounter();
   expect(tell).toMatchObject({ active: true, intro: 0, state: 1 });

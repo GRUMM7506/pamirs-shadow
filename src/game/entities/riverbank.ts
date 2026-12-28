@@ -1,5 +1,6 @@
 import { drawStoryProp } from '../../gfx/story-props';
 import { TILE } from '../../config';
+import {T} from '../../engine/tilemap';
 import { sound } from '../../audio/sound';
 import { drawText } from '../../gfx/font';
 import { expedition } from '../../world/expedition-mode';
@@ -7,6 +8,10 @@ import { CLIFF as C, UPPER_BEACON as BEACON } from '../../world/varzob-cliff';
 import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
 import { prompt } from './items';
+import {CliffBrace} from './cliff-brace';
+import {routeGuidanceEnabled} from '../route-guidance';
+import {cliffGaugeState,cliffGaugeLabels,cliffGaugeMessage,GAUGE_WORDS,type CliffGaugeState} from '../cliff-gauge';
+import {drawCliffGaugeMechanism} from '../../gfx/cliff-gauge';
 
 function set(p: Play, flag: string, line: string): void {
   p.save.flags[flag] = 1;
@@ -78,6 +83,26 @@ export class RiverSignal extends Entity {
     return Math.hypot(this.cx - p.player.cx, this.cy - p.player.cy) < 35;
   }
 
+  private isCliffGauge(p:Play):boolean {
+    if(this.part!=='gauge'||!this.manual||this.x!==46*TILE||this.y!==44*TILE||
+      p.def?.id!=='v_cliff'||p.def.x!==5||p.def.y!==-3||p.def.w!==4||p.def.h!==5||
+      p.def.footprint?.join('/')!=='0011/0010/0110/0100/1110'||!routeGuidanceEnabled(!!p.rush))return false;
+    // The authored instrument and side diagram must actually lie in open
+    // air over the original dry mounting. A changed editor layout falls
+    // back to the former gauge; it never paints a diagram into a rock.
+    for(let y=41;y<=44;y++)for(let x=45;x<=49;x++)if(p.map.raw(x,y)!==T.EMPTY)return false;
+    return p.map.raw(46,45)===T.SOLID;
+  }
+
+  private tension(p:Play):boolean {
+    const anchor=p.ents.find((e):e is CliffBrace=>e instanceof CliffBrace&&e.manual&&e.part==='anchor');
+    return anchor?.isTaut(p)??false;
+  }
+
+  cliffReadout(p:Play):CliffGaugeState|null {
+    return this.isCliffGauge(p)?cliffGaugeState(p.save.flags,this.tension(p)):null;
+  }
+
   override update(p: Play): void {
     if (this.reply > 0) this.reply--;
     if (p.modal || !this.near(p)) return;
@@ -87,6 +112,10 @@ export class RiverSignal extends Entity {
       const dry = !!f[C.sluice] || !!f[C.crossing] || !!f['boss:dev'];
       if (!p.input.pressed('up')) return;
       p.input.consume();
+      if(this.isCliffGauge(p)){
+        p.toastMsg(cliffGaugeMessage(p.save,this.tension(p),p.game.settings.lang),'#e3d0a6');
+        return;
+      }
       if ((f['boss:dev'] && !this.manual) || f[C.crossing]) {
         p.toastMsg(this.manual ? 'Вода ниже красной черты. Настил держится; нижний срез открыт.'
           : 'Вода ниже красной черты, настил держится. К мосту — по настилам наверх.', '#e3d0a6');
@@ -117,6 +146,17 @@ export class RiverSignal extends Entity {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = p.save.flags;
     if (this.part === 'gauge') {
+      const readout=this.cliffReadout(p);
+      if(readout){
+        const cx=x+8,fy=y+16,lang=p.game.settings.lang;
+        drawCliffGaugeMechanism(ctx,cx,fy,readout);
+        if(this.near(p)){
+          const labels=cliffGaugeLabels(readout,lang);
+          labels.forEach((text,i)=>drawText(ctx,text,cx,fy-86+i*10,{align:'center',color:'#f3e7c9',outline:'#33282a'}));
+          if(!p.modal)prompt(p,cx,fy-107,GAUGE_WORDS[lang].read);
+        }
+        return;
+      }
       const dry = !!f[C.sluice] || !!f[C.crossing] || !!f['boss:dev'];
       const pass = !!f[C.crossing] || (!this.manual && !!f['boss:dev']);
       drawStoryProp(ctx, 'gauge', x + 8, y + 16, +dry + (pass ? 2 : 0));
@@ -153,4 +193,17 @@ export class RiverSignal extends Entity {
   override lights(p: Play): void {
     if (this.part === 'beacon' && p.save.flags[BEACON]) p.lightLayer.add(this.cx, this.y - 20, 100, '#ffc682', 0.62);
   }
+}
+
+/** Only the rendering sequence changes, and only beside the mounted
+ * manual catch. Both remain in their old behind-hero draw pass. This
+ * never mutates the entity array (whose order controls updates/hits). */
+export function cliffGaugeBackOrder(p:Play):readonly Entity[] {
+  if(p.def.id!=='v_cliff'||!routeGuidanceEnabled(!!p.rush))return p.ents;
+  const gauge=p.ents.findIndex(e=>e instanceof RiverSignal&&!e.dead&&e.z<0&&e.cliffReadout(p)!==null);
+  const catchIndex=p.ents.findIndex(e=>e instanceof CliffBrace&&e.manual&&e.part==='catch'&&!e.dead&&e.z<0);
+  if(gauge<0||catchIndex<0||gauge<=catchIndex)return p.ents;
+  const back=p.ents.slice();
+  const [meter]=back.splice(gauge,1);back.splice(catchIndex,0,meter!);
+  return back;
 }

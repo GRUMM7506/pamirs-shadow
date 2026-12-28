@@ -1,3 +1,4 @@
+import {masonsTreadVeils} from '../world/expedition-hall';
 import {shiftCachePair,shiftCacheLinked} from '../story/expedition-shift-cache-route';
 import {RIM_SHIFT_CACHE_ROOM} from '../world/shift-rim-cache-route';
 import {kilnCachePair,kilnCacheLinked} from '../story/expedition-kiln-cache-route';
@@ -298,7 +299,7 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
   scenery.items = scenery.items
     .map(e => ({ ...e, x: e.x - ox * TILE, gy: e.gy - oy * TILE, tx: e.tx - ox, ty: e.ty - oy }))
     .filter(e => e.x + e.st.hw >= 0 && e.x - e.st.hw < cell.pw && e.gy + e.st.h >= 0 && e.gy - e.st.h < cell.ph);
-  const layers = bakeRoom(cell, room.zone, wall, room.x * 31 + room.y * 17, scenery, false, undefined, wetSpikeVisuals);
+  const layers = bakeRoom(cell, room.zone, wall, room.x * 31 + room.y * 17, scenery, false, undefined, wetSpikeVisuals, authoredFrom?masonsTreadVeils(room,ox,oy):undefined);
   // Below the joined fold neither destination has an owned continuation cell.
   // Continue the already painted bottom stone into the camera margin, not the
   // neighboring room map (which would expose a false window in the rock).

@@ -1,6 +1,7 @@
 import { build, sign } from './expedition-build';
 import type { RoomDef } from './room';
 import { MINE_YARD_RULE } from './mine-hatch';
+import { FIFTH_LAYOUT as FIFTH } from './fifth-rating';
 
 // All side thresholds share floor 11. Three-tile stair rises allow a held
 // ordinary jump; one-way treads also give a safe down+jump return route.
@@ -202,6 +203,8 @@ export const lanterns: RoomDef[] = [
       { type: 'lever', x: 26, y: 10, flag: 'c_rating_start' },
       { type: 'gate', x: 13, y: 32, w: 4, h: 1, flag: 'c_rating_start', style: 'bars' },
       { type: 'sign', x: 27, y: 10, dir: 'right', text: 'Служебный мост. Под двором — ночной приём писем.' },
+      { type: 'fifthRating', part: 'phone', x: FIFTH.phone[0], y: FIFTH.phone[1] },
+      { type: 'fifthRating', part: 'board', x: FIFTH.board[0], y: FIFTH.board[1] },
       { type: 'secret', key: 'secret:c_night_yard:masonry', x: 24, y: 6, w: 5, h: 2 },
       { type: 'coins', key: 'coins:c_night_yard:masonry', purse: true, x: 27, y: 7, amount: 15 },
       { type: 'vessel', key: 'vessel:c_night_yard:15,2', x: 25, y: 7 },

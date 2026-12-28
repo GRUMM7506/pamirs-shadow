@@ -1,20 +1,26 @@
 import { expect, test } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
+import {continueClassic} from './fixtures/classic-continue';
 
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
 test('Хисор: две книги, достижение верхней полки и возвращение в Тёмный зал', async ({ page }) => {
-  await page.goto('/?room=h_hall&ab=dash,pogo,wall,swim,light,double,hook&hd=1');
-  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('pamir_shadow_slot_0')) {
+      localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+        version:3,room:'h_hall',saveId:'h_hall',abilities:['dash','pogo','wall','swim','light','double','hook'],visited:['h_hall'],
+        flags:{p_return_report_sent:1,'hall:open':1},
+      }));
+      localStorage.setItem('pamir_shadow_last','0');
+    }
+  });
+  await continueClassic(page);
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
     const p = d.play()!;
-    p.slot = 0;
     const f = p.save.flags;
-    f.p_return_report_sent = 1;
-    f['hall:open'] = 1;
     d.tp('h_hall', 24, 14);
     const step = (k: string, n = 1) => d.drive([[k, n]]);
     const go = (k: string, target: () => boolean, label: string, max = 275) => {
@@ -75,12 +81,12 @@ test('Хисор: две книги, достижение верхней пол�
     closed: true, missingBoth: expect.stringContaining('обе книги'), pamir: expect.stringContaining('Мадины'),
     first: 248, deed: 1, withoutShift: expect.stringContaining('Сафар ещё не принял'), beforeEnd: true, done: 1, ending: null,
   });
-  await page.goto('/?hd=1');
-  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  const raw = await page.evaluate(()=>JSON.parse(localStorage.getItem('pamir_shadow_slot_0')!));
+  expect(raw.flags).toMatchObject({h_ledger_witnessed:1,h_ledger_order_read:1,h_ledger_receipt_read:1});
+  await continueClassic(page);
   const loaded = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
-    d.drive([['', 70], ['confirm', 1], ['', 30], ['confirm', 1], ['', 60]]);
     const p = d.play()!;
     return [p.save.flags.h_ledger_witnessed, p.save.flags.h_ledger_order_read, p.save.flags.h_ledger_receipt_read];
   });

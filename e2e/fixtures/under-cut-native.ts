@@ -45,6 +45,7 @@ export function cutRead(page:Page){
    chalkNet:p.def.id===chalk?Array.from({length:5},(_,i)=>p.map.get(72+i,32)):null,
    cutDoor:p.def.id===cut?[rock(149,6,1,5),rock(73,0,4,1)]:p.def.id===waves?[rock(0,6,1,5)]:p.def.id===chalk?[rock(73,33,4,1)]:null,
    actor:actor?{playing:actor.playing,tick:actor.tick,seen:[...actor.seen],choosing:actor.choosing,solved:actor.solved,heroVisible:actor.heroVisible,visibleSteps:[...actor.visibleSteps],reviewing:actor.reviewing,cue:actor.cueVisible(p)}:null,
+   compare:p.modal&&'selected'in p.modal&&'feedback'in p.modal?{selected:p.modal.selected,feedback:p.modal.feedback}:null,
    toast:p.toast?.raw??p.toast?.text??null,modal:!!p.modal,boss:!!p.bossActive,locked:p.lockedDoors,
    preview:(p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent?.current?.room.id??null};
  },{cut,waves,chalk,T,completed});

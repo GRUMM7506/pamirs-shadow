@@ -31,7 +31,7 @@ const throne='h_throne',SHADOW='boss:shadow',READY='hisor_finale_ready',HATCH='h
 const towerCoin='coins:h_tower:24,6',towerSecret='secret:h_tower:24,9',towerLetter='qi:let_astronom';
 const payload={coins:117,collected:['coins:k_root:31,14','heart:p_star:4,14'],frescoes:['pamir_star'],
   equipped:[],amulets:['anchor'],maxHp:5,lightMax:3,deaths:0};
-type Options={room?:string;flags?:Record<string,number>;bosses?:string[];withoutLight?:boolean;withoutReport?:boolean;collected?:string[];swim?:boolean;visited?:string[];abilities?:SaveData['abilities'];noSideGear?:boolean;quiet?:boolean};
+type Options={room?:string;flags?:Record<string,number>;bosses?:string[];withoutLight?:boolean;withoutReport?:boolean;collected?:string[];swim?:boolean;visited?:string[];abilities?:SaveData['abilities'];noSideGear?:boolean;quiet?:boolean;preview?:'direct'|'editor'};
 
 async function boot(page:Page,opts:Options={}) {
   const room=opts.room??gate,flags:Record<string,number>={...oldFlags,...opts.flags},bosses=opts.bosses??oldList;
@@ -89,7 +89,19 @@ async function boot(page:Page,opts:Options={}) {
       return !!(g.scene as Play).def;
     });
   };
-  await page.goto('/?world=expedition&hd=1');await start();
+  if(opts.preview){
+    const base=opts.preview==='editor'?(process.env.PREVIEW_DEV_URL??''):'';
+    const query='/?world=expedition&hd=1&room=h_open_ledger&tx=44&ty=2&ab=light';
+    await page.goto(base+query+(opts.preview==='editor'?'&pack=draft&flags='+READ+','+KEPT:''));
+    await page.waitForFunction(()=>!!(window as unknown as W).__loop);
+    if(opts.preview==='direct')await page.evaluate(keys=>{
+      const p=(window as unknown as W).__game.scene as Play;
+      // Supply only the earlier story prerequisites to this disposable-room fixture.
+      // Neither book nor the witness is seeded; the player reads both normally.
+      for(const key of keys)p.save.flags[key]=1;
+    },[READ,KEPT]);
+    await tick(30);
+  }else{await page.goto('/?world=expedition&hd=1');await start();}
   const raw=()=>page.evaluate(slot=>JSON.parse(localStorage.getItem(slot)!) as SaveData,slot);
   const read=(render=false)=>page.evaluate(render=>{
     const g=(window as unknown as W).__game,p=g.scene as Play;
@@ -147,6 +159,7 @@ async function boot(page:Page,opts:Options={}) {
         &&[13,14,15,16].every(x=>p.map.get(x,0)===1)
         &&[43,44,45,46].every(x=>p.map.get(x,33)===1),
       dialog:dialog?{i:dialog.i,len:dialog.script.length,text:dialog.script[dialog.i]?.text,age:dialog.t}:null,
+      ledgerEntry:p.modal&&'selected'in p.modal&&'feedback'in p.modal?{selected:p.modal.selected,feedback:p.modal.feedback}:null,
       collected:p.save.collected,coins:p.save.coins,
       hatch:p.def.id==='h_gate'&&[43,44,45,46].every(x=>p.map.get(x,0)===0),
       westLocked:p.def.id==='h_seal_test'&&p.map.solids.some(s=>s.x===0&&s.y===6*16&&s.active&&!s.oneWay),
@@ -689,6 +702,24 @@ async function archiveToTower(h:H){
   }
   await h.standing(tower,28);
 }
+async function classifyArchiveRecord(h:H){
+  const before=await h.raw();
+  // Two conflicting readings and repeated confirmation must never write a witness.
+  await h.key(['Enter'],1,3);
+  expect((await h.read()).ledgerEntry).toMatchObject({selected:0,feedback:expect.stringContaining('Печать цела')});
+  await h.key([down],1,3);
+  expect((await h.read()).ledgerEntry).toEqual({selected:1,feedback:''});
+  expect(await h.raw()).toEqual(before);
+  await h.key(['Enter'],1,3);
+  expect((await h.read()).ledgerEntry).toMatchObject({selected:1,feedback:expect.stringContaining('нет подписи')});
+  expect((await h.read()).dialog).toBeNull();expect(await h.raw()).toEqual(before);
+  await h.key([down],1,3);
+  expect((await h.read()).ledgerEntry).toEqual({selected:2,feedback:''});
+  expect((await h.read()).dialog).toBeNull();expect(await h.raw()).toEqual(before);
+  await h.key(['Enter'],1,3);
+  expect((await h.read()).dialog).toMatchObject({i:0,len:4});
+  expect((await h.raw()).flags[LEDGER_DONE]).toBeUndefined();
+}
 async function nextArchiveLine(h:H){
   // First tap finishes type-in; the second is an actual acknowledgement.
   await h.tick(12);
@@ -723,7 +754,7 @@ test('087 Archive: native dry Tower approach, empty report independent, grounded
   expect(await h.read()).toMatchObject({light:0,toast:expect.stringContaining('нет подписи')});
   expect((await h.raw()).flags[LEDGER_RECEIPT]).toBe(1);
   await h.walk(28.5);await h.key([up],1,4);
-  expect((await h.read()).dialog).toMatchObject({i:0,len:4});
+  await classifyArchiveRecord(h);
   await nextArchiveLine(h);
   expect((await h.read()).dialog).toMatchObject({i:1});
   expect((await h.raw()).flags[LEDGER_DONE]).toBeUndefined();
@@ -733,6 +764,7 @@ test('087 Archive: native dry Tower approach, empty report independent, grounded
   for(let i=0;i<3;i++)await h.key(['KeyF'],1,25);
   await descendFromTower(h);await archiveLower(h);
   await h.walk(28.5);await h.key([up],1,4);
+  await classifyArchiveRecord(h);
   for(const i of [1,2,3]){
     await nextArchiveLine(h);
     expect((await h.read()).dialog).toMatchObject({i,len:4});
@@ -748,6 +780,114 @@ test('087 Archive: native dry Tower approach, empty report independent, grounded
   await h.key([up],1,8);expect(await h.raw()).toEqual(saved);
   await archiveToTower(h);
 });
+
+// Test the visible canvas itself, including the blank right portion of each row.
+// No injected Input queue actions; CDP sends real browser touch events.
+test('087 Archive: full-width phone taps select, explain, cancel and write only after the final line',async({browser})=>{
+  const context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block'});
+  try{
+    const page=await context.newPage();
+    const h=await boot(page,{room:ledger,flags:{[READ]:1,[KEPT]:1}});
+    await h.standing(ledger,3);
+    for(const f of [6,9,12,15]){await h.key([down,jump],1,29);await h.standing(ledger,f);}
+    await archiveDuty(h);await h.key([up],1,4);
+    await archiveLower(h);await h.walk(64.5);await h.key([up],1,4);
+    await h.walk(28.5);await h.standing(ledger,26);
+    const before=await page.evaluate(k=>localStorage.getItem(k),slot);
+    await page.evaluate(k=>{
+      const w=window as unknown as W&{ledgerWrites:string[]};w.ledgerWrites=[];
+      const original=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(key,value){
+        if(this===localStorage&&key===k)w.ledgerWrites.push(value);
+        return original.call(this,key,value);
+      };
+    },slot);
+    const persisted=()=>page.evaluate(k=>({raw:localStorage.getItem(k),writes:(window as unknown as W&{ledgerWrites:string[]}).ledgerWrites}),slot);
+    const entry=()=>page.evaluate(()=>{
+      const p=(window as unknown as W).__game.scene as Play,m=p.modal;
+      return m&&'selected' in m&&'feedback' in m?{selected:m.selected,feedback:m.feedback}:null;
+    });
+    const cdp=await context.newCDPSession(page);
+    const tap=async(x:number,y:number,holdFrames=1,beforeConfirm?:()=>Promise<void>)=>{
+      const point=await page.evaluate(({x,y})=>{
+        const w=window as unknown as W&{__view:()=>{w:number;h:number;ox:number;oy:number;rot:boolean}};
+        // First render registers the new rows; the second publishes them to hitTap().
+        w.__game.render(1);w.__game.render(1);
+        const v=w.__view(),r=document.querySelector('canvas')!.getBoundingClientRect();
+        const scale=(v.rot?r.height:r.width)/v.w;
+        const u=(x+v.ox-v.w/2)*scale,b=(y+v.oy-v.h/2)*scale;
+        return {x:r.left+r.width/2+(v.rot?-b:u),y:r.top+r.height/2+(v.rot?u:b),id:1};
+      },{x,y});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+      try{
+        await h.tick(holdFrames);
+        await beforeConfirm?.();
+      }finally{
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      }
+      await h.tick(10-holdFrames);
+    };
+    const unchanged=async()=>expect(await persisted()).toEqual({raw:before,writes:[]});
+    await h.key([up],1,4);expect(await entry()).toEqual({selected:0,feedback:''});
+    await tap(240,113);expect(await entry()).toMatchObject({selected:0,feedback:expect.stringContaining('Печать цела')});await unchanged();
+    await tap(400,135,1,async()=>{
+      // The first queued down tick has highlighted entry 2, but no confirm.
+      expect(await entry()).toEqual({selected:1,feedback:''});await unchanged();
+    });
+    expect(await entry()).toMatchObject({selected:1,feedback:expect.stringContaining('нет подписи')});await unchanged();
+    await tap(240,179);expect(await entry()).toBeNull();expect((await h.read()).dialog).toBeNull();await unchanged();
+    await h.key([up],1,4);expect(await entry()).toEqual({selected:0,feedback:''});
+    await tap(240,113);expect(await entry()).toMatchObject({selected:0,feedback:expect.stringContaining('Печать цела')});
+    // Two down edges (down, idle, down) precede the queued confirm.
+    await tap(400,157,3,async()=>{
+      expect(await entry()).toEqual({selected:2,feedback:''});
+      expect((await h.read()).dialog).toBeNull();await unchanged();
+    });
+    expect(await entry()).toBeNull();expect((await h.read()).dialog).toMatchObject({i:0,len:4});await unchanged();
+    for(let i=0;i<4;i++){
+      await h.tick(12);await tap(240,135);await tap(240,135);
+      if(i<3){expect((await h.read()).dialog?.i).toBe(i+1);await unchanged();}
+    }
+    expect((await h.read()).dialog).toBeNull();
+    const after=await persisted();
+    expect(after.writes).toEqual([after.raw]);
+    expect((await h.raw()).flags).toMatchObject({[READ]:1,[KEPT]:1,[LEDGER_DUTY]:1,[LEDGER_RECEIPT]:1,[LEDGER_DONE]:1});
+    await h.key([up],1,4);expect(await persisted()).toEqual(after);
+  }finally{await context.close();}
+});
+
+for(const preview of ['direct','editor'] as const){
+  test('087 Archive: actual '+preview+' preview reads, solves and preserves ordinary storage',async({page})=>{
+    test.skip(preview==='editor'&&!process.env.PREVIEW_DEV_URL,'Run with PREVIEW_DEV_URL for the real DEV editor namespace.');
+    const draft='expedition4:preview:pamir_shadow_slot_0';
+    await page.addInitScript(({ordinary,draft})=>{
+      for(const key of [ordinary,draft])localStorage.setItem(key,JSON.stringify({version:3,room:'c_roof',coins:817,flags:{'qa:ledger':1}}));
+    },{ordinary:slot,draft});
+    const h=await boot(page,{preview});
+    const scene=()=>page.evaluate(()=>{
+      const p=(window as unknown as W).__game.scene as Play;
+      return {room:p.def.id,slot:p.slot,preview:p.disposablePreview,flags:p.save.flags};
+    });
+    expect(await scene()).toMatchObject({room:ledger,slot:preview==='editor'?0:-1,preview:true});
+    const snapshots=()=>page.evaluate(({ordinary,draft})=>({ordinary:localStorage.getItem(ordinary),draft:localStorage.getItem(draft)}),{ordinary:slot,draft});
+    const before=await snapshots();
+    expect(JSON.parse(before.ordinary!).flags['qa:ledger']).toBe(1);
+    await h.standing(ledger,3);
+    for(const f of [6,9,12,15]){await h.key([down,jump],1,29);await h.standing(ledger,f);}
+    await archiveDuty(h);await h.key([up],1,4);
+    await archiveLower(h);await h.walk(64.5);await h.key([up],1,4);
+    await h.walk(28.5);await h.key([up],1,4);
+    // Wrong selections in either preview must not set the witness in memory.
+    await h.key(['Enter'],1,3);await h.key([down],1,3);await h.key(['Enter'],1,3);
+    expect((await scene()).flags[LEDGER_DONE]).toBeUndefined();
+    await h.key([down],1,3);await h.key(['Enter'],1,3);
+    for(let i=0;i<4;i++)await nextArchiveLine(h);
+    expect((await scene()).flags).toMatchObject({[LEDGER_DUTY]:1,[LEDGER_RECEIPT]:1,[LEDGER_DONE]:1});
+    const after=await snapshots();expect(after.ordinary).toBe(before.ordinary);
+    if(preview==='editor')expect(JSON.parse(after.draft!).flags).toMatchObject({[LEDGER_DUTY]:1,[LEDGER_RECEIPT]:1,[LEDGER_DONE]:1});
+    else expect(after.draft).toBe(before.draft);
+  });
+}
 
 test('087 Archive: historical witness stays read-only; optional report does not invent an arrival or an ending',async({page})=>{
   const h=await boot(page,{room:ledger,flags:{[READ]:1,[KEPT]:1,[LEDGER_DONE]:7},withoutLight:true});
@@ -927,7 +1067,7 @@ async function finishArchiveWitness(h:H){
   await archiveLower(h);
   await h.walk(64.5);await h.key([up],1,4);
   await h.walk(28.5);await h.key([up],1,4);
-  expect((await h.read()).dialog).toMatchObject({i:0,len:4});
+  await classifyArchiveRecord(h);
   for(let i=0;i<4;i++)await nextArchiveLine(h);
   expect((await h.raw()).flags).toMatchObject({[LEDGER_DUTY]:1,[LEDGER_RECEIPT]:1,[LEDGER_DONE]:1});
   expect((await h.raw()).flags.p_return_report_sent).toBeUndefined();

@@ -3,6 +3,9 @@ import {TILE} from '../src/config';
 import {Input,type Action} from '../src/engine/input';
 import {Prop} from '../src/game/entities/props';
 import {UnderCutRecords} from '../src/game/entities/under-cut-records';
+import {UnderCutCompare,CUT_COMPARE_WORDS} from '../src/ui/under-cut-compare';
+import {cutEvidenceRail} from '../src/gfx/under-cut-recordings';
+import {beginTapFrame,dropTaps,hitTap,setTapOffset,tapItems,tapPlan} from '../src/ui/taps';
 import type {Game} from '../src/game/game';
 import {Play} from '../src/game/play';
 import {deserialize,newSave,serialize} from '../src/game/save';
@@ -19,7 +22,7 @@ import {UNDER_DROP_ROOM} from '../src/world/under-drop-route';
 import {FANN_ROOTS_ROOM} from '../src/world/fann-roots';
 import {previewOpenings} from '../src/world/preview-passages';
 import {getRoom} from '../src/world/world';
-import {hasGlyph,textWidth} from '../src/gfx/font';
+import {hasGlyph,textWidth,wrapText} from '../src/gfx/font';
 import {fitToast} from '../src/ui/toastfit';
 import {mask} from './helpers';
 vi.mock('../src/world/expedition-mode',()=>({expedition:true,atlas:false}));
@@ -199,19 +202,42 @@ test('three real timed recordings, interruption and held Up, explicit compare/wr
   j.walk(115.5);j.up();expect([a.playing,a.seen]).toEqual([0,[false,false,false]]);
   j.tick(20);expect(a.heroVisible).toBe(true);expect(a.visibleSteps).toEqual([]);
   j.tick(3,'right');j.tick(25);expect([a.playing,a.seen]).toEqual([null,[false,false,false]]);
-  j.walk(115.5);j.tick(1,'up');j.tick(CUT_PLAY_TICKS+6,'up');expect([a.playing,a.seen,a.reviewing,a.choosing]).toEqual([null,[true,false,false],0,false]);
+  j.walk(115.5);j.tick(1,'up');j.tick(CUT_PLAY_TICKS-1,'up');
+  expect([a.playing,a.tick,a.seen,a.reviewing,a.choosing,p.modal]).toEqual([0,107,[false,false,false],null,false,null]);
+  j.tick(1,'up');expect([a.playing,a.seen,a.reviewing,a.choosing]).toEqual([null,[true,false,false],0,false]);
+  j.tick(6,'up');expect([a.playing,a.seen,a.reviewing,a.choosing,p.modal]).toEqual([null,[true,false,false],0,false,null]);
   expect(a.visibleSteps).toEqual(CUT_RECORDINGS[0].steps);
   j.tick(2);traverseRecess(j,'left');j.walk(90.5);j.up();expect(a.playing).toBe(1);
   j.until(()=>a.tick===17,25);expect([a.heroVisible,a.visibleSteps]).toEqual([false,[17]]);
   j.until(()=>a.tick===45,50);expect([a.heroVisible,a.visibleSteps]).toEqual([true,[17]]);
   j.tick(65);expect(a.seen).toEqual([true,true,false]);
-  j.walk(20.5);j.up();expect(a.choosing).toBe(false);expect(said).toHaveBeenLastCalledWith(CUT_WORDS.en.need,expect.anything());
+  j.walk(20.5);j.up();expect(a.choosing).toBe(false);expect(p.modal).toBeNull();expect(said).toHaveBeenLastCalledWith(CUT_WORDS.en.need,expect.anything());
   j.walk(50.5);j.up();j.until(()=>a.tick===78,100);expect(a.heroVisible).toBe(false);expect(a.visibleSteps).toEqual(CUT_RECORDINGS[2].steps);
   j.tick(40);expect(a.seen).toEqual([true,true,true]);
-  j.walk(20.5);j.up();expect(a.choosing).toBe(true);
-  j.walk(50.5);j.up();expect([a.choosing,a.solved]).toEqual([false,false]);expect(said).toHaveBeenLastCalledWith(CUT_WORDS.en.wrong,expect.anything());
-  j.walk(20.5);j.up();expect(a.choosing).toBe(true);
-  j.walk(90.5);j.up();expect([a.choosing,a.solved]).toEqual([false,true]);
+  j.walk(20.5);j.tick(1,'up');j.tick(120,'up');j.tick(1);
+  expect(a.choosing).toBe(true);expect(p.modal).toBeInstanceOf(UnderCutCompare);
+  const atConsole=j.x(),modal=p.modal as UnderCutCompare;
+  expect(modal.selected).toBe(0);expect(a.solved).toBe(false);
+  const press=(key:Action)=>{j.tick(1,key);j.tick(2);};
+  press('confirm');expect(modal.feedback).toBe(CUT_WORDS.en.wrong);
+  j.tick(3);j.tick(60,'confirm');j.tick(2);
+  expect([a.choosing,a.solved,modal.selected,modal.feedback,j.x()]).toEqual([true,false,0,CUT_WORDS.en.wrong,atConsole]);
+  press('down');
+  expect([modal.selected,modal.feedback,a.solved,s.flags,j.writes.length]).toEqual([1,'',false,{},0]);
+  press('down');expect([modal.selected,modal.feedback,a.solved]).toEqual([2,'',false]);press('confirm');
+  expect(modal.feedback).toBe(CUT_WORDS.en.wrong);
+  expect([a.choosing,a.solved,modal.selected,j.x(),s.flags,j.writes.length]).toEqual([true,false,2,atConsole,{},0]);
+  // Cancelling preserves the actual film observations; reopen at the same spot.
+  press('back');expect([p.modal,a.choosing,a.seen,a.solved]).toEqual([null,false,[true,true,true],false]);
+  j.up();expect(p.modal).toBeInstanceOf(UnderCutCompare);
+  const reopened=p.modal as UnderCutCompare;
+  expect(reopened.selected).toBe(0);
+  press('confirm');expect(reopened.feedback).toBe(CUT_WORDS.en.wrong);
+  press('down');expect([reopened.selected,reopened.feedback,a.solved,s.flags,j.writes.length]).toEqual([1,'',false,{},0]);
+  press('confirm');
+  expect([p.modal,a.choosing,a.solved]).toEqual([null,false,true]);
+  expect(Math.abs(j.x()-atConsole)).toBeLessThanOrEqual(.12);
+  expect(said).toHaveBeenLastCalledWith(CUT_WORDS.en.solved,expect.anything());
   expect(a.cueVisible(p)).toBe(false);
   downToCue(j);expect(a.cueVisible(p)).toBe(true);
   j.up();expect(said).toHaveBeenLastCalledWith(CUT_WORDS.en.cue,expect.anything());
@@ -223,11 +249,120 @@ test('three real timed recordings, interruption and held Up, explicit compare/wr
   expect([actor(r.p).seen,actor(r.p).choosing,actor(r.p).solved,r.writes.length]).toEqual([[false,false,false],false,false,0]);
 },240000);
 
+test('imported fake reel flags and an already-visited Cut never constitute actual reel observations',()=>{
+  const forged={x_cut_seen:7,x_cut_solved:1,'design:discover_x_cut':1,'x_cut:record0':108,'x_cut:record1':108,'x_cut:record2':108};
+  const s=slot();s.room=UNDER_WAVES_ROOM;s.flags={...forged};s.visited.push(UNDER_CUT_ROOM);
+  const j=run(deserialize(serialize(s)));j.stand(UNDER_WAVES_ROOM,11);enterFromWaves(j);
+  const a=actor(j.p);j.walk(115.5);traverseRecess(j,'left');j.walk(20.5);j.up();
+  expect([a.seen,a.choosing,a.solved,j.p.modal,a.cueVisible(j.p)]).toEqual([[false,false,false],false,false,null,false]);
+  j.tick(5,'confirm');j.tick(2);
+  expect([a.seen,a.choosing,a.solved,j.p.save.flags,j.writes.length]).toEqual([[false,false,false],false,false,forged,0]);
+  downToCue(j);j.up();expect(a.cueVisible(j.p)).toBe(false);
+  expect(j.p.save.flags).toEqual(forged);expect(j.writes).toHaveLength(0);
+},240000);
+
+test('contact strips show only reached timestamps, with the same footprint shape even before a silhouette',()=>{
+  type Mark={ink:string;x:number;y:number;w:number;h:number};
+  function marks(index:number,tick:number){
+    const seen:Mark[]=[];
+    const ctx={fillStyle:'',fillRect(x:number,y:number,w:number,h:number){seen.push({ink:this.fillStyle,x,y,w,h});}};
+    cutEvidenceRail(ctx as unknown as CanvasRenderingContext2D,100,316,20,index,tick);return seen;
+  }
+  const footprints=(v:Mark[])=>v.filter(m=>m.w===3&&m.h===3).map(m=>[m.x,m.y,m.ink]);
+  const start=(v:Mark[])=>v.filter(m=>m.y===21&&m.w===2&&m.h===5);
+  expect(footprints(marks(1,16))).toEqual([]);
+  expect(start(marks(1,17))).toEqual([]);
+  expect(footprints(marks(1,17))).toHaveLength(2);
+  expect(start(marks(1,45))[0]?.x).toBe(100+45*2);
+  const colors=new Set<string>();
+  for(let i=0;i<3;i++){
+    const v=marks(i,CUT_PLAY_TICKS),r=CUT_RECORDINGS[i]!;
+    expect(footprints(v).map(m=>m.slice(0,2))).toEqual(r.steps.flatMap(t=>[[98+2*t,33],[101+2*t,36]]));
+    expect(start(v)[0]?.x).toBe(100+2*r.heroStart);
+    for(const mark of footprints(v))colors.add(mark[2] as string);
+  }
+  expect(colors.size).toBe(1); // color never distinguishes the solution.
+});
+
+test('Montage panel rows expose all three copied tracks and a cancel target; plain taps map to one selection',()=>{
+  const j=run(),p=j.p;
+  const modal=new UnderCutCompare('en',()=>true,()=>{});
+  const ctx=new OffscreenCanvas(480,270).getContext('2d')! as unknown as CanvasRenderingContext2D;
+  dropTaps();beginTapFrame();setTapOffset(12,24);
+  try{
+    modal.render(ctx,p);beginTapFrame();
+    expect(tapItems()).toHaveLength(4);
+    for(let i=0;i<4;i++){
+      const tap=tapItems()[i]!,y=i===3?190:74+36*i;
+      expect(tap).toMatchObject({x0:40,x1:440,y0:y-5,y1:y+(i===3?17:31),preciseY:true,sel:i===0});
+      for(const x of [40,240,420])expect(hitTap(x+12,y+24)).toBe(tap);
+      expect(tapPlan(tap,240+12)).toEqual([...Array(i).fill('down'),'confirm']);
+      if(i<2)expect(hitTap(240+12,y+31+24)).toBe(tapItems()[i+1]);
+    }
+  }finally{setTapOffset(0,0);dropTaps();beginTapFrame();}
+});
+
+test('Montage draws the question and labelled evidence in all modes without automatic route hints',async()=>{
+  const font=await import('../src/gfx/font'),draw=vi.spyOn(font,'drawText');
+  const ctx=new OffscreenCanvas(480,270).getContext('2d')! as unknown as CanvasRenderingContext2D;
+  try{
+    for(const lang of ['ru','tg','en'] as const){
+      const j=run(slot(),lang),p=j.p,w=CUT_COMPARE_WORDS[lang];
+      const modal=new UnderCutCompare(lang,()=>true,()=>{});
+      const original=serialize(p.save);
+      const read=()=>{
+        dropTaps();beginTapFrame();draw.mockClear();modal.render(ctx,p);
+        return {all:draw.mock.calls.map(call=>call[1]).join(' '),
+          feedback:draw.mock.calls.filter(call=>call[3]>=212&&call[3]<240).map(call=>call[1]).join(' ')};
+      };
+      for(const mode of ['explore','hints','help'] as const){
+        p.save.routeGuidance=mode;
+        const visible=read();
+        for(const text of [w.question,w.hero,w.step])expect(visible.all).toContain(text);
+        expect(visible.feedback).toBe('');
+      }
+      p.input.feed(mask('confirm')); // First reel is incorrect.
+      modal.update(p);
+      expect(modal.done).toBe(false);
+      for(const mode of ['explore','hints','help'] as const){
+        p.save.routeGuidance=mode;
+        expect(read().feedback).toBe(CUT_WORDS[lang].wrong);
+      }
+      p.input.feed(mask());modal.update(p);
+      p.input.feed(mask('down'));modal.update(p);
+      expect(read().feedback).toBe('');
+      expect(modal.done).toBe(false);
+      expect(p.save.flags).toEqual(deserialize(original).flags);
+      expect(p.save.coins).toBe(deserialize(original).coins);
+      expect(j.writes).toHaveLength(0);
+    }
+  }finally{draw.mockRestore();dropTaps();beginTapFrame();}
+});
+
 test('Cut UI copy remains readable in all languages',()=>{
-  for(const lang of ['ru','tg','en'] as const)for(const txt of Object.values(CUT_WORDS[lang])){
+  for(const lang of ['ru','tg','en'] as const)for(const txt of [...Object.values(CUT_WORDS[lang]),...Object.values(CUT_COMPARE_WORDS[lang])]){
     expect([...txt].every(c=>c===' '||hasGlyph(c))).toBe(true);
     for(const [l,r] of [[80,360],[280,360]] as const){const f=fitToast(txt,l,r);expect(f.lines.join(' ')).toBe(txt);
       for(const line of f.lines)expect(textWidth(line)).toBeLessThanOrEqual(300);}
+  }
+});
+
+test('Montage real pixel font fits the actual panel, labels, tracks and feedback in RU/TG/EN',()=>{
+  for(const lang of ['ru','tg','en'] as const){
+    const w=CUT_COMPARE_WORDS[lang];
+    expect(textWidth(w.title)).toBeLessThanOrEqual(400);
+    // Question must fit one line above its fixed-position legends.
+    expect(wrapText(w.question,400)).toEqual([w.question]);
+    expect(textWidth(w.hero)).toBeLessThanOrEqual(162);
+    expect(textWidth(w.step)).toBeLessThanOrEqual(194);
+    expect(textWidth(w.take+' 3')).toBeLessThanOrEqual(78);
+    expect(textWidth(w.exit)).toBeLessThanOrEqual(360);
+    for(const txt of [w.hint,w.help,CUT_WORDS[lang].wrong]){
+      const rows=wrapText(txt,400);
+      expect(rows.join(' ')).toBe(txt);
+      expect(rows.length).toBeLessThanOrEqual(2);
+      expect(rows.every(row=>textWidth(row)<=400)).toBe(true);
+    }
   }
 });
 

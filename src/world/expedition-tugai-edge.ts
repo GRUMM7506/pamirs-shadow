@@ -1,3 +1,4 @@
+import {reworkTugai} from './tugai-rework';
 import { REED_SEA_ROOM,reedSeaCheckpoint } from './expedition-reed-sea';
 import { build } from './expedition-build';
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
@@ -66,9 +67,9 @@ export function makeTugaiEdge(reedsLink=false,cityLink=false):RoomDef{
     ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:TUGAI_EDGE_GATE,style:'shutter'});
   }
   if(cityLink){const [x,t,b]=a.underpass;openings.push([x,t,x,b]);}
-  return build(TUGAI_EDGE_ROOM,'Край тугаёв',6,6,[...TUGAI_EDGE_MASK],{
+  return reworkTugai(build(TUGAI_EDGE_ROOM,'Край тугаёв',6,6,[...TUGAI_EDGE_MASK],{
     piers:[],sealBoundaries:true,openings,
     blocks:rock(reedsLink,cityLink),steps:[[...a.high]],
   },ents,{zone:'tugai',indoor:false,sceneryDensity:.012,platformRating:4,puzzleRating:1,
-    note:'Низкая сухая кромка с предупреждением прыгуна; верхняя жердь требует настоящего второго прыжка.'});
+    note:'Низкая сухая кромка с предупреждением прыгуна; верхняя жердь требует настоящего второго прыжка.'}));
 }

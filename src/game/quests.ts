@@ -39,6 +39,10 @@ import { addressRoute, firstBusRoute, local } from '../story/lost-address';
 import { floatGoal, roadGoal } from '../story/varzob';
 import { cityRoute } from './city-route';
 import { getLang } from '../ui/i18n';
+import { errandState } from '../story/expedition-errand-state';
+import { FIFTH, FIFTH_REWARD, fifthNote, fifthProgress } from '../story/expedition-rating';
+import { STONE, STONE_REWARD, stoneNote, stoneProgress } from '../story/expedition-stone';
+import { WATERLINE, WATERLINE_REWARD, waterlineNote, waterlineProgress } from '../story/expedition-waterline';
 
 const flag = (s: SaveData, k: string): number => s.flags[k] ?? 0;
 const read = (s: SaveData, id: string): boolean => !!s.flags['talk:' + id];
@@ -382,6 +386,37 @@ export const QUESTS: QuestDef[] = [
   },
 ];
 
+/** Побочные истории, у которых раньше был только замысел или классическая версия. */
+export const EXPEDITION_SIDE_JOURNAL:QuestDef[]=[
+  {
+    id:'rafik_rating',giver:'rafik',known:s=>!atlas&&errandState(s,FIFTH.quest)===1,done:s=>!atlas&&finished(s,'rafik_rating'),
+    get name(){return local('Пятый рейтинг','Рейтинги панҷум','The Fifth Rating');},
+    progress:fifthProgress,hint:fifthNote,
+    get after(){return local('Рафик подписал поправку своим именем. В Ночном дворе висит обход до грузового лифта.',
+      'Рафик ислоҳро бо номи худ имзо кард. Дар Ҳавлии шабона роҳи бе зина то лифти боркаш нишон дода шудааст.',
+      'Rafik signed the correction with his own name. A board in the Night Yard shows the step-free way to the freight lift.');},
+    get reward(){return local(FIFTH_REWARD+' монет и щит с обходом',FIFTH_REWARD+' танга ва лавҳаи роҳ',FIFTH_REWARD+' coins and the route board');},
+  },
+  {
+    id:'stone',giver:'zarrina',known:s=>!atlas&&errandState(s,STONE.quest)===1,done:s=>!atlas&&finished(s,'stone'),
+    get name(){return local('Клеймо мастера','Нишони усто','The Maker\'s Mark');},
+    progress:stoneProgress,hint:stoneNote,
+    get after(){return local('На общей чаше имя Мехрдода. Она стоит у Заррины с водой для тех, кто с дороги.',
+      'Дар косаи умумӣ номи Меҳрдод аст. Он назди Заррина бо об барои роҳгузарон меистад.',
+      'The shared bowl bears Mehrdod\'s name. Zarrina keeps it full of water for travelers.');},
+    get reward(){return local(STONE_REWARD+' монет и подпись на чаше',STONE_REWARD+' танга ва имзо дар коса',STONE_REWARD+' coins and a name on the bowl');},
+  },
+  {
+    id:'line',giver:'sitora',known:s=>!atlas&&errandState(s,WATERLINE.quest)===1,done:s=>!atlas&&finished(s,'line'),
+    get name(){return local('Старая ватерлиния','Хати кӯҳнаи об','The Old Waterline');},
+    progress:waterlineProgress,hint:waterlineNote,
+    get after(){return local('На свае Пирса две черты. Верхнюю подписала Ситора: «Досюда нас поднимали на руках».',
+      'Дар сутуни Бандар ду хат аст. Болоиро Ситора навишт: «То ин ҷо моро дастбардор карда буданд».',
+      'There are two lines on the pier pile. Sitora worded the top one: "They held us up this high."');},
+    get reward(){return local(WATERLINE_REWARD+' монет и две черты на свае',WATERLINE_REWARD+' танга ва ду хат дар сутун',WATERLINE_REWARD+' coins and two lines on the pile');},
+  },
+];
+
 /** Only the playable expedition arc belongs in this journal. Classic rewards stay in QUESTS. */
 export const EXPEDITION_QUESTS: QuestDef[] = [{
   id: 'expedition_price_of_light',
@@ -658,6 +693,11 @@ const EXPEDITION_ASHT_CAMP_JOURNAL:QuestDef[]=[
   },
 ];
 
+/** Название для всплывающей карточки: как в журнале текущего мира. */
+export function questTitle(id:string):string{
+  return (expedition?questsForJournal().find(q=>q.id===id):undefined)?.name??questById(id)?.name??id;
+}
+
 export function questsForJournal(): QuestDef[] {
   if(!expedition)return QUESTS;
   if(atlas)return EXPEDITION_QUESTS;
@@ -665,8 +705,7 @@ export function questsForJournal(): QuestDef[] {
   const observatory=linkedObservatoryGallery();
   const camp=getRoom(ASHT_CAMP_ROOM);
   const asht=!!camp&&isAuthoredAshtCamp(camp);
-  if(!survey&&!observatory&&!asht)return EXPEDITION_QUESTS;
-  return [...EXPEDITION_QUESTS,...(observatory?[EXPEDITION_OBSERVATORY_JOURNAL]:[]),
+  return [...EXPEDITION_QUESTS,...EXPEDITION_SIDE_JOURNAL,...(observatory?[EXPEDITION_OBSERVATORY_JOURNAL]:[]),
     ...(survey?[EXPEDITION_SURVEY_FORK_JOURNAL]:[]),...(asht?EXPEDITION_ASHT_CAMP_JOURNAL:[])];
 }
 

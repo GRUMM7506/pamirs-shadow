@@ -95,6 +95,38 @@ export function cutRecordingFrame(c:CanvasRenderingContext2D,cx:number,floorY:nu
   }
   ink(c,DIM,frameX(u,t),v-8,1,2);
 }
+/**
+ * A console contact strip derived from the same filmed interval and
+ * step events as cutRecordingFrame. Time is horizontal on both tracks;
+ * the step markers use shapes, never an early/late colour classification.
+ * Partial ticks expose no future of an incomplete showing.
+ */
+export function cutEvidenceRail(c:CanvasRenderingContext2D,left:number,right:number,y:number,index:number,tick:number):void {
+  const r=CUT_RECORDINGS[index];
+  if(!r||![left,right,y,tick].every(Number.isFinite)||right<=left)return;
+  const t=Math.max(0,Math.min(PERIOD,Math.floor(tick)));
+  const at=(n:number)=>Math.round(left+(right-left)*n/PERIOD);
+  const railW=at(PERIOD)-at(0)+1;
+  ink(c,TRACK,at(0),y,railW,7);
+  ink(c,TRACK,at(0),y+12,railW,7);
+  for(let n=0;n<=t;n+=18){
+    ink(c,DIM,at(n),y+7,1,5);
+    ink(c,DIM,at(n),y+19,1,2);
+  }
+  if(t>=r.heroStart){
+    const first=at(r.heroStart),last=at(Math.min(t,r.heroEnd));
+    ink(c,SIL,first,y+2,last-first+1,3);
+    ink(c,FACE,first,y+1,2,5);
+    if(t>=r.heroEnd)ink(c,FACE,last-1,y+1,2,5);
+  }
+  for(const s of r.steps)if(s<=t){
+    const x=at(s);
+    ink(c,HEEL,x-2,y+13,3,3);
+    ink(c,HEEL,x+1,y+16,3,3);
+    ink(c,STEP,x,y+19,1,2);
+  }
+}
+
 /** The lower slate is blank until a genuine local result. The shown
  * outline is a clipped, worn first-footprint impression under a tilted
  * frame (not a second exit). Localized explanatory text stays in actor. */

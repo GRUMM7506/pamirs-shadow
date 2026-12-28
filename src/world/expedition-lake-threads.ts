@@ -2,6 +2,7 @@ import { build } from './expedition-build';
 import { WATER_GAUGE_ROOM, WATER_GAUGE_WEST, waterGaugeCheckpoint } from './expedition-water-gauge';
 import { HORN_LAYOUT,HORN_THREADS_GATE } from './horn-route';
 import type { EntDef, RoomDef } from './room';
+import { refitLake } from './expedition-lake-refit';
 
 export const LAKE_THREADS_ROOM = 'l_threads';
 export const LAKE_THREADS_MASK = ['111100','000111'] as const;
@@ -80,5 +81,5 @@ export function makeLakeThreads(westConnected: boolean, eastConnected: boolean,h
     const row = room.rows[10]!;
     room.rows[10] = row.slice(0,x) + '#' + row.slice(x+1);
   }
-  return room;
+  return eastConnected ? refitLake(room) : room;
 }

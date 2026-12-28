@@ -1,6 +1,7 @@
 import { MEASURE_WORKSHOP_SEAM } from './expedition-measure-workshop';
 import { MEASURE } from './market-measure';
 import { build } from './expedition-build';
+import type { RoomDef } from './room';
 import { SOGD_RAIL,SOGD_SHUTTERS } from './sogd-shutters';
 
 export const DAYLIGHT = {
@@ -15,7 +16,20 @@ export const DAYLIGHT = {
   service:[[34,41,48],[34,42,51],[35,43,54],[43,48,60],[48,53,62]],
 } as const;
 
-export const daylight=build('r_sogd_daylight','Шахта дневного окна',-28,1,['11','01','01','11'], {
+// A former shift rest beneath the service stair. No healing station,
+// quest, loot or door: a short detour rewards observation of real space.
+export const DAYLIGHT_REST={
+  cuts:[[27,54,29,56],[17,52,26,56]],
+  floor:57,note:[21,55],
+} as const;
+export function hasDaylightRest(def:RoomDef):boolean {
+  return def.id==='r_sogd_daylight' && def.x===-28 && def.y===1 &&
+    def.footprint?.join('/')==='11/01/01/11' &&
+    DAYLIGHT_REST.cuts.every(([l,t,r,b])=>def.rows.slice(t,b+1).length===b-t+1&&
+      def.rows.slice(t,b+1).every(row=>row.slice(l,r+1)==='.'.repeat(r-l+1))&&
+      def.rows[DAYLIGHT_REST.floor]?.slice(l,r+1)==='#'.repeat(r-l+1));
+}
+function oldDaylight(){return build('r_sogd_daylight','Шахта дневного окна',-28,1,['11','01','01','11'], {
   sealBoundaries:true,
   piers:[[30,44,57],[45,58,64]],
   blocks:[
@@ -57,4 +71,22 @@ export const daylight=build('r_sogd_daylight','Шахта дневного ок�
 ], {
   zone:'ruins',indoor:true,dark:.61,sceneryDensity:.035,platformRating:6,
   note:'От двустороннего люка с зажжённой жилкой вниз к действующему противовесу. Подсобная ниша с огоньком необязательна, Рынок доступен после ставней, Западную решётку Мастерской открывает поручение Заррины.',
-});
+});}
+export function makeDaylight(rest=true):RoomDef {
+  const old=oldDaylight();
+  if(!rest)return old;
+  // build() installs the old shell first. Carve only this verified
+  // internal rectangle, nowhere on an external seam or old stair.
+  const rows=old.rows.map((row,y)=>{
+    for(const [l,t,r,b] of DAYLIGHT_REST.cuts)if(y>=t&&y<=b)
+      row=row.slice(0,l)+'.'.repeat(r-l+1)+row.slice(r+1);
+    return row;
+  });
+  return {...old,rows,ents:[...old.ents!,{
+    type:'sign',x:DAYLIGHT_REST.note[0],y:DAYLIGHT_REST.note[1],wall:true,
+    text:'«Оставил тебе половину лепёшки. Будить не стал».',
+    textTg:'«Нисфи нонро бароят гузоштам. Бедорат накардам».',
+    textEn:`"I left you half the bread. I didn't wake you."`,
+  }]};
+}
+export const daylight=makeDaylight();

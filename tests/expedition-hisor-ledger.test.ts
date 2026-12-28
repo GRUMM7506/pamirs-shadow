@@ -131,7 +131,7 @@ async function ledger(flags:Record<string,number>={},authored=true){
   const autosave=vi.fn(),toastMsg=vi.fn();
   const stages={duty:new HisorLedger(...a.duty,'duty',authored),receipt:new HisorLedger(...a.receipt,'receipt',authored),
     desk:new HisorLedger(...a.desk,'desk',authored)};
-  const p={def:j.def,player:j.player,save,light:0,modal:null,input:j.host.input,toastMsg,autosave} as unknown as Play;
+  const p={def:j.def,player:j.player,save,light:0,slot:0,disposablePreview:false,modal:null,input:j.host.input,toastMsg,autosave} as unknown as Play;
   const act=(part:keyof typeof stages)=>{
     const [x,y]=a[part];j.place(x+.5,y+1);
     j.tick(1,'up');stages[part].update(p);j.tick(1);
@@ -171,10 +171,116 @@ test('087 jump on the interaction frame and airborne proximity do not read or wr
   expect(j.autosave).toHaveBeenCalledTimes(1);
 });
 
+async function classify(j:Awaited<ReturnType<typeof ledger>>, key:Action){
+  const {HisorLedgerEntry}=await import('../src/ui/hisor-ledger-entry');
+  expect(j.p.modal).toBeInstanceOf(HisorLedgerEntry);
+  const choice=j.p.modal!;
+  j.host.input.feed(mask(key));choice.update(j.p);j.host.input.feed(mask());
+  if (j.p.modal?.done) j.p.modal=null;
+}
+async function enterFinding(j:Awaited<ReturnType<typeof ledger>>){
+  await classify(j,'down');await classify(j,'down');await classify(j,'confirm');
+}
+test('087 wrong entries and cancellation produce no record, money or autosave; old book receipts can retry here',async()=>{
+  const f={[WATCH]:1,hisor_trace_read:1,[H.duty]:1,[H.receipt]:1};
+  const j=await ledger(f);j.act('desk');
+  const entry=()=>j.p.modal as unknown as {selected:number;feedback:string};
+  const unchanged=()=>{expect(j.save.flags).toEqual(f);expect(j.autosave).not.toHaveBeenCalled();expect(j.save.coins).toBe(23);};
+  await classify(j,'confirm');const first=entry().feedback;expect(first).toContain('Печать цела');
+  await classify(j,'confirm');expect(entry().feedback).toBe(first);unchanged();
+  await classify(j,'down');expect(entry()).toMatchObject({selected:1,feedback:''});unchanged();
+  await classify(j,'confirm');expect(entry().feedback).toContain('нет подписи');unchanged();
+  await classify(j,'down');expect(entry()).toMatchObject({selected:2,feedback:''});unchanged();
+  await classify(j,'back');expect(j.p.modal).toBeNull();
+  j.act('desk');await classify(j,'confirm');expect(entry().feedback).toContain('Печать цела');
+  await classify(j,'down');await classify(j,'down');
+  expect(entry()).toMatchObject({selected:2,feedback:''});unchanged();
+  await classify(j,'confirm');
+  expect(j.p.modal).toHaveProperty('script');unchanged();
+});
+test('087 signed and blank pages remain necessary, not just a correct guess from an imported slot',async()=>{
+  const f={[WATCH]:1,hisor_trace_read:1,[H.duty]:1,[H.receipt]:1};
+  for (const key of [WATCH,'hisor_trace_read',H.receipt,H.duty]){
+    const j=await ledger({...f,[key]:0});j.act('desk');
+    expect(j.p.modal).toBeNull();expect(j.autosave).not.toHaveBeenCalled();
+  }
+  const j=await ledger(f);j.act('desk');j.save.flags[WATCH]=0;await enterFinding(j);
+  expect(j.p.modal).toBeNull();expect(j.autosave).not.toHaveBeenCalled();
+});
+test('087 the open ledger draws real documents, not unsolicited hints or Help; only an explicit wrong entry draws its own feedback',async()=>{
+  const font=await import('../src/gfx/font');
+  const {setLang,getLang}=await import('../src/ui/i18n');
+  const {beginTapFrame,dropTaps}=await import('../src/ui/taps');
+  const {HisorLedgerEntry}=await import('../src/ui/hisor-ledger-entry');
+  const previous=getLang(),draw=vi.spyOn(font,'drawText');
+  const canvas=new OffscreenCanvas(480,270),ctx=canvas.getContext('2d')! as unknown as CanvasRenderingContext2D;
+  const evidence={
+    ru:['Печать цела','Подпись','Какую запись подтверждают книги?'],
+    tg:['Муҳр бутун аст','Имзо','Китобҳо кадом сабтро тасдиқ мекунанд?'],
+    en:['Seal intact','Signature','Which entry do the records support?'],
+  } as const;
+  const wrong={ru:'Печать цела',tg:'Муҳр бутун аст',en:'The seal is intact'};
+  try {
+    for(const lang of ['ru','tg','en'] as const){
+      setLang(lang);
+      const j=await ledger({[WATCH]:1,hisor_trace_read:1,[H.duty]:1,[H.receipt]:1});
+      j.act('desk');expect(j.p.modal).toBeInstanceOf(HisorLedgerEntry);
+      const snapshot=serialize(j.save),record=()=>{
+        dropTaps();beginTapFrame();draw.mockClear();
+        j.p.modal!.render(ctx,j.p);
+        const all=draw.mock.calls.map(call=>call[1]).join(' ');
+        const feedback=draw.mock.calls.filter(call=>call[3]>=199&&call[3]<235).map(call=>call[1]).join(' ');
+        return {all,feedback};
+      };
+      for(const mode of ['explore','hints','help'] as const){
+        j.save.routeGuidance=mode;
+        const visible=record();
+        for(const snippet of evidence[lang])expect(visible.all).toContain(snippet);
+        expect(visible.feedback).toBe('');
+        expect(j.save.flags[H.done]).toBeUndefined();
+        expect(j.autosave).not.toHaveBeenCalled();
+      }
+      await classify(j,'confirm');
+      for(const mode of ['explore','hints','help'] as const){
+        j.save.routeGuidance=mode;expect(record().feedback).toContain(wrong[lang]);
+        expect(j.save.flags[H.done]).toBeUndefined();expect(j.autosave).not.toHaveBeenCalled();
+      }
+      await classify(j,'down');expect(record().feedback).toBe('');
+      expect(j.p.modal).toBeInstanceOf(HisorLedgerEntry);
+      const original=deserialize(snapshot);expect(j.save.flags).toEqual(original.flags);
+      expect(j.save.coins).toBe(original.coins);
+    }
+  }finally{draw.mockRestore();setLang(previous);dropTaps();beginTapFrame();}
+});
+
+test('087 every visible row has its full, non-overlapping touch target and produces one selection/confirmation',async()=>{
+  const j=await ledger({[WATCH]:1,hisor_trace_read:1,[H.duty]:1,[H.receipt]:1});
+  j.act('desk');
+  const {beginTapFrame,hitTap,tapItems,tapPlan,dropTaps,setTapOffset}=await import('../src/ui/taps');
+  const canvas=new OffscreenCanvas(480,270),ctx=canvas.getContext('2d')! as unknown as CanvasRenderingContext2D;
+  dropTaps();beginTapFrame();setTapOffset(12,24);
+  try {
+    j.p.modal!.render(ctx,j.p);
+    beginTapFrame();
+    expect(tapItems()).toHaveLength(4);
+    for(let i=0;i<4;i++){
+      const y=108+22*i,tap=tapItems()[i]!;
+      expect(tap).toMatchObject({x0:40,x1:436,y0:y-5,y1:y+17,ax:54,ay:y,dx:12,dy:24,sel:i===0,preciseY:true});
+      for(const x of [40,240,436]){
+        expect(hitTap(x+12,y+24)).toBe(tap);
+        expect(hitTap(x+12,y-5+24)).toBe(tap);
+        expect(hitTap(x+12,y+16+24)).toBe(tap);
+      }
+      expect(hitTap(240+12,y+17+24)).toBe(tapItems()[i+1]);
+      expect(tapPlan(tap,240+12)).toEqual([...Array(i).fill('down'),'confirm']);
+    }
+  }finally{setTapOffset(0,0);dropTaps();beginTapFrame();}
+});
+
 test('087 only the actual last acknowledged line witnesses the Archive, and old witness remains read-only',async()=>{
   const {DialogModal}=await import('../src/ui/dialog');
   const j=await ledger({[WATCH]:1,hisor_trace_read:1});
-  j.act('duty');j.act('receipt');j.act('desk');
+  j.act('duty');j.act('receipt');j.act('desk');await enterFinding(j);
   expect(j.p.modal).toBeInstanceOf(DialogModal);
   const first=j.p.modal as LedgerDialog;
   const next=(modal:InstanceType<typeof DialogModal>,ctx:Awaited<ReturnType<typeof ledger>>)=>{
@@ -187,7 +293,7 @@ test('087 only the actual last acknowledged line witnesses the Archive, and old 
   expect(j.save.flags[H.done]).toBeUndefined();
   const restored=await ledger(deserialize(serialize(j.save)).flags);
   expect(restored.p.modal).toBeNull();expect(restored.save.flags[H.done]).toBeUndefined();
-  restored.act('desk');
+  restored.act('desk');await enterFinding(restored);
   const dialog=restored.p.modal as LedgerDialog;
   expect(dialog.script.map(row=>row.who)).toEqual(['guard','hero','guard','guard']);
   expect(dialog.script[2]!.text).toContain('записка Сафара');

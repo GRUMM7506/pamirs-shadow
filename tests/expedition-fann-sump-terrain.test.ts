@@ -91,7 +91,22 @@ test('181 exact Sump footprint, reciprocal wet mouths, dry intake guard and clos
 });
 
 test('Exact previous Bellows actors and old room geometry unchanged outside the deliberate intake and owned water spur',()=>{
- expect(bellows.ents?.slice(0,fannBellows.ents?.length)).toEqual(fannBellows.ents);
+ // Both variants now append exactly the optional haul actors. The two
+ // original Swim gates belong only to the linked version and precede
+ // the haul, so the complete linked entity order is not a simple prefix.
+ const haul=[
+   {type:'bellowsHaulRail',x:105,y:24},
+   {type:'platform',x:105,y:24,w:4,dx:35,period:300,bellowsHaul:true},
+   {type:'platform',x:185,y:24,w:4,dx:-38,period:300,bellowsHaul:true},
+ ];
+ const oldSumpGates=[
+   {type:'gate',x:92,y:27,w:7,h:1,style:'stone',flag:FANN_SUMP_GATE},
+   {type:'gate',x:73,y:50,w:4,h:1,style:'stone',flag:FANN_SUMP_GATE},
+ ];
+ const baseActors=fannBellows.ents?.slice(0,-haul.length);
+ expect(baseActors).toHaveLength(9);
+ expect(fannBellows.ents?.slice(-haul.length)).toEqual(haul);
+ expect(bellows.ents).toEqual([...(baseActors??[]),...oldSumpGates,...haul]);
  for(let y=0;y<bellows.rows.length;y++)for(let x=0;x<bellows.rows[y]!.length;x++){
    const actual=bellows.rows[y]![x];
    if(FANN_BELLOWS_MASK[Math.floor(y/17)]?.[Math.floor(x/30)]==='0')expect(actual,`unowned ${x}/${y}`).toBe('#');

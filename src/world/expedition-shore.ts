@@ -3,6 +3,7 @@ import { BEACH_OVERLOOK_CLIFF } from './expedition-beach-overlook';
 import { build, cache } from './expedition-build';
 import { UPPER_BEACON } from './varzob-cliff';
 import type { RoomDef } from './room';
+import { refitLake } from './expedition-lake-refit';
 
 // Dry, traversable strand above the flooded lake. The switchbacks keep every
 // ascent within an ordinary jump; the broken causeways reward a measured dash.
@@ -93,4 +94,4 @@ const village = build('l_village', 'Деревня', -10, -10, ['111','100'], {
 ], {zone:'lake',platformRating:7,puzzleRating:4,sceneryDensity:0.2,
   note:'Последняя лодка Манижи. Фонарь над пустой пристанью.'});
 
-export const expeditionShore = (flume=false):RoomDef[] => [makeShoreStrand(flume), cliffs, village];
+export const expeditionShore = (flume=false):RoomDef[] => [makeShoreStrand(flume), refitLake(cliffs), village];

@@ -174,7 +174,7 @@ const px = (c: C2, x: number, y: number, col: string, w = 1, h = 1): void => {
 };
 
 /** Запечь слои комнаты: задний (стены-фон) и передний (твёрдая масса, платформы, шипы, декор). */
-export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null, seed: number, scenery: ScenePlan | null = null, softenBack = false, bareFakeSurface?: readonly [left:number,right:number,y:number], wetSpikeVisuals = false): RoomLayers {
+export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null, seed: number, scenery: ScenePlan | null = null, softenBack = false, bareFakeSurface?: readonly [left:number,right:number,y:number], wetSpikeVisuals = false, veiledTreads?: readonly (readonly [left:number,right:number,y:number])[]): RoomLayers {
   const z = ZONES[zid];
   const W = map.pw;
   const H = map.ph;
@@ -186,8 +186,19 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
   const fc = front.getContext('2d')!;
   const glows: RoomGlow[] = [];
   const edges: number[] = [];
+  // Hidden treads still collide and draw as planks in the front layer, but
+  // receive genuine procedural rock in the existing fading fake layer.
+  // Store only the few specified tile indices; never clone the physics map
+  // or allocate another full-room canvas. This also works on cropped previews.
+  const veiled = veiledTreads?.length ? new Set<number>() : undefined;
+  for (const [l,r,y] of veiledTreads ?? []) {
+    if(y<0||y>=map.h)continue;
+    for(let x=Math.max(0,l);x<=Math.min(r,map.w-1);x++)
+      if(map.raw(x,y)===T.ONEWAY)veiled!.add(y*map.w+x);
+  }
+  const rockAt = (i:number):number => veiled?.has(i) ? T.FAKE : map.data[i]!;
   const solidish = (t: number): boolean => t === T.SOLID || t === T.BREAK || t === T.ICE || t === T.FAKE;
-  const tileAt = (x: number, y: number): number => map.data[Math.max(0, Math.min(map.h - 1, y)) * map.w + Math.max(0, Math.min(map.w - 1, x))]!;
+  const tileAt = (x: number, y: number): number => rockAt(Math.max(0, Math.min(map.h - 1, y)) * map.w + Math.max(0, Math.min(map.w - 1, x)));
   // за краем комнаты тайлы продолжаются — края не обводятся
   const solidAt = (x: number, y: number): boolean => solidish(tileAt(x, y));
   const mseed = zid.length * 101 + 7;
@@ -257,7 +268,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
     let last = -100000;
     for (let ty = 0; ty < map.h; ty++) {
       const i = ty * map.w + tx;
-      if (solidish(map.data[i]!) || (backMask !== null && backMask[i] === 1)) last = (ty + 1) * TILE;
+      if (solidish(rockAt(i)) || (backMask !== null && backMask[i] === 1)) last = (ty + 1) * TILE;
       ceilY[i] = last;
     }
   }
@@ -280,7 +291,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
   const rough = z.material === 'rock' || z.material === 'pebble' || z.material === 'granite' || z.material === 'crystal';
   const fImg = fc.createImageData(W, H);
   const fd = fImg.data;
-  const hasFake = map.data.includes(T.FAKE);
+  const hasFake = map.data.includes(T.FAKE) || !!veiled?.size;
   const kImg = hasFake ? fc.createImageData(W, H) : null;
   const kd = kImg?.data;
   const bImg = needsRear ? bc.createImageData(W, H) : null;
@@ -288,7 +299,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
 
   for (let ty = 0; ty < map.h; ty++)
     for (let tx = 0; tx < map.w; tx++) {
-      const t = map.data[ty * map.w + tx]!;
+      const t = rockAt(ty * map.w + tx);
       const sol = solidish(t);
       const isBack = !sol && backMask !== null && backMask[ty * map.w + tx] === 1;
       if (!sol && !isBack && fringe === 0) continue;
@@ -459,7 +470,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
   // Move any facade strokes over false masonry onto its own fading layer.
   if (fake) {
     const wall = fake.getContext('2d')!;
-    for(let i=0;i<map.data.length;i++) if(map.data[i]===T.FAKE) {
+    for(let i=0;i<map.data.length;i++) if(rockAt(i)===T.FAKE) {
       const x = (i % map.w)*TILE, y = Math.floor(i/map.w)*TILE;
       wall.drawImage(front,x,y,TILE,TILE,x,y,TILE,TILE);
       fc.clearRect(x,y,TILE,TILE);
@@ -491,7 +502,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
 
   // ── окна и ниши на задней стене ──
   if (backMask && (z.material === 'brick' || z.material === 'sandstone' || z.material === 'adobe')) {
-    const isB = (tx: number, ty: number): boolean => tx >= 0 && ty >= 0 && tx < map.w && ty < map.h && backMask[ty * map.w + tx] === 1 && !solidish(map.data[ty * map.w + tx]!);
+    const isB = (tx: number, ty: number): boolean => tx >= 0 && ty >= 0 && tx < map.w && ty < map.h && backMask[ty * map.w + tx] === 1 && !solidish(rockAt(ty * map.w + tx));
     for (let ty = 1; ty < map.h - 2; ty += 3)
       for (let tx = 1 + ((ty / 3) & 1); tx < map.w - 1; tx += 4) {
         if (!(isB(tx, ty) && isB(tx, ty + 1) && isB(tx, ty - 1) && isB(tx - 1, ty) && isB(tx + 1, ty) && isB(tx, ty + 2))) continue;
@@ -551,6 +562,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
   const top0 = z.top[0];
   const top1 = z.top[1];
   const top2 = z.top[2];
+  let boardStart=0;
   for (let ty = 0; ty < map.h; ty++)
     for (let tx = 0; tx < map.w; tx++) {
       const t = map.data[ty * map.w + tx]!;
@@ -560,10 +572,14 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         if (t === T.ONEWAY) {
           const l = map.raw(tx - 1, ty, T.EMPTY) !== T.ONEWAY;
           const r = map.raw(tx + 1, ty, T.EMPTY) !== T.ONEWAY;
-          if (l) edges.push(X, Y, TILE);
-          else edges[edges.length - 1]! += TILE;
-          const start = edges[edges.length - 3]! / TILE;
-          fc.drawImage(platformTile(zid, l, r, platformVariant(start, ty, tx-start, seed+3)), X, Y);
+          if (l) boardStart=tx;
+          // A later self-lit edge pass is rendered AFTER the fake-wall
+          // layer. Covered treads must not betray the secret with it.
+          if (!veiled?.has(ty*map.w+tx)) {
+            if (l || veiled?.has(ty*map.w+tx-1)) edges.push(X, Y, TILE);
+            else edges[edges.length - 1]! += TILE;
+          }
+          fc.drawImage(platformTile(zid, l, r, platformVariant(boardStart, ty, tx-boardStart, seed+3)), X, Y);
         } else if (t === T.SPIKE) {
           let dir: 'up' | 'down' | 'left' | 'right' = 'up';
           if (solidAt(tx, ty + 1)) dir = 'up';
@@ -577,8 +593,8 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         continue;
       }
       const dc = t === T.FAKE && fake ? fake.getContext('2d')! : fc;
-      const above = ty > 0 ? map.data[(ty - 1) * map.w + tx]! : t;
-      const below = ty < map.h - 1 ? map.data[(ty + 1) * map.w + tx]! : t;
+      const above = ty > 0 ? rockAt((ty - 1) * map.w + tx) : t;
+      const below = ty < map.h - 1 ? rockAt((ty + 1) * map.w + tx) : t;
       const openTop = ty > 0 && !solidish(above);
       const openBot = ty < map.h - 1 && !solidish(below);
       const openL = tx > 0 && !solidAt(tx - 1, ty);

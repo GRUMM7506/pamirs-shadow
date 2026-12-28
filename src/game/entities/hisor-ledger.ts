@@ -7,6 +7,7 @@ import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
 import { frameIndex, NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
+import { HisorLedgerEntry } from '../../ui/hisor-ledger-entry';
 import { DialogModal } from '../../ui/dialog';
 import { HISOR_LEDGER as H } from '../../world/hisor-ledger';
 import { PAMIR_RETURN } from '../../world/pamir-return';
@@ -134,6 +135,18 @@ export class HisorLedger extends Entity {
       ),PAPER);
       return;
     }
+    if (!p.rush) {
+      p.modal = new HisorLedgerEntry(() => {
+        if (p.save.flags!==f || p.def.id!==HISOR_OPEN_LEDGER_ROOM || has(H.done) || !has(H.duty) ||
+            !has(H.receipt) || !has(HISOR_WATCH_CHANGE_KEPT) || !has(HISOR_SEAL_TRIAL_READ)) return;
+        this.witness(p);
+      });
+    } else this.witness(p);
+  }
+
+  private witness(p:Play):void {
+    const f=p.save.flags;
+    const has=(key:string)=>(f[key]??0)>0;
     p.modal=new DialogModal([
       {who:'guard',text:local(
         'Я ставил огонь у ступени, чтобы сменщик нашёл дверь. Думал, он просто забыл расписаться. Но в книге приёма его нет.',
@@ -160,7 +173,7 @@ export class HisorLedger extends Entity {
         'I’ll write only what I saw: “The fire was passed. The time of return is unknown.”'
       )},
     ],()=>{
-      if(p.def.id!==HISOR_OPEN_LEDGER_ROOM||has(H.done)||!has(H.duty)||!has(H.receipt)||!has(HISOR_WATCH_CHANGE_KEPT)||!has(HISOR_SEAL_TRIAL_READ))return;
+      if(p.save.flags!==f||p.def.id!==HISOR_OPEN_LEDGER_ROOM||has(H.done)||!has(H.duty)||!has(H.receipt)||!has(HISOR_WATCH_CHANGE_KEPT)||!has(HISOR_SEAL_TRIAL_READ))return;
       f[H.done]=1;
       p.autosave();
       sound.sfx('lever');

@@ -1,12 +1,40 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import type { Game } from '../src/game/game';
+import type { Title } from '../src/ui/title';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
 
-interface GameWindow { __dev: DevApi; __loop: Loop }
+interface GameWindow { __dev: DevApi; __loop: Loop; __game: Game }
+
+// A direct room query is a disposable preview and intentionally cannot persist.
+// Resume the legitimate Classic slot through the actual title and Continue.
+async function continueClassic(page: Page) {
+  await page.goto('/?world=classic&hd=1');
+  await page.waitForFunction(() => !!(window as unknown as GameWindow).__loop);
+  const ready = await page.evaluate(() => {
+    const { __dev: d, __loop: loop, __game: g } = window as unknown as GameWindow;
+    loop.stop();
+    d.drive([['', 70], ['confirm', 1], ['', 30]]);
+    if ((g.scene as Title).page === 'news') d.drive([['back', 1], ['', 10]]);
+    const item = (g.scene as Title).mainItems()[0];
+    d.drive([['confirm', 1], ['', 90]]);
+    const p = d.play();
+    return { item, slot: p?.slot, disposable: p?.disposablePreview };
+  });
+  expect(ready).toEqual({ item: 'Продолжить', slot: 0, disposable: false });
+}
 
 test('Проводник: верхняя ниша на пути к звонку, нижнее течение на обратном пути', async ({ page }) => {
-  await page.goto('/?room=l_cave&ab=dash,pogo,wall,swim&hd=1');
-  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('pamir_shadow_slot_0')) {
+      localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+        version: 3, room: 'l_cave', saveId: 'l_cave', abilities: ['dash', 'pogo', 'wall', 'swim'],
+        visited: ['l_cave'], flags: {},
+      }));
+      localStorage.setItem('pamir_shadow_last', '0');
+    }
+  });
+  await continueClassic(page);
   const route = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
@@ -89,12 +117,13 @@ test('Проводник: верхняя ниша на пути к звонку,
   expect(route.usedAir).toBeLessThan(route.air);
   expect(route.returning).toBeGreaterThan(0);
 
-  await page.goto('/?hd=1');
-  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  // The game must have written the actual flags before the real reload.
+  const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('pamir_shadow_slot_0')!));
+  expect(raw.flags).toMatchObject({ l_guide_bell: 1, l_guide_done: 1 });
+  await continueClassic(page);
   const saved = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
-    d.drive([['', 70], ['confirm', 1], ['', 30], ['confirm', 1], ['', 60]]);
     const p = d.play()!;
     d.tp('l_wreck', 25, 12);
     const westOpen = !p.map.solidRect(28 * 16, 12 * 16, 8, 8);
@@ -118,12 +147,10 @@ test('Старый слот после Наҳанга сохраняет оба 
     }));
     localStorage.setItem('pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
-  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  await continueClassic(page);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
-    d.drive([['', 70], ['confirm', 1], ['', 30], ['confirm', 1], ['', 60]]);
     const p = d.play()!;
     d.tp('l_wreck', 25, 12);
     const west = !p.map.solidRect(28 * 16, 12 * 16, 8, 8);

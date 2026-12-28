@@ -7,8 +7,11 @@ import { DialogModal } from '../../ui/dialog';
 import {
   marketMeasureRoute, marketMeasureScene, marketMeasureStage, marketMeasureStatus, measureFirstSample,
   measureNoStandard, measurePanLabel, measurePinEarly, measurePinHelp, measurePinNoPogo, measurePinReleased,
-  measurePinSide, measureRechecked, measureRepeatSample, publicWeighingLabel, publicWeighingSign, zarrinaName,
+  measurePinSide, measureRechecked, measureRepeatSample, publicWeighingSign,
 } from '../../story/expedition-market';
+import { STONE, STONE_REWARD, STONE_WORDS, stoneAfter, stoneNote, stoneScene, stoneStage, zarrinaActionLabel } from '../../story/expedition-stone';
+import { bowlArt } from './potter-bowls';
+import { clearErrandProof } from '../../story/expedition-errand-state';
 import { atlas, expedition } from '../../world/expedition-mode';
 import { getRoom } from '../../world/world';
 import {
@@ -60,6 +63,30 @@ export class MarketMeasure extends Entity {
     }
   }
 
+  /** Второе поручение Заррины. Публичная проверка веса остаётся доступной до и после него. */
+  private stoneTalk(p: Play): boolean {
+    const stage = stoneStage(p.save);
+    if (stage === 'active') {
+      p.toastMsg(stoneNote(p.save), LIGHT);
+      return true;
+    }
+    if (stage !== 'offer' && stage !== 'return') return false;
+    p.modal = new DialogModal(stoneScene(stage), scene => {
+      if (stoneStage(scene.save) !== stage) return;
+      if (stage === 'offer') {
+        clearErrandProof(scene.save,STONE.name,STONE.bowl);
+        remember(scene, STONE.quest);
+        scene.toastMsg(STONE_WORDS.took(), LIGHT);
+        return;
+      }
+      scene.save.coins += STONE_REWARD;
+      remember(scene, STONE.quest, 2);
+      sound.sfx('chest');
+      scene.toastMsg(STONE_WORDS.returned(), TEAL);
+    });
+    return true;
+  }
+
   private near(p: Play): boolean {
     return Math.hypot(this.cx - p.player.cx, this.cy - p.player.cy) < 29;
   }
@@ -85,8 +112,10 @@ export class MarketMeasure extends Entity {
         const site = getRoom(MEASURE_WORKSHOP);
         const workshop = measureWorkshopLinked(site, getRoom(SOGD_DAYLIGHT));
         const stage = marketMeasureStage(p.save);
+        if (stage === 'done' && this.stoneTalk(p)) return;
         if (stage !== 'active') {
-          p.modal = new DialogModal(marketMeasureScene(stage, workshop),
+          p.modal = new DialogModal([...marketMeasureScene(stage, workshop),
+            ...(stage === 'done' && stoneStage(p.save) === 'done' ? [stoneAfter()] : [])],
             stage === 'offer' ? scene => {
               if (marketMeasureStage(scene.save) !== 'offer') return;
               remember(scene, M.quest);
@@ -291,11 +320,26 @@ export class MarketMeasure extends Entity {
           ctx.fillRect(x + 22, y - 2, 4, 5);
           ctx.fillRect(x + 32, y - 2, 4, 5);
         }
-        ctx.fillRect(x - 20, y - 27, 63, 10);
-        drawText(ctx, authored ? publicWeighingSign() : 'ПРОВЕРЬ САМ', x + 11, y - 24, { align: 'center', color: '#233040', shadow: null });
+        // У принятого рынка над прилавком настил: вывеска стоит на его кромке, а не под досками.
+        const signY = authored ? y - 46 : y - 27;
+        ctx.fillRect(x - 20, signY, 63, 10);
+        drawText(ctx, authored ? publicWeighingSign() : 'ПРОВЕРЬ САМ', x + 11, signY + (authored ? 2 : 3), { align: 'center', color: '#233040', shadow: null });
+        if (authored && f[STONE.quest] === 2) {
+          // Общая чаша с водой: звезда купца снята, имя мастера написано на доске под ней.
+          ctx.fillStyle = '#6b4a45';
+          ctx.fillRect(x + 43, y, 38, 16);
+          bowlArt(ctx, x + 62, y, 'both', false);
+          ctx.fillStyle = '#8fc6cf';
+          ctx.fillRect(x + 54, y - 13, 16, 1);
+          ctx.fillStyle = '#e8d9b0';
+          ctx.fillRect(x + 41, y + 1, 42, 12);
+          ctx.fillStyle = '#b08c63';
+          ctx.fillRect(x + 41, y, 42, 1);
+          drawText(ctx, STONE_WORDS.name(), x + 62, y + 2, { align: 'center', color: '#4b3336', shadow: null });
+        }
       }
-      if (this.near(p)) prompt(p, x + 8, y - 45,
-        authored ? done ? publicWeighingLabel() : zarrinaName() : 'Заррина');
+      if (this.near(p)) prompt(p, x + 8, authored && done ? y - 58 : y - 45,
+        zarrinaActionLabel(p.save,authored&&!p.rush));
       return;
     }
 

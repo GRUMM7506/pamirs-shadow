@@ -1,3 +1,4 @@
+import { TILE } from '../config';
 import { build } from './expedition-build';
 import { WATCH_BOARD_ROOM,watchBoardCheckpoint } from './expedition-watch-board';
 import { WATCH_ROUTE } from './pamir-watch-route';
@@ -11,8 +12,50 @@ export const ICE_GULLY_LAYOUT={
   low:[2,62],
 } as const;
 
+// The original pin vents the overhead water gate's air chamber. Keep the
+// wind inside this ABOVE-head-height service run; the low dry trail and pin
+// have always been safe, even before the counterweight releases.
+export const GULLY_VENTS=[[96,4],[80,4]] as const;
+export const GULLY_HIGH_TREADS=[[63,81,8],[86,98,8]] as const;
+export const GULLY_LANE={left:62,right:99,top:4,bottom:8} as const;
+
+/** Both art and physics refer to the same real, local release and pulse. */
+export function gullyReliefDraft(x:number,y:number,time:number,clear:boolean):number{
+  if(!clear||x<GULLY_LANE.left*TILE||x>=GULLY_LANE.right*TILE||
+    y<GULLY_LANE.top*TILE||y>=GULLY_LANE.bottom*TILE)return 0;
+  // The fixed low bed is sheltered. Air in the upper drain moves west,
+  // easing between pulses but never reverses into the pin or stairs.
+  return -.68-.18*Math.sin(time*Math.PI/124);
+}
+
 export function isAuthoredIceGully(r:Pick<RoomDef,'id'|'w'|'h'|'footprint'>):boolean{
   return r.id===ICE_GULLY_ROOM&&r.w===4&&r.h===4&&r.footprint?.join('/')===ICE_GULLY_MASK.join('/');
+}
+
+const laneAir='.'.repeat(GULLY_LANE.right-GULLY_LANE.left);
+const laneStone='#'.repeat(laneAir.length);
+const laneTreads=Array.from(laneAir,(_,i)=>
+  GULLY_HIGH_TREADS.some(([l,r])=>i+GULLY_LANE.left>=l&&i+GULLY_LANE.left<=r)?'=':'.').join('');
+
+/** A same-ID/mask editor override can remove the wind's visible hardware.
+ * Check the actual mounted apparatus, not just the identity used by old seams.
+ * No stale cache: the check is cheap and also observes an edited-in-place def.
+ */
+export function gullyReliefMounted(def:RoomDef):boolean{
+  if(!isAuthoredIceGully(def))return false;
+  let mounted=0;
+  for(const ent of def.ents??[]){
+    if(ent.type!=='gullyReliefVent')continue;
+    const index=GULLY_VENTS.findIndex(([x,y])=>x===ent.x&&y===ent.y);
+    if(index<0||mounted&(1<<index))return false;
+    mounted|=1<<index;
+  }
+  if(mounted!==(1<<GULLY_VENTS.length)-1)return false;
+  for(let y:number=GULLY_LANE.top;y<=11;y++){
+    const expected=y===8?laneTreads:y===11?laneStone:laneAir;
+    if(def.rows[y]?.slice(GULLY_LANE.left,GULLY_LANE.right)!==expected)return false;
+  }
+  return true;
 }
 
 export function iceGullyCheckpoint(save:Parameters<typeof watchBoardCheckpoint>[0]):string {
@@ -65,6 +108,7 @@ export function makeIceGully(boardLink=false,windLink=false):RoomDef {
     ents.push({type:'watchGullyFlap',x,y:t});
   }
   if(windLink){const [x,t,b]=a.wind;openings.push([x,t,x,b]);}
+  ents.push(...GULLY_VENTS.map(([x,y])=>({type:'gullyReliefVent',x,y})));
   return build(ICE_GULLY_ROOM,'Ледяной желоб',15,-3,[...ICE_GULLY_MASK],{
     piers:[],sealBoundaries:true,openings,
     blocks:[
@@ -73,7 +117,7 @@ export function makeIceGully(boardLink=false,windLink=false):RoomDef {
       [45,31,55,36],[35,39,44,46],
       [28,46,35,50],[17,50,28,53],[12,54,20,57],[7,58,13,61],
     ],
-    steps:[[44,51,14],[43,50,20],[38,45,23],[44,51,26],[38,45,29],[38,45,34],[44,51,36],[31,38,42],[26,33,48],[18,24,53],[13,19,57]],
+    steps:[...GULLY_HIGH_TREADS.map(([l,r,y]):[number,number,number]=>[l,r,y]),[44,51,14],[43,50,20],[38,45,23],[44,51,26],[38,45,29],[38,45,34],[44,51,36],[31,38,42],[26,33,48],[18,24,53],[13,19,57]],
   },ents,{
     zone:'pamir',indoor:false,wind:0,sceneryDensity:.016,platformRating:5,puzzleRating:2,
     note:'Замёрзшая чека над сухими ступенями. На запад — к Ветреному уступу.',

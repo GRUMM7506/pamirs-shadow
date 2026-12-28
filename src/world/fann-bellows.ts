@@ -4,6 +4,12 @@ import { siphonCheckpoint, FANN_SIPHON_ROOM } from './fann-siphon';
 export const FANN_BELLOWS_ROOM = 'k_bellows';
 export const FANN_BELLOWS_MASK = ['11110000','00011111','00110001'] as const;
 
+// Counter-haul: outbound and return loads meet in the middle, never overlap.
+export const BELLOWS_HAUL = [
+  {x:105,y:24,w:4,dx:35,period:300},
+  {x:185,y:24,w:4,dx:-38,period:300},
+] as const;
+
 export function isAuthoredFannBellows(def: Pick<RoomDef,'id'|'w'|'h'|'footprint'>): boolean {
   return def.id === FANN_BELLOWS_ROOM && def.w === 8 && def.h === 3 &&
     def.footprint?.join('/') === FANN_BELLOWS_MASK.join('/');

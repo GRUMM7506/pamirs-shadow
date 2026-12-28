@@ -23,8 +23,8 @@ const stops: [string, string, ...Words][] = [
     'Кортро ба анбори зери ҳавлии чароғбонҳо баргардон.', 'Return the card beneath the lamplighters’ yard.'],
 ];
 
-export function addressRoute(s: SaveData) {
-  const missing = stops.filter(([flag]) => !s.flags[flag]);
+export function addressRoute(s: SaveData, complete: (v:unknown)=>boolean = Boolean) {
+  const missing = stops.filter(([flag]) => !complete(s.flags[flag]));
   const next = missing[0];
   return {
     step: stops.length - missing.length, total: stops.length,

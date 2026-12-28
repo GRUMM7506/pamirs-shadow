@@ -1,5 +1,6 @@
 import { build, cache } from './expedition-build';
 import type { RoomDef } from './room';
+import { refitLake } from './expedition-lake-refit';
 
 // The broken pontoon above the reed bed brings the player back to the
 // aqueduct. Its middle bay connects to the moon pool under the pier.
@@ -180,4 +181,4 @@ const reflection = build(
   ],
   { zone: 'lake', platformRating: 7, dark: 0.25 },
 );
-export const reeds: RoomDef[] = [reedsRoom, reflection];
+export const reeds: RoomDef[] = [refitLake(reedsRoom), reflection];

@@ -2,12 +2,20 @@ import { expect, test } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
 import type { TouchControls } from '../src/ui/touch';
+import {continueClassic} from './fixtures/classic-continue';
 
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
 test('Хисор: пробная щель, узкий луч, смена Сафара и дорога к финальной арене', async ({ page }) => {
-  await page.goto('/?room=h_gate&ab=dash,pogo,wall,swim,light,double,hook&hd=1');
-  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('pamir_shadow_slot_0')) {
+      localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+        version:3,room:'h_gate',saveId:'h_gate',abilities:['dash','pogo','wall','swim','light','double','hook'],visited:['h_gate'],flags:{},
+      }));
+      localStorage.setItem('pamir_shadow_last','0');
+    }
+  });
+  await continueClassic(page);
   const route = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
@@ -61,12 +69,12 @@ test('Хисор: пробная щель, узкий луч, смена Саф�
     decision: expect.stringContaining('Теперь сам подержу'), early: false, open: true, safe: true, ending: null,
   });
 
-  await page.goto('/?hd=1');
-  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  const raw = await page.evaluate(()=>JSON.parse(localStorage.getItem('pamir_shadow_slot_0')!));
+  expect(raw.flags).toMatchObject({hisor_pressure_seen:1,hisor_watch_kept:1});
+  await continueClassic(page);
   const loaded = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
-    d.drive([['', 70], ['confirm', 1], ['', 30], ['confirm', 1], ['', 60]]);
     const p = d.play()!;
     d.tp('h_dungeon', 26, 14);
     d.drive([['right', 35]]);

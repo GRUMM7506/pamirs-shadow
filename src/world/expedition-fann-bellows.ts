@@ -1,5 +1,5 @@
 import { build } from './expedition-build';
-import { FANN_BELLOWS_MASK,FANN_BELLOWS_ROOM } from './fann-bellows';
+import { BELLOWS_HAUL,FANN_BELLOWS_MASK,FANN_BELLOWS_ROOM } from './fann-bellows';
 import { FANN_SIPHON_GATE } from './fann-siphon';
 import {FANN_SUMP_GATE,FANN_SUMP_LAYOUT as S} from './fann-sump';
 import type {EntDef,RoomDef} from './room';
@@ -63,6 +63,8 @@ const room=build(FANN_BELLOWS_ROOM,'Меха водокачки',-31,24,[...FANN
     textEn:'The bucket is left, beyond the dry service shaft. Return to the bellows the same way.'},
   {type:'gate',x:b.seam[0],y:b.seam[1],w:1,h:b.seam[2]-b.seam[1]+1,style:'stone',flag:FANN_SIPHON_GATE},
   ...sumpGates,
+  {type:'bellowsHaulRail',x:BELLOWS_HAUL[0].x,y:BELLOWS_HAUL[0].y},
+  ...BELLOWS_HAUL.map(track=>({type:'platform',...track,bellowsHaul:true})),
 ],{zone:'caves',indoor:true,dark:.47,sceneryDensity:.018,platformRating:6,puzzleRating:2,
   note:'Две мембраны, страховочная сетка и сухая лестница назад в Сифон.'});
 

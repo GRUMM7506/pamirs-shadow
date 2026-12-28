@@ -1,8 +1,9 @@
 import type { RoomDef } from './room';
 import { build, cache } from './expedition-build';
 import { DEEP_ARENA as N, NAHANG_ROUTE } from './expedition-nahang';
+import { refitLake } from './expedition-lake-refit';
 
-export const deep: RoomDef[] = [
+export const deep: RoomDef[] = ([
   build(
     'l_tunnel',
     'Подводный ход',
@@ -326,4 +327,4 @@ export const deep: RoomDef[] = [
       note: 'На дальнем востоке — сухая насосная. Воздух сохранился под каменными сводами.',
     },
   ),
-];
+] satisfies RoomDef[]).map(refitLake);
