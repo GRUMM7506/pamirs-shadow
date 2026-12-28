@@ -3,7 +3,7 @@ import {pamirLeopardWon} from './expedition-pamir-peak';
 import type {RoomDef} from './room';
 
 export const OBSERVATORY_BEACON_ROOM='p_star_beacon';
-export const OBSERVATORY_BEACON_MASK=['11','01','01'] as const;
+export const OBSERVATORY_BEACON_MASK=['11','01','00'] as const;
 export const OBSERVATORY_BEACON_LAYOUT={
   gallery:[0,6,10],watch:[59,23,27],start:[5,10],
   lens:[24,10],lookout:[31,10],returnFloor:28,

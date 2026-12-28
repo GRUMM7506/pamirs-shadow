@@ -2,6 +2,7 @@ import {expect,type Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
 import type {Entity} from '../../src/game/entity';
+import {CLOUD_PASTURE_LAYOUT} from '../../src/world/cloud-pasture-route';
 import type {SaveData} from '../../src/game/save';
 import type {Lang} from '../../src/game/settings';
 import {untilPhysical,type LineJourney} from './line-native';
@@ -17,10 +18,19 @@ type W=Window&{__game:Game};
 export async function cloudBoot(page:Page,room:string,extra:Partial<SaveData>={},lang:Lang='en'){
   return shearsBoot(page,room,{visited:[GAUGE,ROCK,STEP,SATCHEL,SHEARS],abilities:STEP_KIT,...extra,flags:{[WEST]:1,...extra.flags}},lang);
 }
-export function windRead(page:Page,ribbon=false){
-  return page.evaluate(ribbon=>{
+export function windRead(page:Page,ribbon=false,prompt=false){
+  return page.evaluate(({ribbon,prompt,room,x,y})=>{
     const g=(window as unknown as W).__game,p=g.scene as Play,z=p.player;
-    let ink=0; const marker=p.ents.find((e):e is Entity=>e.x===115.5*16&&e.y===11*16&&e.constructor.name==='CloudLookout');
+    // The shipped class name is minified. Require the unique authored
+    // mount, the precise live actor bounds and its own compiled read-only
+    // mounted/canLook predicates instead of constructor.name.
+    type Lookout=Entity&{mounted(p:Play):boolean;canLook(p:Play):boolean};
+    const authored=p.def.id===room?p.def.ents?.filter(e=>e.type==='cloudLookout'&&e.x===x&&e.y===y).length??0:0;
+    const matches=p.def.id===room?p.ents.filter(e=>e.x===(x+.5)*16&&e.y===(y+1)*16&&e.w===12&&e.h===12&&!e.dead&&!e.enemy&&
+      'mounted'in e&&typeof e.mounted==='function'&&'canLook'in e&&typeof e.canLook==='function') as Lookout[]:[];
+    const marker=authored===1&&matches.length===1&&matches[0]!.mounted(p)?matches[0]:undefined;
+    const lookReady=!!marker&&marker.canLook(p);
+    let ink=0,promptLabels=0;
     if(ribbon&&marker){
       const c=new OffscreenCanvas(96,96).getContext('2d')!;
       marker.render(c as unknown as CanvasRenderingContext2D,p,(115.5-31.5)*16+48,(11-28)*16+60);
@@ -28,9 +38,19 @@ export function windRead(page:Page,ribbon=false){
       for(let i=0;i<d.length;i+=4)if(d[i]===169&&d[i+1]===105&&d[i+2]===89&&d[i+3]===255)cols.add((i/4)%96);
       ink=cols.size;
     }
+    if(prompt&&marker){
+      // Read the real prompt emitted by this actor's renderer. The actual
+      // full render then rebuilds the label queue, so the observer does not
+      // leave extra labels or modify interaction, body, inventory or save.
+      const labels=(p as unknown as {labels:((c:CanvasRenderingContext2D)=>void)[]}).labels;
+      const before=labels.length,c=new OffscreenCanvas(96,96).getContext('2d')!;
+      marker.render(c as unknown as CanvasRenderingContext2D,p,marker.x-Math.round(p.cam.rx(1)),marker.y-Math.round(p.cam.ry(1)));
+      promptLabels=labels.length-before;
+      g.render(1);
+    }
     return {room:p.def.id,x:z.cx/16,feet:z.bottom/16,grounded:z.onGround,wind:p.wind(),time:p.time,
-      marker:!!marker,ink,hp:p.hp,deaths:p.save.deaths,wet:z.inWater,words:p.toast?.raw??p.toast?.text??null};
-  },ribbon);
+      marker:!!marker,authored,actorCount:matches.length,lookReady,promptLabels,ink,hp:p.hp,deaths:p.save.deaths,wet:z.inWater,words:p.toast?.raw??p.toast?.text??null};
+  },{ribbon,prompt,room:CLOUD,x:CLOUD_PASTURE_LAYOUT.lookout[0],y:CLOUD_PASTURE_LAYOUT.lookout[1]});
 }
 export async function enterCloud(j:LineJourney){
   await j.through([R],CLOUD,950);await untilPhysical(j,[],CLOUD,28);

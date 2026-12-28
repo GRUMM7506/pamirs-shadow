@@ -189,7 +189,7 @@ test('authored Beacon is exactly two body-clear seams with reciprocal canonical 
   const {observatoryBeaconLinked}=await import('../src/world/observatory-shutter-route');
   const get=(id:string)=>EXPEDITION.find(r=>r.id===id);
   const d=get('p_star_beacon')!,g=get('p_star_shutter')!,r=get('p_back')!,{map,ents}=parseRoom(d);
-  expect([d.x,d.y,d.footprint]).toEqual([23,-11,['11','01','01']]);
+  expect([d.x,d.y,d.footprint]).toEqual([23,-11,['11','01','00']]);
   expect(checkRoomShape(d)).toEqual([]);
   expect(ents.filter(e=>e.type==='observatory')).toMatchObject([{part:'beacon',x:24,y:10}]);
   expect(ents.some(e=>['coins','save','heart','secret','vessel'].includes(e.type))).toBe(false);
@@ -204,7 +204,7 @@ test('authored Beacon is exactly two body-clear seams with reciprocal canonical 
   // reciprocal mouths belongs to the Beacon's two openings above.
   const {opticsShaftLinked}=await import('../src/story/expedition-optics-shaft-checkpoint');
   const lens=get('p_lens');
-  expect(lens?.footprint).toEqual(['11','01','01','01','11','01']);
+  expect(lens?.footprint).toEqual(['11','01','01','01','01','01']);
   expect(opticsShaftLinked(lens,get('p_whistle'),'whistle')).toBe(true);
   expect(opticsShaftLinked(lens,get('p_star'),'star')).toBe(true);
   expect(observatoryBeaconLinked(g,d)).toBe(true);

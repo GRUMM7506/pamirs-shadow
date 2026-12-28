@@ -1,11 +1,12 @@
 import {expect,test,type TestInfo} from '@playwright/test';
 import type {Play} from '../src/game/play';
 import {BIT} from '../src/engine/input';
+import {T} from '../src/engine/tilemap';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {safeTrack,rawOpen,captureTrack,continuousTrackKeys,type TrackNative,type Stroke,netRaw,netWrites,watchNetWrites} from './fixtures/pamir-track-native';
 import {sixFine,sixHop} from './fixtures/pamir-track-six-native';
 import {trackTenRead,untilTen,snowSlot} from './fixtures/pamir-track-ten-native';
-import {BOARD,MAILBAG,SCREE,BASKET,BOSS,ENTRY,DISCOVER,F,flags,boardVisits,screeVisits,mailbagBoot,mailbagState,stay,throughMailbag,downMailbag,upMailbag,untilMailbag,catchMailbagRing,popMailbag,releaseMailbag,mailbagRetry,boardMouth,boardReturn,mailbagControl,mailbagRoofReturn,mailbagBottom,screeBank,screeMouth,farMailbagRise,farMailbagBack,D,J,L,R,U,C} from './fixtures/pamir-mailbag-native';
+import {BOARD,MAILBAG,SCREE,TURN,BASKET,BOSS,ENTRY,DISCOVER,F,flags,boardVisits,screeVisits,mailbagBoot,mailbagState,mailbagMap,stay,throughMailbag,downMailbag,upMailbag,untilMailbag,catchMailbagRing,popMailbag,releaseMailbag,mailbagRetry,boardMouth,boardReturn,mailbagControl,mailbagRoofReturn,mailbagBottom,screeBank,screeMouth,farMailbagRise,farMailbagBack,D,J,L,R,U,C} from './fixtures/pamir-mailbag-native';
 test.use({serviceWorkers:'block'});test.setTimeout(480_000);
 const gate=(f:readonly[number,number,number,number],flag:string,closed:boolean)=>expect.objectContaining({x:f[0],y:f[1],w:f[2],h:f[3],flag,closed,physical:closed,allowed:!closed});
 async function puzzle(j:TrackNative,h:Stroke,info:TestInfo,tag:string){
@@ -23,7 +24,57 @@ async function roundTrip(j:TrackNative,h:Stroke,info:TestInfo){await mailbagBott
 test('210: actual lawful old Watch Board secret, genuine native contact and fresh airborne clasp, safe early held late misses, actual supported deck and receipt reload four reciprocal paths',async({page},info)=>{
  await watchNetWrites(page);const j=await mailbagBoot(page,BOARD,{flags:{...flags,'map:pamir':1,'map:secrets':1}}),h=continuousTrackKeys(j);
  await page.evaluate(()=>{const g=(window as unknown as FannWindow).__game;g.settings.quality=5;Object.assign(g.settings.customGraphics,{resolution:1,background:1,weather:0,particles:0,glow:0,bloom:0,fog:0,foreground:false,shafts:false});g.saveSettings();g.onQuality?.();});
- expect(await mailbagState(page)).toMatchObject({room:BOARD,mapKnown:null,mapRoomSecret:true});await boardMouth(j,h);expect(await mailbagState(page)).toMatchObject({room:BOARD,preview:null,mapKnown:null});await captureTrack(j,info,'210-actual-Watch-Board-hidden-mouth');await throughMailbag(j,h,R,MAILBAG,11);expect(await mailbagState(page)).toMatchObject({room:MAILBAG,mapKnown:'visited',secret:true});await mailbagControl(j,h);const saved=await puzzle(j,h,info,'keyboard');await roundTrip(j,h,info);
+ expect(await mailbagState(page)).toMatchObject({room:BOARD});const contour=await page.evaluate(solid=>{
+   const p=(window as unknown as FannWindow).__game.scene as Play;
+   const removed=[[0,0],[0,3],[1,3],[1,4]];
+   return {shape:p.def.footprint?.join('/'),solid:removed.every(([x,y])=>p.def.rows.slice(y*17,(y+1)*17).every((r,i)=>
+     r.slice(x*30,(x+1)*30)==='#'.repeat(30)&&Array.from({length:30},(_,j)=>p.map.get(x*30+j,y*17+i)).every(t=>t===solid)))};
+ },T.SOLID);
+ expect(contour).toEqual({shape:'01/11/01/00/00',solid:true});
+ const mapExpected=(entered:boolean)=>{
+  const boardPaint='rgba(154,216,255,'+(entered?'0.28':'0.42')+')';
+  return {room:entered?MAILBAG:BOARD,visible:true,mapped:1,secretHints:1,unchanged:true,
+   targets:[[21,-2],[21,-1],[22,-1]].map(cell=>({cell,paints:entered?['rgba(154,216,255,0.42)']:[]})),
+   hole:{cell:[22,-2],paints:[]},board:[[20,-4],[19,-3],[20,-3],[20,-2]].map(cell=>({cell,paints:[boardPaint]}))};
+ };
+ // Positive control: the old public Turn mouth is one cell row ABOVE
+ // the secret. Physically approach its own aperture and sample an actual render.
+ const upperFace=[59,23,1,5] as const;
+ await sixFine(j,57,28,h);await h([],12);
+ const upper=await trackTenRead(page,[upperFace],true);
+ expect(upper).toMatchObject({room:BOARD,f:28,...safeTrack,preview:TURN,tiles:[rawOpen(upperFace)]});
+ expect(upper.gates).toContainEqual(gate(upperFace,'design:rear',false));
+ expect(upper.visits).toContain(TURN);expect(upper.visits).not.toContain(MAILBAG);
+ const upperView=await page.evaluate(()=>{
+   const p=(window as unknown as FannWindow).__game.scene as Play;
+   const c=(p as unknown as {adjacent?:{current?:{x:number;y:number;dx:number;dy:number;room:Play['def'];routes:{x:number;y:number;w:number;h:number;verticalTravel:boolean;gates:string[]}[]}}}).adjacent?.current;
+   if(!c)return null;
+   return {id:c.room.id,secret:c.room.secret===true,origin:[c.room.x,c.room.y],
+     cell:[c.x,c.y],direction:[c.dx,c.dy],mouth:c.room.rows.slice(57,62).map(row=>row[0]),routes:c.routes};
+ });
+ expect(upperView).toEqual({id:TURN,secret:false,origin:[21,-6],cell:[960,272],direction:[1,0],
+   mouth:Array(5).fill('.'),routes:[23,24,25,26].map(y=>({x:59,y,w:2,h:2,verticalTravel:false,gates:['design:rear']}))});
+ await captureTrack(j,info,'210-actual-old-Turn-public-portal-positive-preview');
+ const first=await mailbagMap(j,h,()=>captureTrack(j,info,'210-actual-Watch-Board-hidden-map'));
+ expect(first).toMatchObject(mapExpected(false));expect(first.visited).not.toContain(MAILBAG);
+ await boardMouth(j,h);
+ // Input helpers advance simulation without drawing; adjacent.current can
+ // otherwise still refer to the upper Turn portal rendered before descent.
+ // Keep the strict null expectation at the real lower mouth AFTER a render.
+ const cachedBeforeRender=(await mailbagState(page)).preview;
+ const lower=await trackTenRead(page,[F.board],true);
+ expect(lower).toMatchObject({room:BOARD,f:45,...safeTrack,preview:null,tiles:[rawOpen(F.board)]});
+ expect(lower.gates).toContainEqual(gate(F.board,ENTRY,false));
+ expect(lower.visits).not.toContain(MAILBAG);
+ await info.attach('210-preview-real-upper-and-lower',{body:JSON.stringify({upper,upperView,cachedBeforeRender,lower}),contentType:'application/json'});
+ const mouth=await mailbagMap(j,h,()=>captureTrack(j,info,'210-actual-Watch-Board-hidden-mouth-map'));
+ expect(mouth).toMatchObject(mapExpected(false));expect(mouth.visited).not.toContain(MAILBAG);
+ await captureTrack(j,info,'210-actual-Watch-Board-hidden-mouth');
+ await throughMailbag(j,h,R,MAILBAG,11);expect(await mailbagState(page)).toMatchObject({room:MAILBAG,secret:true});
+ const discovered=await mailbagMap(j,h,()=>captureTrack(j,info,'210-actual-Mailbag-discovered-map'));
+ expect(discovered).toMatchObject({...mapExpected(true),secret:true,origin:[21,-2],shape:'10/11'});expect(discovered.visited).toContain(MAILBAG);
+ await info.attach('mailbag-real-render-evidence',{body:JSON.stringify({first,mouth,discovered}),contentType:'application/json'});
+ await mailbagControl(j,h);const saved=await puzzle(j,h,info,'keyboard');await roundTrip(j,h,info);
  const current=await mailbagState(page);expect(current).toMatchObject({room:BOARD,...safeTrack,flags:saved.save.flags,coins:saved.save.coins,collected:saved.save.collected,saveId:BOARD});expect(current.visits).not.toContain(BASKET);expect(current.frescoes).toEqual(saved.save.frescoes);expect(await j.boot()).toMatchObject({room:BOARD,hp:5});await boardMouth(j,h);await throughMailbag(j,h,R,MAILBAG,11);expect(await mailbagState(page)).toMatchObject({room:MAILBAG,flags:{[DISCOVER]:1},actor:{bridge:{active:true}}});await mailbagControl(j,h);await mailbagBottom(j,h);await farMailbagRise(j,h);const reloadRaw=await netRaw(page),reloadWrites=await netWrites(page);await h([U],1);await h([],10);expect(await netRaw(page)).toBe(reloadRaw);expect(await netWrites(page)).toBe(reloadWrites);await captureTrack(j,info,'210-actual-reload-earned-tag-no-repeat');await mailbagBottom(j,h);await downMailbag(j,h,SCREE,3);await screeBank(j,h);expect(await mailbagState(page)).toMatchObject({room:SCREE,...safeTrack,flags:{[DISCOVER]:1},coins:saved.save.coins,collected:saved.save.collected});
 });
 test('210: trusted rotated touch native ring and airborne clasp, both physical misses, real deck and immediate receipt with reciprocal paths without keyboard during trial',async({browser,baseURL},info)=>{

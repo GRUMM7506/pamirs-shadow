@@ -27,7 +27,7 @@ test('the atlas covers the full plan without editing the story world', () => {
       cells.set(key,r);
     }
   }
-  expect(cells.size).toBe(1617);
+  expect(cells.size).toBe(1524);
   const adjacency = new Map<string,Set<string>>();
   const errors:string[]=[];
   for (const r of atlas) {
@@ -45,7 +45,7 @@ test('the atlas covers the full plan without editing the story world', () => {
   expect(errors.slice(0,15)).toEqual([]);
   // Explicitly deferred authored pairs from the Expedition structural contract.
   // Provisional neighbors still use the planned scaffold, even on these edges.
-  const sealedFuture = new Set(['e685','e686','e689','e690','e659','e660','e663','e664','e679','e680','e661','e662','e869','e870','d338','d343','e867','e868','e645','e646','d592','d593','e653','e654','d186','d347','e681','e682','d297','d299','e673','e674']);
+  const sealedFuture = new Set(['e689','e690','e679','e680','e869','e870','e867','e868','e645','e646','e653','e654','d186','d347','e681','e682','d297','d299']);
   const authored = new Set(EXPEDITION.map(r=>r.id));
   const deferred = new Set<string>(source.edges.filter((e:{id:string;a:string;b:string})=>
     sealedFuture.has(e.id) && authored.has(e.a) && authored.has(e.b)).map((e:{a:string;b:string})=>e.a+'|'+e.b));
@@ -93,6 +93,26 @@ test('the atlas covers the full plan without editing the story world', () => {
   const broken=checkAtlas(atlas,'c_roof');
   expect(broken.reachableRooms).toBeLessThan(292);
   expect(broken.errors.join(' ')).toContain('rim_neon_end');
+});
+
+test('retired Drop-Frame pair absent and three late return witnesses use existing Hall gates',()=>{
+  const source=JSON.parse(readFileSync('docs/WORLD_4_EXPEDITION.json','utf8'));
+  const retired=(id:string)=>id==='e685'||id==='e686';
+  expect(source.edges.some((e:{id:string;reverse:string})=>retired(e.id)||retired(e.reverse))).toBe(false);
+  expect(source.cuts.some((c:{from:string;to:string})=>c.from==='x_drop'&&c.to==='x_frame')).toBe(false);
+  const drop=source.rooms.find((r:{id:string})=>r.id==='x_drop'),frame=source.rooms.find((r:{id:string})=>r.id==='x_frame');
+  expect(drop.exitIds).toEqual(['d394','d395']);
+  expect(drop.condition).toEqual(['d273','d396']);
+  expect(frame.exitIds).toEqual(['d621','d622','d633','e718']);
+  expect(frame.condition).toEqual(['d620','d623','d632','e717']);
+  expect(plan.find(r=>r.id==='x_drop')?.doors.map(d=>d[3])).toEqual(['x_hall','k_root']);
+  const edge=(id:string)=>source.edges.find((e:{id:string})=>e.id===id);
+  expect(edge('d621')).toMatchObject({a:'x_frame',b:'x_hall',need:['ab:double']});
+  expect(edge('d396')).toMatchObject({a:'x_hall',b:'x_drop',need:[]});
+  for(const id of ['rim_echo_road','rim_echo_cache','rim_echo_end']){
+    const witness=source.validation.returnAtFirstReach[id],i=witness.indexOf('x_frame');
+    expect(witness.slice(i,i+3)).toEqual(['x_frame','x_hall','x_drop']);
+  }
 });
 
 test('atlas has its own draft, slot and world registry', async () => {

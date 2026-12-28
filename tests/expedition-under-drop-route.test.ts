@@ -1,3 +1,6 @@
+import {createHash} from 'node:crypto';
+import {makeUnderDrop} from '../src/world/expedition-under-drop';
+import {checkRoomShape,ownsCell,parseRoom} from '../src/world/room';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';
 import {Input,type Action} from '../src/engine/input';
@@ -74,7 +77,7 @@ function jump(j:Walker,to:number,floor:number,doubleAt=0){
 
 
 
-import {ROOTS_DROP_FACE,UNDER_DROP_LAYOUT as A} from '../src/world/under-drop-route';
+import {ROOTS_DROP_FACE,UNDER_DROP_LAYOUT as A,UNDER_DROP_MASK,UNDER_DROP_LEGACY_MASK,isAuthoredUnderDrop} from '../src/world/under-drop-route';
 import {ROOTS_PURSE,ROOTS_SECRET} from '../src/world/fann-roots';
 import {T} from '../src/engine/tilemap';
 
@@ -107,12 +110,36 @@ test('ordinary Roots walk crosses the concealed transfer floor without disclosur
   expect([s.coins,s.collected,s.deaths],j.status()).toEqual([30,[ROOTS_SECRET,ROOTS_PURSE],0]);
 },25000);
 
+test('all four Drop builder variants preserve exact a207e5e geometry, safe roof and canonical archive',()=>{
+  const variants=[];
+  for(let bits=0;bits<4;bits++){
+    const room=makeUnderDrop(!!(bits&2),!!(bits&1));
+    expect(room.footprint).toEqual(UNDER_DROP_MASK);
+    expect(checkRoomShape(room)).toEqual([]);
+    const {map}=parseRoom(room);
+    for(const [i,j] of [[0,0],[1,2],[2,2]]){
+      expect(ownsCell(room,i,j)).toBe(false);
+      for(let y=j*17;y<(j+1)*17;y++)for(let x=i*30;x<(i+1)*30;x++)expect(map.get(x,y)).toBe(T.SOLID);
+    }
+    // Complete solid roof is genuine physical clearance above these 19 air tiles.
+    expect(ownsCell(room,2,0)).toBe(true);
+    for(let x=60;x<=78;x++)expect([map.get(x,16),map.get(x,17)]).toEqual([T.SOLID,T.EMPTY]);
+    expect(isAuthoredUnderDrop(room)).toBe(true);
+    expect(isAuthoredUnderDrop({...room,footprint:[...UNDER_DROP_LEGACY_MASK]})).toBe(true);
+    expect(isAuthoredUnderDrop({...room,zone:'city'})).toBe(false);
+    expect(isAuthoredUnderDrop({...room,x:room.x+1})).toBe(false);
+    expect(isAuthoredUnderDrop({...room,footprint:['010','011','000']})).toBe(false);
+    const record={...room};delete record.footprint;variants.push(record);
+  }
+  expect(createHash('sha256').update(JSON.stringify(variants)).digest('hex')).toBe('579b3e64585e149352e6592298cdbc40db1bef3faaf3c6a1eff848d72c791278');
+});
+
 test('real Drop perimeters and both fake seam spans match while old Roots rewards and Old Bolt do not change',async()=>{
   const {EXPEDITION}=await import('../src/world/expedition');
   const {boundaries,parseRoom}=await import('../src/world/room');
   const {previewOpenings}=await import('../src/world/preview-passages');
   const root=EXPEDITION.find(r=>r.id==='k_root')!,o=EXPEDITION.find(r=>r.id==='x_drop')!,hall=parseRoom(EXPEDITION.find(r=>r.id==='x_hall')!).map;
-  expect([o.x,o.y,o.footprint,o.secret]).toEqual([-13,19,['111','011','011'],true]);
+  expect([o.x,o.y,o.footprint,o.secret]).toEqual([-13,19,UNDER_DROP_MASK,true]);
   const {map,ents}=parseRoom(o),r=parseRoom(root);
   for(const b of boundaries(o))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);

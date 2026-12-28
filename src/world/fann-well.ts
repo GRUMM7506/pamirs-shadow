@@ -19,7 +19,7 @@ export function hasFannPassage(flags: Record<string, number>, bosses: readonly s
   return (flags[FANN_ECHO_FLAG] ?? 0) > 0 || darkWon(flags, bosses);
 }
 
-export function fannPassageRoom(def: Parameters<typeof isAuthoredFannWell>[0]): boolean {
+export function fannPassageRoom(def: Parameters<typeof isAuthoredFannEcho>[0]): boolean {
   return isAuthoredFannEcho(def) || isAuthoredFannAscent(def) || isAuthoredFannWell(def) || isAuthoredFannRoots(def) || isAuthoredFannDark(def);
 }
 

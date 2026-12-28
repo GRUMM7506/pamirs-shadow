@@ -1,11 +1,12 @@
 import { TILE } from '../config';
 import { CRYPT_MOUTH } from '../world/expedition-crypt';
 import { MARKET } from '../world/expedition-market';
+import { isAuthoredMeasureMarket } from '../world/market-measure';
 import type { RoomDef } from '../world/room';
 import type { SceneGlow } from './scenery';
 
 export function marketArchitecture(room:RoomDef) {
-  if(room.id!=='r_market'||room.footprint?.[0]!=='01000'||room.w!==5)return undefined;
+  if(!isAuthoredMeasureMarket(room))return undefined;
   return (ctx:CanvasRenderingContext2D,lights:SceneGlow[]):void=>{
     const t=TILE, ink='#3d2c26', cedar='#654536', brass='#a87859';
     const box=(x:number,y:number,w:number,h:number,c:string):void=>{

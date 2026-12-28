@@ -19,6 +19,7 @@ const read=(page:Page)=>page.evaluate(({noteX,noteY,slot})=>{
  const art=p.ents.filter(e=>e.x===20*16&&e.y===37*16&&e.w===160&&e.h===48)
   .map(e=>({hittable:e.hittable,damage:e.touchDamage,enemy:e.enemy}));
  return {room:p.def.id,slot:p.slot,preview:p.disposablePreview,x:q.cx/16,f:q.bottom/16,
+   shape:p.def.footprint,roofShell:p.def.rows[17]==='#'.repeat(90)&&p.map.get(14,16)===1,
    ground:q.onGround,clip:p.map.solidRect(q.x,q.y,q.body.w,q.body.h),wet:q.inWater,
    hp:p.hp,deaths:s.deaths,air:q.air,device:g.input.device,quality:g.settings.quality,lang:g.settings.lang,
    note:n?{text:n.text,lines:n.lines,show:n.show}:null,art,
@@ -31,7 +32,7 @@ const read=(page:Page)=>page.evaluate(({noteX,noteY,slot})=>{
 async function pose(page:Page,f:number){
  const s=await read(page);
  expect(s,JSON.stringify(s)).toMatchObject({room,slot:-1,preview:true,f,ground:true,clip:false,wet:false,hp:5,deaths:0,air:600,
-   quality:1,lang:'tg',cut:true,floor:true,modal:false,raw:sentinel,writes:0,inventory:{abilities:[],coins:0}});
+   quality:1,lang:'tg',shape:['000','100','110'],roofShell:true,cut:true,floor:true,modal:false,raw:sentinel,writes:0,inventory:{abilities:[],coins:0}});
  expect(s.art).toEqual([{hittable:false,damage:0,enemy:false}]);return s;
 }
 const tick=(page:Page,n:number)=>page.evaluate(n=>{

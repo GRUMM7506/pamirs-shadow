@@ -126,7 +126,7 @@ test('both authored false faces are dry, hide previews and never show a map secr
   const {roomInfos}=await import('../src/ui/worldmap');
   const {T}=await import('../src/engine/tilemap');
   const trail=EXPEDITION.find(r=>r.id==='a_trail')!,pier=EXPEDITION.find(r=>r.id==='l_pier')!;
-  expect([trail.x,trail.y,trail.footprint,trail.secret]).toEqual([-19,-11,['110000','111111','100110'],true]);
+  expect([trail.x,trail.y,trail.footprint,trail.secret]).toEqual([-19,-11,['000000','111111','000110'],true]);
   const {map,ents}=parseRoom(trail), pm=parseRoom(pier).map;
   for(const b of boundaries(trail))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);

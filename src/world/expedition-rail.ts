@@ -1,7 +1,7 @@
 import { LINE_LAYOUT as L,LINE_RAIL_GATE } from './line-route';
 import type { EntDef,RoomDef } from './room';
 import { build } from './expedition-build';
-import { SOGD_RAIL } from './sogd-shutters';
+import { SOGD_RAIL,SOGD_RAIL_MASK } from './sogd-shutters';
 
 export const RAIL = {
   bowl:[43,44],
@@ -18,7 +18,7 @@ export function makeRail(lineLink=false):RoomDef{
   const upper:[number,number,number,number][]=lineLink?[
     [left,1,right,8],[left,5,S.span[1],8],[S.span[0],9,S.span[1],S.floor-1],
   ]:[];
-  const def=build('r_sogd_rail','Галерея медной жилки',-28,-2,['11','10','11'], {
+  const def=build('r_sogd_rail','Галерея медной жилки',-28,-2,[...SOGD_RAIL_MASK], {
   sealBoundaries:true,
   piers:[[1,10,45],[11,12,48],[17,20,48],[21,58,45]],
   // Carve just the occupied upper traverse. Retain all old lower counterweight masonry.

@@ -149,7 +149,7 @@ test('exact atlas shape: only the physically founded reciprocal door is empty an
   const room=getRoom(ARCH)!,liftRoom=getRoom(LIFT)!,closed=parseRoom(makeResonanceLift(true)).map;
   const {map,ents}=parseRoom(room),L=parseRoom(liftRoom).map;
   expect(isAuthoredSharifArch(room)).toBe(true);
-  expect([room.x,room.y,room.footprint]).toEqual([-28,17,['11111','10001','10001']]);
+  expect([room.x,room.y,room.footprint]).toEqual([-28,17,['11111','10001','00000']]);
   for(const b of boundaries(room))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);
     expect(map.get(x,y),x+','+y).toBe([[0,6,10],S.west.arch,S.east.arch,SILL_LAYOUT.arch.arch].some(([a,t,z])=>x===a&&y>=t&&y<=z)?T.EMPTY:T.SOLID);

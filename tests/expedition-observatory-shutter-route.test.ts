@@ -189,7 +189,7 @@ test('historical Gallery retains Eaves and Beacon; live Copper inset is the sepa
   const get=(id:string)=>EXPEDITION.find(r=>r.id===id);
   const d=get('p_star_shutter')!,eaves=get('p_star_eaves')!,copper=get('p_copper')!,{map,ents}=parseRoom(d);
   const old=makeObservatoryShutter(true),oldMap=parseRoom(old).map;
-  expect([d.x,d.y,d.footprint]).toEqual([20,-11,['011','110','010']]);
+  expect([d.x,d.y,d.footprint]).toEqual([20,-11,['011','110','000']]);
   expect(checkRoomShape(d)).toEqual([]);
   for(const b of boundaries(d))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dy?0:i);

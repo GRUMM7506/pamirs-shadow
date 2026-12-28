@@ -48,7 +48,7 @@ test('161 Dye: genuine old Public opens four faces without skills; Ash never dro
   expect(lip.visited).not.toContain(DYE);
   await j.capture(info,'161-Clay-separated-deliberate-drop-actual-lip');
   await enterDyeFromClay(j);
-  expect(await dyeRead(page,true)).toMatchObject({room:DYE,feet:3,...dryDye,shape:'11/10',roof:Array(4).fill(T.EMPTY),copy:0});
+  expect(await dyeRead(page,true)).toMatchObject({room:DYE,feet:3,...dryDye,shape:'11/00',roof:Array(4).fill(T.EMPTY),copy:0});
   await j.capture(info,'161-Dye-first-real-roof-landing');
   await dyeRoofToWorkroom(j);await dyeIntoGateCourt(j);
   await j.walk(5.5,.22);await j.drive([],25);
@@ -91,8 +91,11 @@ test('161 Dye: all four active colliders deny false Public despite independent o
 test('161 Dye: dry, front and air fail; real damp rear presses once and leaves old cloth proof alone',async({page},info)=>{
   const writes=await watchSlot(page);
   const j=await clayBoot(page,DYE,{visited:dyeKnown,abilities:[],flags:{[cloth]:1}});await j.boot();
-  expect(await dyeRead(page)).toMatchObject({room:DYE,x:18.5,feet:11,...dryDye,damp:false,copy:0});
-  let initial=await j.save();
+  expect(await dyeRead(page)).toMatchObject({room:DYE,x:18.5,feet:11,...dryDye,damp:false,copy:0,heartShards:0});
+  const initial=await j.save();
+  // The historical slot omitted the shard counter. Continue restores its
+  // zero default in memory, and only the genuine damp press persists it.
+  expect(initial.heartShards).toBeUndefined();
   const dry=await tapDye(j,dyeRear,-1);
   expect(dry).toMatchObject({room:DYE,...dryDye,copy:0,damp:false,hud:words.dry});
   await tapDye(j,dyeBasin);
@@ -105,19 +108,22 @@ test('161 Dye: dry, front and air fail; real damp rear presses once and leaves o
   expect(await dyeRead(page)).toMatchObject({copy:0,damp:true,ground:false});
   expect(await j.save()).toEqual(initial);
   await j.boot();
-  expect(await dyeRead(page)).toMatchObject({room:DYE,x:18.5,feet:11,...dryDye,damp:false,copy:0});
-  initial=await j.save();
+  expect(await dyeRead(page)).toMatchObject({room:DYE,x:18.5,feet:11,...dryDye,damp:false,copy:0,heartShards:0});
+  expect(await j.save()).toEqual(initial);
   const canonical=(await dyeRead(page)).flags;
   await tapDye(j,dyeBasin);
   expect(await tapDye(j,40.5)).toMatchObject({copy:0,damp:true,modal:false});
   expect(await tapDye(j,dyeFront,1)).toMatchObject({copy:0,damp:true,hud:words.front});
   const before=await writes();
   expect((await j.save()).flags[COPY]).toBeUndefined();
+  expect(await j.save()).toEqual(initial);
   const made=await tapDye(j,dyeRear,-1);
-  expect(made).toMatchObject({room:DYE,...dryDye,copy:1,hud:words.success});
+  expect(made).toMatchObject({room:DYE,...dryDye,copy:1,hud:words.success,heartShards:0});
   expect(await writes()).toBe(before+1);
-  expect((await j.save()).flags).toEqual({...canonical,[COPY]:1});
-  expect(clayInventory(await j.save())).toEqual(clayInventory(initial));
+  const saved=await j.save();
+  expect(saved.flags).toEqual({...canonical,[COPY]:1});
+  expect(saved.heartShards).toBe(0);
+  expect(clayInventory(saved)).toEqual(clayInventory({...initial,heartShards:0}));
   await j.capture(info,'161-rear-grounded-impression-and-true-duplicate-on-rack');
   expect(await tapDye(j,dyeFront,1)).toMatchObject({copy:1,modal:false});
   expect(await writes()).toBe(before+1);
@@ -127,9 +133,9 @@ test('161 Dye: dry, front and air fail; real damp rear presses once and leaves o
   expect(await writes()).toBe(before+1);
   await j.capture(info,'161-copy-optional-native-reading-not-old-cloth-witness');
   await j.boot();
-  expect(await dyeRead(page)).toMatchObject({room:DYE,x:18.5,feet:11,...dryDye,damp:false,copy:1});
+  expect(await dyeRead(page)).toMatchObject({room:DYE,x:18.5,feet:11,...dryDye,damp:false,copy:1,heartShards:0});
   expect((await tapDye(j,dyeRack,1)).modal).toBe(true);
-  expect((await j.save()).flags).toEqual({...canonical,[COPY]:1});
+  expect(await j.save()).toEqual(saved);
 });
 
 test('161 Dye: stale address plus copy does not bootstrap an unvisited room',async({page})=>{

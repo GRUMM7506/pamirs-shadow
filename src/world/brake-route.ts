@@ -1,7 +1,7 @@
 import type {RoomDef} from './room';
 
 export const BRAKE_ROOM='v_brake';
-export const BRAKE_MASK=['11','01','01','11'] as const;
+export const BRAKE_MASK=['11','01','01','01'] as const;
 export const BRAKE_CANYON_GATE='all:v_upper_lantern,ab:swim';
 export const BRAKE_DRYING_GATE='all:mill_brake,mill_clutch,ab:double';
 export const BRAKE_LAYOUT={

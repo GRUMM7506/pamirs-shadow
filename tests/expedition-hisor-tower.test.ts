@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import { expect,test,vi } from 'vitest';
 import { sound } from '../src/audio/sound';
 import { TILE } from '../src/config';
@@ -6,12 +7,12 @@ import { T } from '../src/engine/tilemap';
 import { Player } from '../src/game/player';
 import type { Play } from '../src/game/play';
 import { deserialize,HISOR_GUARDIANS,newSave,serialize } from '../src/game/save';
-import { boundaries,checkRoomShape,parseRoom,type EntDef,type RoomDef } from '../src/world/room';
+import { boundaries,CELL_W,CELL_H,checkRoomShape,ownsCell,parseRoom,type EntDef,type RoomDef } from '../src/world/room';
 import { ZONES } from '../src/world/zones';
 import { hasGlyph,textWidth,wrapText } from '../src/gfx/font';
 import {
   HISOR_TOWER_COIN,HISOR_TOWER_LAYOUT as a,HISOR_TOWER_LETTER,HISOR_TOWER_MASK,
-  HISOR_TOWER_SECRET,TOWER_SIGNAL,TOWER_SIGNAL_ENTS,towerSignalMounted,makeHisorTower,
+  HISOR_TOWER_SECRET,TOWER_SIGNAL,TOWER_SIGNAL_ENTS,towerSignalMounted,makeHisorTower,isAuthoredHisorTower,
 } from '../src/world/expedition-hisor-tower';
 import { mask,TestHost } from './helpers';
 
@@ -407,4 +408,58 @@ test('signal purse refuses a stale second live instance after the canonical paym
   duplicate.onTouch(j.ctx);
   expect(j.ctx.save.coins).toBe(47);expect(j.ctx.save.collected).toEqual([TOWER_SIGNAL.key]);
   expect(j.autosave).toHaveBeenCalledTimes(1);
+});
+
+
+test('all sixteen old Tower builders keep exactly the same masonry, actors and art outside the retired ownership',()=>{
+  const variants=[];
+  for(let i=0;i<16;i++){
+    const [wall,ledger,hall,signal]=[0,1,2,3].map(j=>Boolean(i&(1<<j)));
+    const r=makeHisorTower(wall,ledger,hall,signal),{map}=parseRoom(r);
+    variants.push([r.rows,r.ents,r.decorations]);
+    expect([r.x,r.y,r.w,r.h,r.indoor,r.dark]).toEqual([-14,4,7,4,false,.26]);
+    expect(checkRoomShape(r)).toEqual([]);
+    expect(isAuthoredHisorTower(r)).toBe(true);
+    expect(isAuthoredHisorTower({...r,footprint:['1111100','1111111','1010000','1100000']})).toBe(false);
+    expect(towerSignalMounted(r)).toBe(signal);
+    expect(r.footprint?.join('').split('1').length).toBe(13);
+    for(const [cx,cy] of [[0,0],[1,0],[2,0],[1,3]] as const){
+      expect(ownsCell(r,cx,cy)).toBe(false);
+      for(let y=cy*CELL_H;y<(cy+1)*CELL_H;y++)for(let x=cx*CELL_W;x<(cx+1)*CELL_W;x++){
+        expect(r.rows[y]?.[x]).toBe('#');
+        expect(map.get(x,y)).toBe(T.SOLID);
+      }
+    }
+    expect(ownsCell(r,3,0)).toBe(true); // actual signal pocket
+    expect(ownsCell(r,4,0)).toBe(true); // real lookout
+    expect(ownsCell(r,0,3)).toBe(true); // actual Ledger hatch
+  }
+  // Recorded directly from a207e5e4 before this contour correction.
+  expect(createHash('sha256').update(JSON.stringify(variants)).digest('hex')).toBe('5bb8f2e6ff9fa03e358e876b64fae6e422c13da1226ea70ed5827eaf80b4d8a0');
+});
+
+test('actual Tower mutual faces preserve Wall, Hall, Ledger and do not invent Basin or Well transit',async()=>{
+  const {EXPEDITION}=await import('../src/world/expedition');
+  const {previewOpenings}=await import('../src/world/preview-passages');
+  const room=(id:string)=>EXPEDITION.find(r=>r.id===id)!;
+  const tower=room('h_tower'),basin=room('l_pier_settling_basin'),well=room('r_well');
+  expect(towerSignalMounted(tower)).toBe(true);
+  for(const [id,i,j,u,v,n,vertical,gate] of [
+    ['h_wall',7,1,-1,0,4,false,''],
+    ['h_hall',2,3,0,-1,3,true,''],
+    ['h_open_ledger',0,4,1,-1,3,true,'hisor_watch_kept'],
+  ] as const){
+    const next=room(id);
+    for(const windows of [previewOpenings(tower,next,i,j),previewOpenings(next,tower,u,v)]){
+      expect(windows).toHaveLength(n);
+      expect(windows.every(w=>w.verticalTravel===vertical&&w.gates.join()===gate)).toBe(true);
+    }
+  }
+  expect(previewOpenings(tower,basin,1,-1)).toEqual([]);
+  expect(previewOpenings(basin,tower,1,4)).toEqual([]);
+  expect(previewOpenings(tower,well,-1,1)).toEqual([]);
+  expect(previewOpenings(well,tower,2,0)).toEqual([]);
+  expect(basin.ents?.filter(e=>e.type==='floodRecord')).toEqual([{type:'floodRecord',x:53,y:61}]);
+  expect(tower.ents?.filter(e=>e.type==='qitem'&&e.id===HISOR_TOWER_LETTER)).toHaveLength(1);
+  expect(tower.ents?.filter(e=>e.key===TOWER_SIGNAL.key)).toEqual([TOWER_SIGNAL_ENTS.purse]);
 });

@@ -3,11 +3,11 @@ import { HOOK_SHRINE_ROOM,hookShrineCheckpoint } from './expedition-hook-shrine'
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
 
 export const RELIEF_LEDGE_ROOM='p_relief_ledge';
-export const RELIEF_LEDGE_MASK=['001','111','001'] as const;
+export const RELIEF_LEDGE_MASK=['001','111','000'] as const;
 export const RELIEF_LEDGE_GATE='ab:hook';
 export const RELIEF_ROPE_FLAG='pamir_rope_set';
 export const RELIEF_LEDGE_LAYOUT={
-  shrine:[0,23,27],windlass:[73,76,0],futureGully:[73,76,50],
+  shrine:[0,23,27],windlass:[73,76,0],
   start:[4,27],launch:[47,28],ring:[51,22],
   basin:[47,55,32],westTie:[47,49,30],eastTie:[53,55,30],outlook:[65,27],
 } as const;

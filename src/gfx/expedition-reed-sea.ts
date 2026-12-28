@@ -1,6 +1,6 @@
 import { TILE } from '../config';
 import { hash2 } from '../engine/rng';
-import { isAuthoredReedSea,REED_SEA_LAYOUT as a,REED_SEA_TREADS } from '../world/expedition-reed-sea';
+import { isAuthoredReedSea,REED_SEA_LAYOUT as a,REED_SEA_TREADS,REED_SERVICE_LAYOUT,reedServiceMounted } from '../world/expedition-reed-sea';
 import type { RoomDef } from '../world/room';
 import type { RoomGlow } from './tiles';
 
@@ -34,6 +34,27 @@ export function expeditionReedSeaArchitecture(room:RoomDef):((ctx:CanvasRenderin
     for(const [l,r,f,seed] of [[10,19,28,29],[34,44,28,113],[52,60,28,17],[65,79,28,23],[88,97,28,13],
       [107,119,28,171],[125,131,28,91],[144,148,28,75],[139,145,43,31]] as const)
       thicket(l,r,f,seed);
+    if(reedServiceMounted(room)){
+      // Short patched workers' treads: actual wooden supports match the real
+      // one-ways. The lower bed remains visibly dry if a jump misses.
+      for(const [l,r,f] of REED_SERVICE_LAYOUT.stairs){
+        const y=t(f);
+        for(const [x,wall] of [[t(l)+4,t(54)],[t(r+1)-4,t(f===49?59:54)]]){
+          line(x,y+5,wall,y+13,'#4a3c36',3);
+          line(x,y+3,wall,y+11,'#816751');
+          box('#bb9264',x-1,y+5,3,2);
+        }
+      }
+      for(const [l,r,f] of REED_SERVICE_LAYOUT.boards){
+        const y=t(f),bottom=t(REED_SERVICE_LAYOUT.bed);
+        for(const x of [t(l)+5,t(r+1)-6]){
+          line(x,y+7,x,bottom,'#4a3c36',4);
+          line(x-1,y+7,x-1,bottom,'#816751');
+          for(let j=0;j<3;j++)box('#a59a65',x-3,y+9+j*3,6,1);
+        }
+        line(t(l)+5,bottom-6,t(r+1)-6,y+8,'#66503e',2);
+      }
+    }
     // Root ends are behind the fake layer; they only become scenery once
     // someone actually enters the recess.
     thicket(124.5,126,52,23);thicket(129,131,52,199);

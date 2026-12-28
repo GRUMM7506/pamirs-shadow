@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import { TILE } from '../src/config';
 import { T } from '../src/engine/tilemap';
 import { PamirWatchRoute } from '../src/game/entities/pamir-watch-route';
@@ -6,10 +7,10 @@ import { Player } from '../src/game/player';
 import type { Play } from '../src/game/play';
 import { DialogModal } from '../src/ui/dialog';
 import {
-  makeWatchBoard, WATCH_BOARD_GATE, WATCH_BOARD_LAYOUT as a, WATCH_BOARD_MASK,
+  makeWatchBoard, WATCH_BOARD_GATE, WATCH_BOARD_LAYOUT as a, WATCH_BOARD_MASK, WATCH_BOARD_LEGACY_MASK, isAuthoredWatchBoard,
 } from '../src/world/expedition-watch-board';
 import { WATCH_ROUTE as W } from '../src/world/pamir-watch-route';
-import { boundaries, checkRoomShape, parseRoom } from '../src/world/room';
+import { boundaries, checkRoomShape, mapAnchor, ownsCell, parseRoom } from '../src/world/room';
 import { mask, run, TestHost } from './helpers';
 
 // Stub rendering surfaces only: the real Player, input and DialogModal run below.
@@ -159,4 +160,47 @@ test('live Board adds only the dry secret postal collar; old ledger, handle and 
   const reverse=previewOpenings(mailbag,live,-1,0);
   expect(reverse.map(o=>[o.x,o.y,o.w,o.h])).toEqual([6,7,8,9].map(y=>[-1,y,2,2]));
   expect(reverse.every(o=>!o.verticalTravel&&o.gates.join('|')===PAMIR_MAILBAG_ENTRY_GATE)).toBe(true);
+});
+
+
+test('the four wholly solid owned cells are contour only, not four rooms or playable decks', () => {
+  // Exact official a207e5e4 builder rows and ents in turn/gully/mailbag boolean order.
+  const rows = ["52250377a9085eeac940d3c5d3809d3ec1cca65a6f66cb5aaf15caa67efff8fb", "b086b3f67363b35267de99577ce4b51499f190c9293b35a67a52db1f0814637a", "a0eb79249f4278b3a0388f8ddd1146b991a7376cdabd37833544582fc1fd9a9e", "2f2cd2ea0d6d9cf2576b7ae00cc05d6c5c9cc56692280a6700932a1bac4bde33", "ff2659cedd4c56496ff33089c685b2fc42f643e55b319e77259fadfd53bcb7ad", "d4543d03db041e79adac278f812fffcf6a88750926589269c16c60298f96aa50", "e82a5e9ca42882b8b5b0231079b8251a86da0ab8be4700a173340bd09a2c6503", "4c35f3f442be064f3bd593a9f86a903ce10e2fd3ec3b4d30bd49f504ac608a39"];
+  const ents = ["c13c917868d6fa0e73784c86c9dd087751fddc7b239757bf55a963372d2d146c", "7d263d12128bad43bfb2aaad3c318476b8d3615183febbf46e7d34455154ca02", "c13c917868d6fa0e73784c86c9dd087751fddc7b239757bf55a963372d2d146c", "7d263d12128bad43bfb2aaad3c318476b8d3615183febbf46e7d34455154ca02", "cf9370c0e189a45430e76726e977cf21473563e7154e5616940626aebc8fe9b9", "a2629bb535231df713d2ed4d1b6960fd67a3037c5a0840c5eb1d445f6cb5fa93", "cf9370c0e189a45430e76726e977cf21473563e7154e5616940626aebc8fe9b9", "a2629bb535231df713d2ed4d1b6960fd67a3037c5a0840c5eb1d445f6cb5fa93"];
+  const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+  const clear = (r: ReturnType<typeof makeWatchBoard>) => {
+    const apertures:string[]=[];
+    for(const b of boundaries(r))for(let i=0;i<b.length;i++){
+      const x=b.x+(b.dx?0:i), y=b.y+(b.dy?0:i);
+      if(r.rows[y][x]!=='#')apertures.push(x+','+y);
+    }
+    return apertures.sort();
+  };
+  for(const t of [false,true])for(const g of [false,true])for(const m of [false,true]){
+    const i=4*Number(t)+2*Number(g)+Number(m);
+    const next=makeWatchBoard(t,g,m),old={...next,footprint:[...WATCH_BOARD_LEGACY_MASK]};
+    expect(next.footprint).toEqual(['01','11','01','00','00']);
+    expect(hash(next.rows.join('\n'))).toBe(rows[i]);expect(hash(JSON.stringify(next.ents))).toBe(ents[i]);
+    expect(checkRoomShape(next)).toEqual([]);
+    expect([isAuthoredWatchBoard(next),isAuthoredWatchBoard(old)]).toEqual([true,true]);
+    expect(isAuthoredWatchBoard({...next,footprint:['11','11','01','00','00']})).toBe(false);
+    expect(isAuthoredWatchBoard({...next,x:next.x+1})).toBe(false);
+    expect(isAuthoredWatchBoard({...next,h:3})).toBe(false);
+    const map=parseRoom(next).map;
+    expect(map.data).toEqual(parseRoom(old).map.data);
+    expect(mapAnchor(next)).toEqual([1.5,2.5]);expect(mapAnchor(next)).toEqual(mapAnchor(old));
+    const removed:number[][]=[];
+    for(let y=0;y<next.h;y++)for(let x=0;x<next.w;x++)if(ownsCell(old,x,y)&&!ownsCell(next,x,y)){
+      removed.push([x,y]);
+      for(let j=y*17;j<(y+1)*17;j++){
+        expect(next.rows[j].slice(x*30,(x+1)*30)).toBe('#'.repeat(30));
+        expect(Array.from({length:30},(_,k)=>map.get(x*30+k,j))).toEqual(Array(30).fill(T.SOLID));
+      }
+    }
+    expect(removed).toEqual([[0,0],[0,3],[1,3],[1,4]]);
+    expect(clear(next)).toEqual(clear(old));
+    expect(clear(next)).toHaveLength(5*(Number(t)+Number(g)+Number(m)));
+    expect(next.rows[16].slice(46,51)).toBe('.....');
+    expect(next.ents!.every(e=>ownsCell(next,Math.floor(e.x/30),Math.floor(e.y/17)))).toBe(true);
+  }
 });

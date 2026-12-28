@@ -4,7 +4,7 @@ import {previewPassages} from './preview-passages';
 import type {RoomDef} from './room';
 
 export const OBSERVATORY_SHUTTER_ROOM='p_star_shutter';
-export const OBSERVATORY_SHUTTER_MASK=['011','110','010'] as const;
+export const OBSERVATORY_SHUTTER_MASK=['011','110','000'] as const;
 export const OBSERVATORY_SHUTTER_LAYOUT={
   eaves:[0,23,27], beacon:[89,6,10], copper:[13,16,33],
   start:[4,27], station:[40,24], shelter:[31,45,22], arrivalShelter:[0,6,21],

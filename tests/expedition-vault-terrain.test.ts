@@ -50,7 +50,7 @@ function fixture(def:RoomDef,x:number,f:number,seal?:Collider,wall=false){
 test('163 exact reciprocal witness gate, sealed Rest and local workshop independent',()=>{
   const d=makeVault(true),old=makeVault(),line=makeLine(true,true,true,true),{map,ents}=parseRoom(d);
   expect(isAuthoredVault(d)).toBe(true);
-  expect([d.id,d.x,d.y,d.w,d.h,d.footprint]).toEqual([VAULT_ROOM,-32,-4,4,3,['1111','1101','0001']]);
+  expect([d.id,d.x,d.y,d.w,d.h,d.footprint]).toEqual([VAULT_ROOM,-32,-4,4,3,['1111','1101','0000']]);
   expect(ents.filter(e=>e.type==='gate').map(e=>[e.x,e.y,e.w,e.h,e.flag])).toEqual([
     [93,6,1,5,VAULT_WORKSHOP_OPEN],[119,6,1,5,VAULT_GATE],
   ]);

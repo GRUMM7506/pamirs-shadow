@@ -1,4 +1,5 @@
 import { BOWLS_LAYOUT } from './potter-bowls';
+import { MARKET_MASK } from './market-measure';
 import { build,cache } from './expedition-build';
 import { SOGD_SHUTTERS } from './sogd-shutters';
 import { CRYPT_MOUTH } from './expedition-crypt';
@@ -13,7 +14,7 @@ export const MARKET = {
   cache:'r_market:folded-canopy',
 } as const;
 
-export const market=build('r_market','Согдийский рынок',-26,2,['01000','11111','10111'], {
+export const market=build('r_market','Согдийский рынок',-26,2,[...MARKET_MASK], {
   sealBoundaries:true,
   piers:[],
   blocks:[

@@ -1,4 +1,5 @@
 import { expect,test,vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import { TILE } from '../src/config';
 import { hasGlyph,textWidth,wrapText } from '../src/gfx/font';
 import { T } from '../src/engine/tilemap';
@@ -7,9 +8,9 @@ import { Player } from '../src/game/player';
 import type { Play } from '../src/game/play';
 import {
   makeStoneShelter,shelterGust,shelterSailUnlocked,stoneShelterCheckpoint,stoneShelterWind,
-  SHELTER_REPAIR_NOOK,shelterRepairNookMounted,STONE_SHELTER_LAYOUT as b, STONE_SHELTER_RIBS_GATE, STONE_SHELTER_SAIL_GATE,
+  SHELTER_REPAIR_NOOK,shelterRepairNookMounted,isAuthoredStoneShelter,STONE_SHELTER_MASK,STONE_SHELTER_LEGACY_MASK,STONE_SHELTER_LAYOUT as b, STONE_SHELTER_RIBS_GATE, STONE_SHELTER_SAIL_GATE,
 } from '../src/world/expedition-stone-shelter';
-import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
+import { boundaries,checkRoomShape,mapAnchor,ownsCell,parseRoom } from '../src/world/room';
 import { mask,run,TestHost } from './helpers';
 
 vi.mock('../src/ui/labels',()=>({promptLabel:vi.fn()}));
@@ -215,4 +216,48 @@ test('A missing tile, duplicate descriptor or missing floor never mounts invisib
   const room=makeStoneShelter(true,true);
   room.ents!.push({...room.ents!.find(e=>e.part==='repair-marks')!});
   expect(shelterRepairNookMounted(room)).toBe(false);
+});
+
+test('the three untraversable overhead cells relinquish ownership but keep the shelter roof, save, wind and repair nook',()=>{
+  // SHA256 of official a207e5e4, in Ribs/Sail/repair boolean loop order.
+  const rows=[
+    '7bf4ec5471a0e9edb1aedf3f3f1d0df87979f34d3f347d134a5a4737c9dfd188',
+    '1f5d9354766f53480387edd50c4d701ace8471241c716b0eca87fb21cf7902e1',
+    '48b065ec2144035a157b942c6ad4d81567d213f874044f28778f1c1ccf1ee145',
+    '7bc29605287891add6b051833bb286a98ee14bc5f2e8e2aa26c2cd38081ca29c',
+    '9a859ef99663bc9fc671a02c8330ba742096776a3b240d60a5444b29bf8e972f',
+    '6d8521ef5d9c0910e98656712b197c844895b026433a54dda688a98cc983fa0c',
+    '014c11ed578c9eb12e2de320bbd7d218aca9ef75489a1a0aeb46b578fb91e692',
+    '390ef3a21d698b10bf14cec035a26fc82f4c524144de6ebf8763c16c450cd7e1',
+  ];
+  const ents=[
+    'f25adaaa93793cbd9f409c423542eb4a4359d798881e9a78d02986aa5fb3511d',
+    '9f30bccbc91a88cc18017b8b6a4068820b0632d99d72ade6a2ebf47e89359aee',
+    '23e99bae752b0e1cde0b0d255d5d825ab356b6ff9323b3b6b1d7341ce0ffa2d9',
+    '97218d29a02ff343e0020cbbf8f3f14a3d7c7edbcc340c5aa551c0c3f60fea14',
+    '3d5d80b41b1a19b891c230d606ad1fde2ad6d1ab2d3d6a7ad8f73550400f971f',
+    'b858586010f9bca88c0c75b12f9a351b3c3b6ed2058d7522a30a3ecc108df23b',
+    '5a7b5934e2ffbc56c78f35a62f728b306d8b012f1f2e946b3ea83670517010a0',
+    'f2d515bb31d47d496930a3417ef452999cfd9d952cae99495631147e98394fd9',
+  ];
+  const sha=(s:string)=>createHash('sha256').update(s).digest('hex');
+  let n=0;
+  for(const ribs of [false,true])for(const sail of [false,true])for(const repair of [false,true]){
+    const next=makeStoneShelter(ribs,sail,repair);
+    const old={...next,footprint:[...STONE_SHELTER_LEGACY_MASK]};
+    expect(next.footprint).toEqual(STONE_SHELTER_MASK);
+    expect([next.x,next.y,next.w,next.h]).toEqual([9,-24,3,3]);
+    expect(sha(next.rows.join('\n'))).toBe(rows[n]);
+    expect(sha(JSON.stringify(next.ents))).toBe(ents[n++]);
+    expect(checkRoomShape(next)).toEqual([]);
+    expect(parseRoom(next).map.data).toEqual(parseRoom(old).map.data);
+    expect([isAuthoredStoneShelter(old),isAuthoredStoneShelter(next),shelterRepairNookMounted(next),shelterRepairNookMounted(old)]).toEqual([true,true,repair,repair]);
+    expect(isAuthoredStoneShelter({...next,footprint:['001','100','110']})).toBe(false);
+    const removed=[];
+    for(let j=0;j<next.h;j++)for(let i=0;i<next.w;i++)if(ownsCell(old,i,j)&&!ownsCell(next,i,j))removed.push([i,j]);
+    expect(removed).toEqual([[0,0],[1,0],[2,0]]);
+    expect(next.rows.slice(0,18)).toEqual(Array(18).fill('#'.repeat(90)));
+    expect(next.ents!.every(e=>ownsCell(next,Math.floor(e.x/30),Math.floor(e.y/17)))).toBe(true);
+    expect(mapAnchor(next)).toEqual([.5,1.5]);expect(mapAnchor(next)).toEqual(mapAnchor(old));
+  }
 });

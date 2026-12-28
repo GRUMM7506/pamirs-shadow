@@ -189,7 +189,7 @@ test('allowed Dash fast approach to the same ordinary return has a safe Road lan
 
 
 test('exact Ice shape connects Glacier while Wind stays physical stone with archived maximum kit',()=>{
-  expect([pamirIce.x,pamirIce.y,pamirIce.footprint]).toEqual([7,0,['01100','00111','11100','01100']]);
+  expect([pamirIce.x,pamirIce.y,pamirIce.footprint]).toEqual([7,0,['00000','00111','11100','00000']]);
   expect(checkRoomShape(pamirIce)).toEqual([]);
   const {map,ents}=parseRoom(pamirIce);
   for(const b of boundaries(pamirIce))for(let n=0;n<b.length;n++){

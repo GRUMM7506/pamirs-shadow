@@ -1,5 +1,6 @@
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
+import {T} from '../src/engine/tilemap';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {camp,survey} from './fixtures/poplars-native';
 import {bridge,campFromDrop127,campIntoSwamp127,fork,reeds,swamp,swampBackToCamp127,swampRoofDrop127,trail} from './fixtures/swamp-native';
@@ -18,6 +19,15 @@ test('Mire Fork • actually take Arzu’s map and both sightline readings, test
   await j.boot();
   const original=await readFork(page);
   await campThroughLookout128(page,j,true);
+  const contour=await page.evaluate(solid=>{
+    const live=(window as unknown as FannWindow).__game.scene as import('../src/game/play').Play;
+    // Real room was entered through Camp; no placement or map mutation.
+    if(live.def.id!=='t_survey_lookout')throw Error('Lookout missing');
+    const removed=[[0,0],[2,3],[3,3]];
+    return {shape:live.def.footprint?.join('/'),solid:removed.every(([x,y])=>live.def.rows.slice(y*17,(y+1)*17).every((r,i)=>
+      r.slice(x*30,(x+1)*30)==='#'.repeat(30)&&Array.from({length:30},(_,k)=>live.map.get(x*30+k,y*17+i)).every(t=>t===solid)))};
+  },T.SOLID);
+  expect(contour).toEqual({shape:'0100/1111/1001/1100',solid:true});
   await readBothLookoutProofs128(page,j,true,label=>j.capture(info,label));
   await lookoutToFork128(j);
   const arrived=await readFork(page);

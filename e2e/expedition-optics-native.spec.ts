@@ -46,7 +46,11 @@ for(const flashes of [true,false] as const){
   test('Оптика: после Пика реальный рычаг один раз поднимает раму, вспышки '+(flashes?'включены':'выключены'),async({page},info)=>{
     await auditOpticsWrites(page);
     const j=await opticsBoot(page,PEAK,{}, {flashes});await j.boot();
-    const before=await j.save();
+    const before=await j.save(),initial=await readOptics(page);
+    // This genuine old slot predates a stored fresco array. Continue supplies
+    // the empty default in memory; only the fresh lever writes it to storage.
+    expect(before.frescoes).toBeUndefined();
+    expect(initial).toMatchObject({frescoes:[],deaths:0,hp:5});
     expect(before.flags[LENS]??0).toBe(0);
     await overPeakToStar(j);
     const beforeLive=await readOptics(page);
@@ -61,6 +65,8 @@ for(const flashes of [true,false] as const){
     expect(await readOptics(page)).toMatchObject({receipt:0,signal:{pulses:0,active:false,visible:false}});
     await j.capture(info,'152-grounded-lower-optical-frame-before-release');
     const baseline=await readOptics(page);
+    expect(baseline).toMatchObject({frescoes:[],deaths:0,hp:5,writes:initial.writes});
+    expect(await j.save()).toEqual(before);
     await j.drive([U],1);
     const fired=await readOptics(page);
     expect(fired).toMatchObject({receipt:1,signal:{pulses:1,active:true,visible:flashes},flash:0,toast:'The shaft shutter is up.'});
@@ -74,7 +80,9 @@ for(const flashes of [true,false] as const){
     await j.drive([],24);await j.drive([U],1);
     expect(await readOptics(page)).toMatchObject({signal:{pulses:2,active:false,visible:false},flash:0,writes:fired.writes});
     const opened=await j.save();
-    expect(opticInventory(opened)).toEqual(opticInventory(before));
+    expect(opened.frescoes).toEqual([]);
+    expect(opened.deaths).toBe(0);
+    expect(opticInventory(opened)).toEqual(opticInventory({...before,frescoes:[]}));
     expect(opened.flags).toEqual({...baseline.flags,[LENS]:1});
     if(flashes){
       // This slot just earned the mark. Do not reuse an already-open archived body for the decisive crossing.
@@ -83,7 +91,7 @@ for(const flashes of [true,false] as const){
       await j.capture(info,'152-fresh-lever-opens-actual-route-to-whistle');
     }
     await j.boot();await overPeakToStar(j);
-    expect(await readOptics(page)).toMatchObject({receipt:1,signal:{pulses:0,active:false,visible:false}});
+    expect(await readOptics(page)).toMatchObject({receipt:1,frescoes:[],deaths:0,signal:{pulses:0,active:false,visible:false}});
     expect(await j.save()).toEqual(opened);
   });
 }

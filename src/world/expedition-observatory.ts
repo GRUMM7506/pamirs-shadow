@@ -4,7 +4,7 @@ import { PAMIR_PEAK_ROOM,PAMIR_PEAK_VICTORY,pamirPeakCheckpoint,pamirLeopardWon 
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
 
 export const OBSERVATORY_ROOM='p_star';
-export const OBSERVATORY_MASK=['0010','1111','0110','0110'] as const;
+export const OBSERVATORY_MASK=['0000','0110','0110','0110'] as const;
 export const OBSERVATORY_PEAK_GATE=PAMIR_PEAK_VICTORY;
 export const OBSERVATORY_HEART='heart:p_star:4,14';
 export const OBSERVATORY_PURSE='coins:p_star:23,14';

@@ -7,7 +7,9 @@ import { CELL_H, CELL_W, type RoomDef } from './room';
 
 export const UPPER_PIER_ROOM='l_crown';
 export const UPPER_PIER_NET='design:net';
-export const UPPER_PIER_MASK=['11100000','11111110','10010011','10000010'] as const;
+// Retire four fully solid ownership cells; their opaque collision remains.
+export const UPPER_PIER_LEGACY_MASK=['11100000','11111110','10010011','10000010'] as const;
+export const UPPER_PIER_MASK=['11100000','11111110','00000010','00000010'] as const;
 
 export const UPPER_PIER_LAYOUT={
   threads:[0,23,27], start:[5,27], crane:[70,32], launch:[82,23],
@@ -15,11 +17,13 @@ export const UPPER_PIER_LAYOUT={
   outlook:[189,201,40],
   futureRigger:[73,76,33],futureLadder:[193,205,67],
   ladder:[193,196,67], chute:[202,204,67],
-  futureBeach:[209,23,27],futureBird:[163,166,17],futureOrchard:[0,57,61],
+  futureBeach:[209,23,27],futureBird:[163,166,17],
 } as const;
 
-export function isAuthoredUpperPier(d: Pick<RoomDef,'id'|'w'|'h'|'footprint'>): boolean {
-  return d.id===UPPER_PIER_ROOM&&d.w===8&&d.h===4&&d.footprint?.join('/')===UPPER_PIER_MASK.join('/');
+export function isAuthoredUpperPier(d: Pick<RoomDef,'id'|'zone'|'x'|'y'|'w'|'h'|'footprint'>): boolean {
+  const mask=d.footprint?.join('/');
+  return d.id===UPPER_PIER_ROOM&&d.zone==='lake'&&d.x===-19&&d.y===-17&&d.w===8&&d.h===4&&
+    (mask===UPPER_PIER_MASK.join('/')||mask===UPPER_PIER_LEGACY_MASK.join('/'));
 }
 
 export function upperPierCheckpoint(save:Parameters<typeof threadsCheckpoint>[0]):string {

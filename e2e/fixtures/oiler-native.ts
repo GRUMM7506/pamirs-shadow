@@ -112,7 +112,7 @@ export async function enterOilerNative(j:Native){
   expect(before).toMatchObject({room:lift,feet:49,ground:true,...dryOiler,hatch:Array(4).fill(T.EMPTY)});
   await j.drive([D,J],2);await j.through([],oiler,65);await j.drive([],14);
   const after=await readOiler(j.page,true);
-  expect(after).toMatchObject({room:oiler,feet:2,ground:true,...dryOiler,shape:'11/10',hatch:Array(4).fill(T.EMPTY)});
+  expect(after).toMatchObject({room:oiler,feet:2,ground:true,...dryOiler,shape:'11/00',hatch:Array(4).fill(T.EMPTY)});
   return after;
 }
 export async function leaveOilerNative(j:Native){

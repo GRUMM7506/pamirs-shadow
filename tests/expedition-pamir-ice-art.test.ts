@@ -1,4 +1,5 @@
 import {expect,test} from 'vitest';
+import {createHash} from 'node:crypto';
 import {TILE} from '../src/config';
 import {T} from '../src/engine/tilemap';
 import {Player} from '../src/game/player';
@@ -7,7 +8,8 @@ import {wrapText} from '../src/gfx/font';
 import {paintScenery,type SceneGlow} from '../src/gfx/scenery';
 import {PAMIR_ICE_SIGNS} from '../src/story/expedition-pamir-ice';
 import {pamirIce} from '../src/world/expedition-pamir-ice';
-import {parseRoom,type RoomDef} from '../src/world/room';
+import {boundaries,checkRoomShape,mapAnchor,ownsCell,parseRoom,type RoomDef} from '../src/world/room';
+import {PAMIR_ICE_LEGACY_MASK,PAMIR_ICE_MASK,ICE_WOLF_LANES,iceWolfLane,isAuthoredPamirIce} from '../src/world/pamir-ice-lanes';
 import {mask,run,TestHost} from './helpers';
 
 const at=(x:number)=>Math.round(x*TILE);
@@ -93,4 +95,42 @@ test('native horizontal reversal on real ice starts to brake earlier than coasti
     }
   }
   expect(ents.some(e=>['secret','qitem','coins','hint'].includes(e.type))).toBe(false);
+});
+
+
+test('four full avalanche/foundation cells leave the contour, never the terrain or scoped wolves and timber',()=>{
+  const old={...pamirIce,footprint:[...PAMIR_ICE_LEGACY_MASK]};
+  const sha=(s:string)=>createHash('sha256').update(s).digest('hex');
+  expect(pamirIce.footprint).toEqual(PAMIR_ICE_MASK);
+  expect(sha(pamirIce.rows.join('\n'))).toBe('6ed7143af132a22dbf762af5dbfbb43d8ea62569a550049a066358a08c566c9d');
+  expect(sha(JSON.stringify(pamirIce.ents))).toBe('113115d7058a5889893b927a8e1ed8998d70129572dd1f3db5d412fe3d2eab2d');
+  expect(sha(JSON.stringify(pamirIce.decorations))).toBe('ad3396ddb185ea88781840dd2273749ab19a1fd185397efd5fbed25d4fe5403a');
+  expect(checkRoomShape(pamirIce)).toEqual([]);
+  const map=parseRoom(pamirIce).map;
+  expect(map.data).toEqual(parseRoom(old).map.data);
+  const removed:number[][]=[];
+  for(let y=0;y<pamirIce.h;y++)for(let x=0;x<pamirIce.w;x++)if(ownsCell(old,x,y)&&!ownsCell(pamirIce,x,y)){
+    removed.push([x,y]);for(let j=y*17;j<(y+1)*17;j++){
+      expect(pamirIce.rows[j].slice(x*30,(x+1)*30)).toBe('#'.repeat(30));
+      expect(Array.from({length:30},(_,k)=>map.get(x*30+k,j))).toEqual(Array(30).fill(T.SOLID));
+    }
+  }
+  expect(removed).toEqual([[1,0],[2,0],[1,3],[2,3]]);
+  const open=(r:RoomDef)=>[...boundaries(r)].flatMap(b=>Array.from({length:b.length},(_,i)=>[b.x+(b.dx?0:i),b.y+(b.dy?0:i)]).filter(([x,y])=>r.rows[y][x]!=='#')).sort();
+  expect(open(pamirIce)).toEqual(open(old));expect(open(pamirIce)).toHaveLength(8);
+  expect(mapAnchor(pamirIce)).toEqual([2.5,1.5]);expect(mapAnchor(pamirIce)).toEqual(mapAnchor(old));
+  expect([isAuthoredPamirIce(old),isAuthoredPamirIce(pamirIce)]).toEqual([true,true]);
+  expect(artwork(old).rects).toEqual(artwork(pamirIce).rects);
+  expect(artwork(pamirIce).rects.length).toBeGreaterThan(25);
+  const partial={...pamirIce,footprint:['01100','00111','11100','00000']};
+  for(const bad of [partial,{...pamirIce,x:8},{...pamirIce,h:3},{...pamirIce,id:'p_road'}]){
+    expect(isAuthoredPamirIce(bad)).toBe(false);expect(artwork(bad).rects).toEqual([]);
+    expect(iceWolfLane(bad,51.5*TILE,45*TILE)).toBeUndefined();
+  }
+  for(const lane of ICE_WOLF_LANES){
+    for(const room of [old,pamirIce]){
+      expect(iceWolfLane(room,(lane.tx+.5)*TILE,(lane.ty+1)*TILE)).toEqual(lane);
+      expect(iceWolfLane(room,(lane.tx+.5)*TILE+1,(lane.ty+1)*TILE)).toBeUndefined();
+    }
+  }
 });

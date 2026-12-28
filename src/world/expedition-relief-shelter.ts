@@ -3,7 +3,7 @@ import { build } from './expedition-build';
 import { CELL_H,CELL_W,type RoomDef,type EntDef } from './room';
 
 export const RELIEF_SHELTER_ROOM='p_relief_shelter';
-export const RELIEF_SHELTER_MASK=['11','01','01'] as const;
+export const RELIEF_SHELTER_MASK=['11','01','00'] as const;
 export const RELIEF_SHELTER_WINCH_GATE=RELIEF_DONE_FLAG;
 export const RELIEF_SHELTER_LAYOUT={
   winch:[59,6,10], chasm:[0,6,10], start:[55,10], hatch:[34,40,11],

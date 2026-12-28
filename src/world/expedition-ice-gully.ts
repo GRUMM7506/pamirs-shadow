@@ -5,7 +5,7 @@ import { WATCH_ROUTE } from './pamir-watch-route';
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
 
 export const ICE_GULLY_ROOM='p_watch_gully';
-export const ICE_GULLY_MASK=['0111','0101','1100','1000'] as const;
+export const ICE_GULLY_MASK=['0111','0100','1100','1000'] as const;
 export const ICE_GULLY_LAYOUT={
   board:[119,6,10],wind:[0,57,61],relief:[73,76,0],
   start:[114,10],pin:[107,10],upperShelf:[101,109,11],

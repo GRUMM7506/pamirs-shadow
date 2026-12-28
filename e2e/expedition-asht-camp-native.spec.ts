@@ -38,13 +38,14 @@ async function buriedCorner(page:Page,png:string,right:boolean){
 test('134 Camp • true concealed Pier approach via Pasture and ordinary dry reciprocal trip',async({page},info)=>{
   const j=await pastureBoot(page,{abilities:['light'],amulets:['sense'],equipped:['sense'],lightMax:8,
     flags:{[water.quest]:0}});
-  expect(await trailMap(page,j)).toMatchObject({cells:11});
+  // Trail has eight real owned cells after the three sealed contour cells were retired.
+  expect(await trailMap(page,j)).toMatchObject({cells:8});
   await trailCloseMap(j);
   await stagePastureCamp(j);
   await j.drive([V],26);
   expect(await campRead(page,true)).toMatchObject({room:pasture,...healthy,preview:null,lighting:true,sense:true,senseGlints:0});
   expect((await campRead(page)).visited).not.toContain(camp);
-  expect(await trailMap(page,j)).toMatchObject({cells:17});
+  expect(await trailMap(page,j)).toMatchObject({cells:14});
   await trailCloseMap(j);
   await j.capture(info,'134-Pasture-before-hidden-Camp-no-aperture-preview');
   await enterCamp(j);
@@ -52,7 +53,7 @@ test('134 Camp • true concealed Pier approach via Pasture and ordinary dry rec
   expect(s).toMatchObject({room:camp,...healthy,hidden:true,futureSolid:false,saltVisited:false,
     enemies:0,coins:41,shards:0,ghostLoot:[],flags:{[first]:0,[lambPrize]:0,[water.quest]:0}});
   expect(s.visited).toContain(camp);
-  expect(await trailMap(page,j)).toMatchObject({cells:20});
+  expect(await trailMap(page,j)).toMatchObject({cells:17});
   await trailCloseMap(j);
   const firstMouth='134-true-connection-from-the-Camp-bank';
   await j.capture(info,firstMouth);

@@ -35,7 +35,7 @@ export function readShop(page:Page,render=false){
     const labels=(p as unknown as {labels:unknown[]}).labels.length;
     return {room:p.def.id,x:z.cx/16,feet:z.bottom/16,ground:z.onGround,wet:z.inWater,doubled:z.doubleAvail,hp:p.hp,air:z.air,
       deaths:p.save.deaths,clip:p.map.solidRect(b.x,b.y,b.w,b.h),state:z.state,checkpoint:p.save.saveId,slotRoom:p.save.room,
-      shape:p.def.footprint?.join('/'),coin:p.save.coins,items:[...p.save.collected],flags:{...p.save.flags},visits:[...p.save.visited],
+      shape:p.def.footprint?.join('/'),foundation:p.def.id===shop?p.def.rows.slice(14).every(r=>r==='#'.repeat(90))&&p.map.get(45,18)===tile.SOLID:null,coin:p.save.coins,items:[...p.save.collected],flags:{...p.save.flags},visits:[...p.save.visited],
       abilities:[...p.save.abilities],lang:g.settings.lang,flashes:g.settings.flashes,sfx:g.settings.sfx,lit:p.lighting,next,labels,
       proof:Object.fromEntries(Object.entries(keys).map(([k,v])=>[k,p.save.flags[v]??0])),
       future:p.def.id===arch?col(149,23).every(t=>t===tile.SOLID):null,futureVisit:p.save.visited.includes(sill),
@@ -58,7 +58,7 @@ export async function westToShop(j:ArchNative){
   await j.walk(26.5,.22);await j.stand(arch,28);
   await j.through([R],shop,115);await j.drive([],20);
   const s=await readShop(j.page,true);
-  expect(s).toMatchObject({room:shop,feet:passLanes.shopFloor,ground:true,...dry,shape:'111/111',proof:{open:1}});
+  expect(s).toMatchObject({room:shop,feet:passLanes.shopFloor,ground:true,...dry,shape:'111/000',foundation:true,proof:{open:1}});
   return s;
 }
 
@@ -111,7 +111,7 @@ export async function toRightOfArchBoard(j:ArchNative){
 export async function enterShopEast(j:ArchNative){
   await j.through([L],shop,115);await j.drive([],18);
   const s=await readShop(j.page,true);
-  expect(s).toMatchObject({room:shop,feet:passLanes.shopFloor,ground:true,...dry,shape:'111/111',proof:{open:1}});
+  expect(s).toMatchObject({room:shop,feet:passLanes.shopFloor,ground:true,...dry,shape:'111/000',foundation:true,proof:{open:1}});
   return s;
 }
 

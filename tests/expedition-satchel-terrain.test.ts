@@ -66,7 +66,7 @@ function leave(p:Walk,def:RoomDef,dir:'left'|'right',limit=120){
 
 test('168 exact two halves mount the same guard on real dry floors and all future Satchel boundaries stay solid',()=>{
   expect(isAuthoredSatchel(satchel)).toBe(true);
-  expect([satchel.id,satchel.x,satchel.y,satchel.footprint,satchel.secret]).toEqual([SATCHEL_ROOM,-37,-20,['011111','010000','110000','010000','011110'],true]);
+  expect([satchel.id,satchel.x,satchel.y,satchel.footprint,satchel.secret]).toEqual([SATCHEL_ROOM,-37,-20,['011111','010000','010000','010000','011110'],true]);
   const closed=makeSatchel(),oldStep=makeSaltStep(true,true);
   for(const b of boundaries(satchel))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);

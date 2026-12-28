@@ -4,7 +4,8 @@ import { HISOR_WATCH_CHANGE_KEPT } from './expedition-hisor-watch-change';
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
 
 export const HISOR_OPEN_LEDGER_ROOM='h_open_ledger';
-export const HISOR_OPEN_LEDGER_MASK=['11111','11100'] as const;
+export const HISOR_OPEN_LEDGER_LEGACY_MASK=['11111','11100'] as const;
+export const HISOR_OPEN_LEDGER_MASK=['11110','11100'] as const;
 export const HISOR_OPEN_LEDGER_TOWER_GATE=HISOR_WATCH_CHANGE_KEPT;
 export const HISOR_OPEN_LEDGER_LAYOUT={
   tower:[43,46,0],hall:[103,106,0],well:[13,16,0],paper:[0,6,10],crystal:[43,46,33],
@@ -14,8 +15,10 @@ export const HISOR_OPEN_LEDGER_LAYOUT={
   westShelfReturn:[17,21,13],
 } as const;
 
-export function isAuthoredHisorOpenLedger(r:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|'footprint'>):boolean {
-  return r.id===HISOR_OPEN_LEDGER_ROOM&&r.x===-15&&r.y===8&&r.w===5&&r.h===2&&r.footprint?.join('/')===HISOR_OPEN_LEDGER_MASK.join('/');
+export function isAuthoredHisorOpenLedger(r:Pick<RoomDef,'id'|'zone'|'x'|'y'|'w'|'h'|'footprint'>):boolean {
+  const mask=r.footprint?.join('/');
+  return r.id==='h_open_ledger'&&r.zone==='hisor'&&r.x===-15&&r.y===8&&r.w===5&&r.h===2&&
+    (mask===HISOR_OPEN_LEDGER_MASK.join('/')||mask===HISOR_OPEN_LEDGER_LEGACY_MASK.join('/'));
 }
 
 type Box=[number,number,number,number];

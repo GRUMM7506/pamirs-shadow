@@ -3,6 +3,7 @@ import {expect,type Page} from '@playwright/test';
 import type {Play} from '../../src/game/play';
 import type {Game} from '../../src/game/game';
 import type {SaveData} from '../../src/game/save';
+import {BIT} from '../../src/engine/input';
 import {bootRigger} from './rigger-native';
 import {oldBosses,oldFlags,historic,continuousTrackKeys,type TrackNative,type Stroke} from './pamir-track-native';
 import {sixFine,sixHop} from './pamir-track-six-native';
@@ -20,10 +21,64 @@ export async function mailbagBoot(page:Page,room=BOARD,extra:Partial<SaveData>={
 }
 export async function mailbagState(page:Page){
  const s=await trackTenRead(page);
- const e=await page.evaluate(async()=>{const p=(window as unknown as W).__game.scene as Play,q=p.player;
-  const wp='/src/world/world.ts',mp='/src/ui/worldmap.ts';const [w,m]=await Promise.all([import(/* @vite-ignore */ wp),import(/* @vite-ignore */ mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];
-  const room=w.getRoom('p_mailbag'),a=p.ents.find(e=>'releaseWitness'in e&&'bridgeWitness'in e&&'popWitness'in e) as unknown as {phase:string;launchWitness:boolean;hookWitness:boolean;popWitness:boolean;releaseWitness:boolean;bridgeWitness:boolean;landingWitness:boolean;progress:number;earned:boolean;bridge:{x:number;y:number;w:number;active:boolean;oneWay:boolean}}|undefined;
-  return {actor:a?{phase:a.phase,launchWitness:a.launchWitness,hookWitness:a.hookWitness,popWitness:a.popWitness,releaseWitness:a.releaseWitness,bridgeWitness:a.bridgeWitness,landingWitness:a.landingWitness,progress:a.progress,earned:a.earned,bridge:{...a.bridge},riding:q.onGround&&q.bottom===a.bridge.y&&q.x+q.body.w>a.bridge.x&&q.x<a.bridge.x+a.bridge.w}:null,secret:p.def.secret===true,mapKnown:room?m.known(p,room):null,mapRoomSecret:room?.secret===true,star:p.perk('starjump'),frescoes:[...p.save.frescoes],hasHook:p.has('hook'),nativeGround:q.onGround&&q.body.vy>=0};});return {...s,...e};
+ const e=await page.evaluate(()=>{const p=(window as unknown as W).__game.scene as Play,q=p.player;
+  const a=p.ents.find(e=>'releaseWitness'in e&&'bridgeWitness'in e&&'popWitness'in e) as unknown as {phase:string;launchWitness:boolean;hookWitness:boolean;popWitness:boolean;releaseWitness:boolean;bridgeWitness:boolean;landingWitness:boolean;progress:number;earned:boolean;bridge:{x:number;y:number;w:number;active:boolean;oneWay:boolean}}|undefined;
+  return {actor:a?{phase:a.phase,launchWitness:a.launchWitness,hookWitness:a.hookWitness,popWitness:a.popWitness,releaseWitness:a.releaseWitness,bridgeWitness:a.bridgeWitness,landingWitness:a.landingWitness,progress:a.progress,earned:a.earned,bridge:{...a.bridge},riding:q.onGround&&q.bottom===a.bridge.y&&q.x+q.body.w>a.bridge.x&&q.x<a.bridge.x+a.bridge.w}:null,secret:p.def.secret===true,star:p.perk('starjump'),frescoes:[...p.save.frescoes],hasHook:p.has('hook'),nativeGround:q.onGround&&q.body.vy>=0};});return {...s,...e};
+}
+/** Real compiled world-map paint, not a second known() implementation.
+ * Only stationary keyboard checkpoints request this; no modal intrudes on
+ * the per-tick actor probes or the trusted-touch trial. */
+export async function mailbagMap(j:TrackNative,h:Stroke,witness?:()=>Promise<unknown>){
+ const page=j.page;
+ const state=()=>page.evaluate(bit=>{const p=(window as unknown as W).__game.scene as Play,m=p.modal;
+  const map=!!m&&'cam'in m&&'goal'in m&&'t'in m;
+  return {kind:map?'map':m?'other':'none',age:map?Number(m.t):null,
+   opening:(p as unknown as {opening:number}).opening,held:(p.input.cur&bit)!==0};},BIT.map);
+ await h([],2);expect(await state()).toEqual({kind:'none',age:null,opening:0,held:false});
+ await h(['KeyM'],2);
+ await page.waitForFunction(()=>{const p=(window as unknown as W).__game.scene as Play,m=p.modal;
+  return !!m&&'cam'in m&&'goal'in m&&(p as unknown as {opening:number}).opening===0;
+ },undefined,{timeout:10_000});
+ await h([],18);
+ const ready=await state();expect(ready).toMatchObject({kind:'map',opening:0,held:false});
+ expect(ready.age).toBeGreaterThanOrEqual(18);
+ const paint=await page.evaluate(()=>{
+  const p=(window as unknown as W).__game.scene as Play,m=p.modal;
+  if(!m||!('cam'in m)||!('goal'in m))throw Error('Real compiled Mailbag map not mounted');
+  const {cw:cw0,ch:ch0,cam}=m as unknown as {cw:number;ch:number;cam:{cx:number;cy:number;z:number}};
+  const cw=cw0*cam.z,ch=ch0*cam.z,ox=240-cam.cx*cw,oy=113-cam.cy*ch;
+  if(!(cw>0&&ch>0))throw Error('Invalid actual map scale');
+  // Exact authored world cells. Match full-cell drawing operations, not
+  // icons, door strokes, hero point, labels, or an adjacent room's paint.
+  const cell=(rx:number,ry:number,i:number,k:number)=>({gx:rx+i,gy:ry+k,
+   x:Math.round(ox+rx*cw)+i*cw,y:Math.round(oy+ry*ch)+k*ch,paints:[] as string[]});
+  const target=[cell(21,-2,0,0),cell(21,-2,0,1),cell(21,-2,1,1)];
+  const hole=cell(21,-2,1,0);
+  const board=[cell(19,-4,1,0),cell(19,-4,0,1),cell(19,-4,1,1),cell(19,-4,1,2)];
+  const visible=[...target,hole, ...board].every(c=>c.x+cw/2>16&&c.x+cw/2<464&&c.y+ch/2>24&&c.y+ch/2<202);
+  const save=JSON.stringify(p.save),surface=new OffscreenCanvas(960,540).getContext('2d');
+  if(!surface)throw Error('No canvas context to observe actual map');
+  const ctx=new Proxy(surface,{
+   get(t,k){if(k==='fillRect')return (x:number,y:number,w:number,h:number)=>{
+    if(t.globalAlpha===1&&t.globalCompositeOperation==='source-over'&&Math.abs(w-cw)<.001&&Math.abs(h-ch)<.001)
+     for(const c of [...target,hole,...board])
+      if(Math.abs(c.x-x)<.001&&Math.abs(c.y-y)<.001)c.paints.push(String(t.fillStyle).replace(/\s/g,''));
+    t.fillRect(x,y,w,h);
+   };const v=Reflect.get(t,k,t);return typeof v==='function'?v.bind(t):v;},
+   set(t,k,v){return Reflect.set(t,k,v,t);}
+  });
+  m.render(ctx as unknown as CanvasRenderingContext2D,p);
+  const summary=(c:typeof hole)=>({cell:[c.gx,c.gy],paints:c.paints});
+  return {room:p.def.id,secret:p.def.secret===true,origin:[p.def.x,p.def.y],shape:p.def.footprint?.join('/'),
+   mapped:p.save.flags['map:pamir'],secretHints:p.save.flags['map:secrets'],visited:[...p.save.visited],
+   visible,targets:target.map(summary),hole:summary(hole),board:board.map(summary),unchanged:save===JSON.stringify(p.save)};
+ });
+ if(witness)await witness();
+ await h(['KeyM'],1);
+ expect(await state()).toMatchObject({kind:'none',opening:0,age:null});
+ await h([],2);
+ const closed=await state();expect(closed).toEqual({kind:'none',age:null,opening:0,held:false});
+ return {...paint,ready,closed};
 }
 export const stay=(j:TrackNative,h:Stroke,f:number,n=160)=>untilTen(j,[],s=>s.ground&&!s.wet&&s.f===f&&s.vy>=0,n,h,1);
 export async function dropMailbag(j:TrackNative,h:Stroke,f:number){await h([],2);await h([D,J],1);await stay(j,h,f);}

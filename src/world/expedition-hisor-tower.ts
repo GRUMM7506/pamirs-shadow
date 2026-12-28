@@ -3,7 +3,9 @@ import { build } from './expedition-build';
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
 
 export const HISOR_TOWER_ROOM='h_tower';
-export const HISOR_TOWER_MASK=['1111100','1111111','1010000','1100000'] as const;
+// Empty ownership is not a hollow corridor: the four former solid modules
+// stay sentinel masonry. The real signal pocket is in the surviving crown.
+export const HISOR_TOWER_MASK=['0001100','1111111','1010000','1000000'] as const;
 export const HISOR_TOWER_SECRET='secret:h_tower:24,9';
 export const HISOR_TOWER_COIN='coins:h_tower:24,6';
 export const HISOR_TOWER_LETTER='let_astronom';

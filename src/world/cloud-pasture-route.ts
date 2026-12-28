@@ -1,7 +1,7 @@
 import type {RoomDef} from './room';
 
 export const CLOUD_PASTURE_ROOM='a_cloud';
-export const CLOUD_PASTURE_MASK=['00011','11111','10001'] as const;
+export const CLOUD_PASTURE_MASK=['00011','11110','00000'] as const;
 export const CLOUD_PASTURE_GATE='all:ab:wall,design:west';
 export const CLOUD_PASTURE_LAYOUT={
   shears:[119,6,10],cloud:[0,23,27],start:[8,27],

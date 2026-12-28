@@ -1,9 +1,11 @@
 import { expect,it } from 'vitest';
+import { createHash } from 'node:crypto';
 import { TILE } from '../src/config';
 import { expeditionSharifShopArchitecture } from '../src/gfx/expedition-sharif-shop';
 import type { SceneGlow } from '../src/gfx/scenery';
 import { makeSharifShop } from '../src/world/expedition-sharif-shop';
-import type { RoomDef } from '../src/world/room';
+import {checkRoomShape,mapAnchor,ownsCell,parseRoom,type RoomDef} from '../src/world/room';
+import {isAuthoredSharifShop,SHARIF_SHOP_LEGACY_MASK,SHARIF_SHOP_MASK} from '../src/world/sharif-shop-route';
 
 function draw(room:RoomDef){
   const records:{box:number[];color:string}[]=[];
@@ -29,4 +31,31 @@ it('does not draw the bench or lamp when the actual stone footing is missing',()
   const {records,lights}=draw({...shop,rows});
   expect(records.every(({box:[x]})=>x!<8*TILE||x!>82*TILE)).toBe(true);
   expect(lights).toEqual([]);
+});
+
+it('drops exactly three false foundation cells while preserving both authored stages and every workshop pixel',()=>{
+  // SHA256 of official a207e5e4, unpaired then paired builder.
+  const rowHashes=['827dd9c6136e1aa741ebd36a654805a6b4da3900fb6203a8fda6109cd011720b','0f648804ecbb8555b8524db2909d6a720a6adc03772c0df5551543251961b235'];
+  const entHashes=['812df160e46e109fd0becd232d6295d4b8ba479ea6fd93e73a74e59ab58c79db','233406fc962b377a39bc186e5dba810abcdf381a8b30af3aa9a5f2d0a42e61b5'];
+  const sha=(s:string)=>createHash('sha256').update(s).digest('hex');
+  for(const paired of [false,true]){
+    const next=makeSharifShop(paired),old={...next,footprint:[...SHARIF_SHOP_LEGACY_MASK]};
+    expect(next.footprint).toEqual(SHARIF_SHOP_MASK);
+    expect(sha(next.rows.join('\n'))).toBe(rowHashes[Number(paired)]);
+    expect(sha(JSON.stringify(next.ents))).toBe(entHashes[Number(paired)]);
+    expect(checkRoomShape(next)).toEqual([]);
+    expect(parseRoom(next).map.data).toEqual(parseRoom(old).map.data);
+    expect(next.rows.slice(14)).toEqual(Array(20).fill('#'.repeat(90)));
+    expect([isAuthoredSharifShop(old),isAuthoredSharifShop(next)]).toEqual([true,true]);
+    expect(isAuthoredSharifShop({...next,footprint:['111','001']})).toBe(false);
+    expect(isAuthoredSharifShop({...next,x:next.x+1})).toBe(false);
+    expect(mapAnchor(next)).toEqual([1.5,.5]);expect(mapAnchor(next)).toEqual(mapAnchor(old));
+    const removed=[];for(let j=0;j<next.h;j++)for(let i=0;i<next.w;i++)
+      if(ownsCell(old,i,j)&&!ownsCell(next,i,j))removed.push([i,j]);
+    expect(removed).toEqual([[0,1],[1,1],[2,1]]);
+    expect(next.ents!.every(e=>ownsCell(next,Math.floor(e.x/30),Math.floor(e.y/17)))).toBe(true);
+    expect(draw(next)).toEqual(draw(old));
+    expect(draw(next).lights).toHaveLength(1);
+    expect(draw({...next,footprint:['111','001']})).toEqual({records:[],lights:[]});
+  }
 });

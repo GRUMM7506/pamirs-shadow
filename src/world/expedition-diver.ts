@@ -5,9 +5,12 @@ import type { RoomDef } from './room';
 
 // The evacuation pier stays dry. The little basins below the broken deck
 // are shallow enough to cross before finding the swimmer's shrine.
-export function isAuthoredExpeditionPier(r: Pick<RoomDef, 'id' | 'x' | 'y' | 'w' | 'h' | 'footprint'>): boolean {
-  return r.id === 'l_pier' && r.x === -14 && r.y === -10 && r.w === 4 && r.h === 2 &&
-    r.footprint?.join('/') === '0111/1110';
+export const EXPEDITION_PIER_LEGACY_MASK=['0111','1110'] as const;
+export const EXPEDITION_PIER_MASK=['0111','1100'] as const;
+export function isAuthoredExpeditionPier(r: Pick<RoomDef,'id'|'zone'|'x'|'y'|'w'|'h'|'footprint'>): boolean {
+  const mask=r.footprint?.join('/');
+  return r.id==='l_pier'&&r.zone==='lake'&&r.x===-14&&r.y===-10&&r.w===4&&r.h===2&&
+    (mask===EXPEDITION_PIER_MASK.join('/')||mask===EXPEDITION_PIER_LEGACY_MASK.join('/'));
 }
 
 const pier = build(
@@ -15,7 +18,7 @@ const pier = build(
   'Пирс',
   -14,
   -10,
-  ['0111', '1110'],
+  [...EXPEDITION_PIER_MASK],
   {
     piers: [
       [30, 53, 11],
@@ -210,7 +213,7 @@ const cave = build(
   'Пещера пловца',
   -16,
   -7,
-  ['111', '101'],
+  ['111', '100'],
   {
     piers: [
       [0, 20, 11],

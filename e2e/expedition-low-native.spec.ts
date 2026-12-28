@@ -101,7 +101,12 @@ test('Уступ: Тяга → две клети → Гнездо и весь н
 });
 
 test('Уступ: канат действительно гасит падение; красный фонарь зажигается от свежего нажатия только один раз',async({page},info)=>{
-  const j=await bootLow(page,LOW);await j.boot();const old=await j.save(),flags=(await readFlume(page)).flags;
+  const j=await bootLow(page,LOW);await j.boot();
+  const old=await j.save(),live=await readFlume(page),flags=live.flags;
+  // Historical fixture has no stored deaths field. Continue fills the
+  // new-save default in memory; the first real lantern write persists it.
+  expect(old.deaths).toBeUndefined();
+  expect(live).toMatchObject({deaths:0,hp:5});
   await lowerCages(j);await j.walk(23.5,.22);await onlySwim(j,LOW,114);
   await j.drive([U],17);
   expect(await lowRope(page)).toMatchObject({catches:0,red:0,feet:114,hp:5});
@@ -113,15 +118,19 @@ test('Уступ: канат действительно гасит падени�
   await j.drive([U],75);
   await j.walk(21.5,.2);await onlySwim(j,LOW,125);
   expect(await lowRope(page)).toMatchObject({catches:1,red:0,hp:5});
+  expect(await j.save()).toEqual(old);
   await j.drive([U],1);
   const lit=await j.save();
   expect(lit.flags).toEqual({...flags,[RED]:1});
-  expect(dryLowerProgress({...lit,flags:{...lit.flags,[RED]:0}})).toEqual(dryLowerProgress(old));
+  expect(lit.deaths).toBe(0);
+  expect(await readFlume(page)).toMatchObject({deaths:0,hp:5});
+  expect(dryLowerProgress({...lit,flags:{...lit.flags,[RED]:0}})).toEqual(dryLowerProgress({...old,deaths:0}));
   await j.capture(info,'151-actual-red-lantern-lit-on-dry-turnaround');
   await j.drive([],5);await j.drive([U],1);
   expect(await j.save()).toEqual(lit);
   await j.boot();await onlySwim(j,LOW,11);
   expect(await lowRope(page)).toMatchObject({catches:0,red:1,hp:5});
+  expect(await j.save()).toEqual(lit);
 });
 
 test.describe('Сенсорный ход над Гнездом',()=>{

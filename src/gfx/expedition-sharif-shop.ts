@@ -2,6 +2,7 @@ import { TILE as t } from '../config';
 import type { RoomDef } from '../world/room';
 import { line } from './bossfx';
 import type { SceneGlow } from './scenery';
+import { isAuthoredSharifShop } from '../world/sharif-shop-route';
 
 type Paint=(c:CanvasRenderingContext2D,lights:SceneGlow[])=>void;
 const ink='#332933',wood='#765442',woodLit='#a57b56',iron='#545159',cloth='#725161',brass='#bc966d';
@@ -63,8 +64,7 @@ function jamb(c:CanvasRenderingContext2D,r:RoomDef,x:number,warm:boolean):void{
 }
 
 export function expeditionSharifShopArchitecture(r:RoomDef):Paint|undefined{
-  if(r.id!=='k_sharif_shop'||r.zone!=='caves'||r.x!==-27||r.y!==18||r.w!==3||r.h!==2||
-    r.footprint?.join('/')!=='111/111')return undefined;
+  if(r.zone!=='caves'||!isAuthoredSharifShop(r))return undefined;
   return(c,lights)=>{
     c.save();
     jamb(c,r,4,true);

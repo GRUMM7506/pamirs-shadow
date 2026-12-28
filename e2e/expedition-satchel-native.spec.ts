@@ -95,7 +95,7 @@ test('168 Satchel: real Shears roof remains physically guarded without owned Wal
   expect(s.tiles).toEqual([Array(4).fill(T.EMPTY)]);
   expect(s.gates).toContainEqual(doorAt(MOUTHS.shears,true));
   expect(s.visits).not.toContain(SHEARS);expect(s.preview).not.toBe(SHEARS);
-  expect((await shapeRead(page)).footprint).toEqual(['011111','010000','110000','010000','011110']);
+  expect((await shapeRead(page)).footprint).toEqual(['011111','010000','010000','010000','011110']);
   await j.capture(info,'168-Shears-now-linked-but-actual-owned-Wall-still-required');
 });
 

@@ -77,8 +77,8 @@ test('Exact masks and openings at atlas midpoints, including boundaries inside c
     // Rope proof is now playable, but the separate Sogd–Fault shortcut
     // (e653/e654) still has no authored reciprocal bypass.
     // An accidental tile opening still fails the expected-edge assertion.
-    // Frame's separate Light+latch secret toward Drop is deferred to the second secret pass.
-    const sealedFuture = new Set(['e685','e686','e689','e690','e659','e660','e663','e664','e679','e680','e661','e662','e869','e870','d338','d343','e867','e868','e645','e646','d592','d593','e653','e654','d186','d347','e681','e682','d297','d299','e673','e674']);
+    // Retired Drop–Frame pair was physically sealed; actual return is via Hall.
+    const sealedFuture = new Set(['e689','e690','e679','e680','e869','e870','e867','e868','e645','e646','e653','e654','d186','d347','e681','e682','d297','d299']);
     const expected = plan.edges.filter((e) => !e.archiveOnly && e.a === r.id && ids.includes(e.b) &&
       !sealedFuture.has(e.id));
     const seen: string[] = [];

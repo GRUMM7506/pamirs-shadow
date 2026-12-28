@@ -2229,7 +2229,7 @@ test('Сигнальный выступ: спасение, обе стороны
   await resume069(page,j);expect(await j.raw()).toEqual(done);
 });
 
-test('Сигнальный выступ: старый адрес без спасения и фальшивый ход не открывают грани',async({page})=>{
+test('Сигнальный выступ: старый адрес без спасения и фальшивый ход не открывают грани',async({page},info)=>{
   const abilities=[...originals.abilities,'hook'];
   const j=await boot(page,signal070,1,1,1,{flags:{...watchReady,[rope069]:1},abilities});
   await feet(j,winch069,31);
@@ -2244,13 +2244,72 @@ test('Сигнальный выступ: старый адрес без спас
   expect((await j.read()).flags[raised070]).toBeUndefined();
   expect((await j.raw()).flags[sent070]).toBeUndefined();
   expect(await page.evaluate(()=>{
-    const m=((window as unknown as W).__game.scene as Play).map;
+    const p=(window as unknown as W).__game.scene as Play,m=p.map;
     return {
-      unrelatedRoof:[0,1].flatMap(i=>[13,14,15,16].map(x=>m.get(x+i*30,0))),
+      origin:[p.def.x,p.def.y,p.def.w,p.def.h],shape:p.def.footprint?.join('/'),
+      // Old Eaves plan remains sealed. The later canonical Copper branch is
+      // a genuine raw aperture with its own independent discovery shutter.
+      eavesRock:[13,14,15,16].map(x=>m.get(x,0)),
+      copperRoof:[43,44,45,46].map(x=>m.get(x,0)),
       actualOptionalSaddle:[6,7,8,9,10].map(y=>m.get(119,y)),
       unrelatedTurn:[23,24,25,26,27].map(y=>m.get(119,y)),
+      retiredStone:Array.from({length:510},(_,i)=>[90+i%30,17+Math.floor(i/30)]).every(([x,y])=>
+        p.def.rows[y]?.[x]==='#'&&m.get(x,y)===1),
     };
-  })).toEqual({unrelatedRoof:Array(8).fill(1),actualOptionalSaddle:Array(5).fill(0),unrelatedTurn:Array(5).fill(1)});
+  })).toEqual({origin:[19,-7,4,2],shape:'1111/0000',eavesRock:Array(4).fill(1),copperRoof:Array(4).fill(0),
+    actualOptionalSaddle:Array(5).fill(0),unrelatedTurn:Array(5).fill(1),retiredStone:true});
+
+  const copper070='p_copper',discovery070='design:discover_p_copper';
+  const coldHatch=(x:number,y:number)=>page.evaluate(({x,y,discovery070})=>{
+    const p=(window as unknown as W).__game.scene as Play,m=p.map;
+    const gates=p.ents.filter(e=>'flag'in e&&e.flag===discovery070&&e.x===x*16&&e.y===y*16) as unknown as
+      {x:number;y:number;w:number;h:number;solid:{active:boolean;oneWay:boolean};isOpen(p:Play):boolean}[];
+    return {room:p.def.id,origin:[p.def.x,p.def.y,p.def.w,p.def.h],shape:p.def.footprint?.join('/'),secret:p.def.secret===true,
+      raw:Array.from({length:4},(_,i)=>m.get(x+i,y)),rawDef:p.def.rows[y]?.slice(x,x+4),
+      gates:gates.map(e=>({x:e.x/16,y:e.y/16,w:e.w/16,h:e.h/16,active:e.solid.active,oneWay:e.solid.oneWay,allow:e.isOpen(p)})),
+      physical:m.solidRect(x*16+1,y*16+1,4*16-2,14),receipt:p.save.flags[discovery070]??null};
+  },{x,y,discovery070});
+  const exactCold=(x:number,y:number)=>({room:y===0?signal070:copper070,origin:y===0?[19,-7,4,2]:[20,-9,2,2],
+    shape:y===0?'1111/0000':'10/11',secret:y!==0,raw:Array(4).fill(0),rawDef:'....',
+    gates:[{x,y,w:4,h:1,active:true,oneWay:false,allow:false}],physical:true,receipt:null});
+  const saved=await j.raw();
+  // As above, arrange inaccessible old cold positions only. Crossings are
+  // real player input: observe each attempted tick, never force a transition.
+  await j.fixture(signal070,44.5,3);await j.tick(8);await feet(j,signal070,3);
+  expect(await coldHatch(43,0)).toEqual(exactCold(43,0));
+  expect(await j.preview()).toBeUndefined();
+  let minF=3;
+  await page.keyboard.down(jump);
+  try {
+    for(let i=0;i<22;i++){
+      await j.tick(1);const s=await j.read();
+      expect(s).toMatchObject({room:signal070,hp:5,deaths:0,wet:false});
+      minF=Math.min(minF,s.f);
+    }
+  } finally {await page.keyboard.up(jump);}
+  // Confirm an actual jump moved the body toward the shutter, but could
+  // not pass beneath the physical 16px slab (20px player height).
+  expect(minF).toBeLessThan(3);expect(minF).toBeGreaterThanOrEqual(2.25);
+  await j.tick(28);await feet(j,signal070,3);
+  const vaneClosed=await coldHatch(43,0);expect(vaneClosed).toEqual(exactCold(43,0));
+  expect(await j.preview()).toBeUndefined();
+  const vaneReturn=await j.read();expect(vaneReturn.visited).not.toContain(copper070);
+  await j.snapshot(info,'070-real-closed-Copper-ceiling-after-jump');
+
+  await j.fixture(copper070,14.5,31);await j.tick(8);await feet(j,copper070,31);
+  expect(await coldHatch(13,33)).toEqual(exactCold(13,33));
+  expect(await j.preview()).toBeUndefined();
+  await j.keys([down,jump],2);
+  for(let i=0;i<30;i++){
+    await j.tick(1);expect(await j.read()).toMatchObject({room:copper070,hp:5,deaths:0,wet:false});
+  }
+  await feet(j,copper070,33); // Actual drop onto the still-closed floor hatch.
+  const copperClosed=await coldHatch(13,33);expect(copperClosed).toEqual(exactCold(13,33));
+  expect(await j.preview()).toBeUndefined();
+  const copperReturn=await j.read();expect(copperReturn.flags[discovery070]).toBeUndefined();
+  expect(await j.raw()).toEqual(saved); // No new story, secret, or save receipt.
+  await j.snapshot(info,'070-real-closed-Vane-floor-after-drop');
+  await info.attach('070-canonical-copper-cold-physical',{body:JSON.stringify({minF,vaneClosed,vaneReturn,copperClosed,copperReturn}),contentType:'application/json'});
 });
 
 const shelter071='p_relief_shelter';

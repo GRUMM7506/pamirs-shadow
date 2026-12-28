@@ -8,7 +8,8 @@ import { STEP_LAYOUT, STEP_SPUR_GATE } from './salt-step-route';
 import { CELL_H,CELL_W,type RoomDef } from './room';
 
 export const BROKEN_SPUR_ROOM='l_spur';
-export const BROKEN_SPUR_MASK=['00111','00100','11100','11000'] as const;
+export const BROKEN_SPUR_LEGACY_MASK=['00111','00100','11100','11000'] as const;
+export const BROKEN_SPUR_MASK=['00111','00100','01100','11000'] as const;
 export const BROKEN_SPUR_LAYOUT={
   rock:[43,46,67],
   threads:[149,6,10],
@@ -22,9 +23,10 @@ export const BROKEN_SPUR_LAYOUT={
   gust:[86,6,94,12],
 } as const;
 
-export function isAuthoredBrokenSpur(r:Pick<RoomDef,'id'|'w'|'h'|'footprint'>):boolean{
-  return r.id===BROKEN_SPUR_ROOM && r.w===5 && r.h===4 &&
-    r.footprint?.join('/')===BROKEN_SPUR_MASK.join('/');
+export function isAuthoredBrokenSpur(r:Pick<RoomDef,'id'|'zone'|'x'|'y'|'w'|'h'|'footprint'>):boolean{
+  const mask=r.footprint?.join('/');
+  return r.id===BROKEN_SPUR_ROOM && r.zone==='lake' && r.x===-30 && r.y===-17 && r.w===5 && r.h===4 &&
+    (mask===BROKEN_SPUR_MASK.join('/')||mask===BROKEN_SPUR_LEGACY_MASK.join('/'));
 }
 
 export function brokenSpurCheckpoint(save:Parameters<typeof waterlineRockCheckpoint>[0]):string{

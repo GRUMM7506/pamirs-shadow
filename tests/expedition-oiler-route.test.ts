@@ -3,7 +3,7 @@ import {FannSaltCage} from '../src/game/entities/fann-salt-lift';
 import {makeOiler} from '../src/world/expedition-oiler';
 import {makeFannSaltLift} from '../src/world/expedition-fann-salt-lift';
 import {FANN_SALT_LIFT_BRAKE as BRAKE,FANN_SALT_LIFT_ROOM as LIFT,SALT_LIFT_LAYOUT as L} from '../src/world/fann-salt-lift';
-import {OILER_LAYOUT as O,OILER_ROOM,isAuthoredOiler} from '../src/world/oiler-route';
+import {OILER_LAYOUT as O,OILER_ROOM,OILER_MASK,isAuthoredOiler} from '../src/world/oiler-route';
 import {boundaries,parseRoom} from '../src/world/room';
 import {getRoom} from '../src/world/world';
 import {expect,test,vi} from 'vitest';
@@ -137,7 +137,7 @@ test('the real brake and two native cage rides reach Oiler; ordinary reverse cal
 test('the optional mouth has only the exact open tiles and preserves the old run, brake and floor',()=>{
   const linked=makeFannSaltLift(true,true),bare=makeFannSaltLift(true);
   const room=getRoom(OILER_ROOM)!;expect(isAuthoredOiler(room)).toBe(true);
-  expect([room.x,room.y,room.footprint]).toEqual([-35,11,['11','10']]);
+  expect([room.x,room.y,room.footprint]).toEqual([-35,11,OILER_MASK]);
   const {map,ents}=parseRoom(room),a=parseRoom(linked).map,b=parseRoom(bare).map,closed=parseRoom(makeOiler()).map;
   for(const edge of boundaries(room))for(let i=0;i<edge.length;i++){
     const x=edge.x+(edge.dx?0:i),y=edge.y+(edge.dx?i:0);

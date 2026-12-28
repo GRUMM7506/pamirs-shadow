@@ -1,12 +1,13 @@
+import {createHash} from 'node:crypto';
 import { expect,test,vi } from 'vitest';
 import { TILE } from '../src/config';
 import { T } from '../src/engine/tilemap';
 import { TurnDeck,TurnPedal } from '../src/game/entities/turn-platform';
 import { Player } from '../src/game/player';
 import type { Play } from '../src/game/play';
-import { makeTurnPlatform, TURN_PLATFORM_LAYOUT as a, TURN_PLATFORM_MASK, TURN_REAR_FLAG } from '../src/world/expedition-turn-platform';
+import { makeTurnPlatform, TURN_PLATFORM_LAYOUT as a, TURN_PLATFORM_MASK, TURN_REAR_FLAG,isAuthoredTurnPlatform,turnPlatformCheckpoint } from '../src/world/expedition-turn-platform';
 import { STONE_SHELTER_SAIL_GATE } from '../src/world/expedition-stone-shelter';
-import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
+import { boundaries,CELL_H,CELL_W,checkRoomShape,mapAnchor,ownsCell,parseRoom } from '../src/world/room';
 import { mask,run,TestHost } from './helpers';
 
 vi.mock('../src/audio/sound',()=>({sound:{sfx:vi.fn()}}));
@@ -103,4 +104,70 @@ test('native Double crosses every authored level from the roof and returns witho
   q.walk(155.2,.15);q.hop('right',18);q.stand(5);
   q.walk(165,.2);q.stand(5);
   expect(q.h.events).not.toContain('hazard');
+});
+
+
+test('all sixteen official Turn variants keep exactly their original stone, mechanism and entities; the false east crown is no longer owned',()=>{
+  const variants=[];
+  for(let i=0;i<16;i++){
+    const [back,board,scree,saddle]=[0,1,2,3].map(j=>Boolean(i&(1<<j)));
+    const r=makeTurnPlatform(back,board,scree,saddle),{map}=parseRoom(r);
+    variants.push([r.rows,r.ents,r.decorations]);
+    expect([r.x,r.y,r.w,r.h,r.indoor]).toEqual([21,-6,7,6,false]);
+    expect(isAuthoredTurnPlatform(r)).toBe(true);
+    expect(isAuthoredTurnPlatform({...r,x:r.x+1})).toBe(false);
+    expect(isAuthoredTurnPlatform({...r,footprint:['0011111','0010001','0010000','1110000','0010000','0010000']})).toBe(false);
+    expect(checkRoomShape(r)).toEqual([]);
+    expect(mapAnchor(r)).toEqual([2.5,2.5]);
+    expect(r.footprint?.join('').split('1').length).toBe(12);
+    for(const cy of [0,1]){
+      expect(ownsCell(r,6,cy)).toBe(false);
+      for(let y=cy*CELL_H;y<(cy+1)*CELL_H;y++)for(let x=6*CELL_W;x<7*CELL_W;x++){
+        expect(r.rows[y]?.[x]).toBe('#');expect(map.get(x,y)).toBe(T.SOLID);
+      }
+    }
+  }
+  // Actual official a207e5e4 builder output captured before this mask change.
+  expect(createHash('sha256').update(JSON.stringify(variants)).digest('hex')).toBe('1832f530023da472830d0f63c4d9fb4be4f6238b16590dc61c68557a5a50aad5');
+  const ready={flags:{'sogd_public:open':1,fann_echo_addressed:1,'design:lift':1,'design:west':1,'design:net':1},bosses:['dark'],abilities:['wall','swim','double']};
+  expect(turnPlatformCheckpoint(ready)).toBe('p_turn');
+  expect(turnPlatformCheckpoint({...ready,abilities:['wall','swim']})).not.toBe('p_turn');
+  const alternate={flags:{p_return_report_sent:1,p_watch_saddle_done:1,'design:bag':1},bosses:[],abilities:[]};
+  expect(turnPlatformCheckpoint(alternate)).toBe('p_turn');
+  for(const flag of Object.keys(alternate.flags)){
+    expect(turnPlatformCheckpoint({...alternate,flags:{...alternate.flags,[flag]:0}})).not.toBe('p_turn');
+  }
+});
+
+test('the exact real Saddle braces are retained; no local art extends into the retired far east cells',async()=>{
+  const {makeWatchSaddle}=await import('../src/world/expedition-watch-saddle');
+  const {expeditionTurnSaddleBraces}=await import('../src/gfx/expedition-watch-saddle');
+  const marks:[number,number,number,number,string][]=[],glows:unknown[]=[];
+  const c={fillStyle:'',save(){},restore(){},fillRect(x:number,y:number,w:number,h:number){marks.push([x,y,w,h,c.fillStyle]);}};
+  const turn=makeTurnPlatform(true,true,true,true),saddle=makeWatchSaddle(true,true);
+  const paint=expeditionTurnSaddleBraces(turn,saddle);
+  expect(paint).toBeDefined();
+  paint!(c as unknown as CanvasRenderingContext2D,glows as never[]);
+  expect(marks).toHaveLength(229);
+  expect(glows).toHaveLength(0);
+  expect(marks.every(([x,,w])=>x+w<6*CELL_W*TILE)).toBe(true);
+  expect(createHash('sha256').update(JSON.stringify([marks,glows])).digest('hex')).toBe('74a1964d8e624c8414db91db22baf8ce797eb10f3d4f01917cd52949bcea3cd8');
+});
+
+test('a separate right Scree chute remains one-way, and neither it nor the left hatch opens without both native proofs',async()=>{
+  const {makePamirScree,pamirScreeDropOnly,pamirScreeUnlocked}=await import('../src/world/expedition-pamir-scree');
+  const {previewOpenings}=await import('../src/world/preview-passages');
+  const turn=makeTurnPlatform(true,true,true,true),scree=makePamirScree(true,true,true);
+  for(const [x,y] of [[73,101],[74,101],[75,101],[76,101],[82,101],[83,101],[84,101]])
+    expect(turn.rows[y]?.[x]).toBe('.');
+  expect([43,44,45,46].every(x=>!pamirScreeDropOnly(scree,x))).toBe(true);
+  expect([52,53,54].every(x=>pamirScreeDropOnly(scree,x))).toBe(true);
+  const s={flags:{},bosses:[],abilities:[]};
+  expect(pamirScreeUnlocked(s)).toBe(false);
+  expect(pamirScreeUnlocked({...s,bosses:['leopard']})).toBe(false);
+  expect(pamirScreeUnlocked({...s,abilities:['hook']})).toBe(false);
+  expect(pamirScreeUnlocked({...s,bosses:['leopard'],abilities:['hook']})).toBe(true);
+  const forward=previewOpenings(turn,scree,2,6),reverse=previewOpenings(scree,turn,1,-1);
+  expect(forward).toHaveLength(5);expect(reverse).toHaveLength(3);
+  expect([...forward,...reverse].every(p=>p.verticalTravel&&p.gates.join()==='all:boss:leopard,ab:hook')).toBe(true);
 });

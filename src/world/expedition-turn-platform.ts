@@ -9,15 +9,16 @@ import { CELL_H, CELL_W, type EntDef, type RoomDef } from './room';
 export const TURN_PLATFORM_ROOM='p_turn';
 export const TURN_REAR_FLAG='design:rear';
 export const PAMIR_SCREE_GATE='all:boss:leopard,ab:hook';
-export const TURN_PLATFORM_MASK=['0011111','0010001','0010000','1110000','0010000','0010000'] as const;
+// The sealed east crown remains sentinel rock rather than allocated map space.
+export const TURN_PLATFORM_MASK=['0011110','0010000','0010000','1110000','0010000','0010000'] as const;
 export const TURN_PLATFORM_LAYOUT={
   back:[163,166,0], board:[0,57,61],
   saddle:[73,76,0], vane:[60,6,10], scree:[73,76,101], screeDrop:[82,84,101],
   entry:[165,4], pedal:[36,61], deck:[18,25,54,62], westStop:[15,56,61],
 } as const;
 
-export function isAuthoredTurnPlatform(r:Pick<RoomDef,'id'|'w'|'h'|'footprint'>):boolean {
-  return r.id===TURN_PLATFORM_ROOM&&r.w===7&&r.h===6&&r.footprint?.join('/')===TURN_PLATFORM_MASK.join('/');
+export function isAuthoredTurnPlatform(r:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|'footprint'>):boolean {
+  return r.id===TURN_PLATFORM_ROOM&&r.x===21&&r.y===-6&&r.w===7&&r.h===6&&r.footprint?.join('/')===TURN_PLATFORM_MASK.join('/');
 }
 export function turnPlatformCheckpoint(save:Parameters<typeof watchRearCheckpoint>[0]):string {
   const upstream=watchRearCheckpoint(save);

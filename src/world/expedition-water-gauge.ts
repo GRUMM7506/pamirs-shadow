@@ -6,7 +6,8 @@ import { CELL_H, CELL_W, type EntDef,type RoomDef } from './room';
 
 export const WATER_GAUGE_ROOM = 'l_weight';
 export const WATER_GAUGE_WEST = 'design:west';
-export const WATER_GAUGE_MASK = ['011','110','100','110'] as const;
+export const WATER_GAUGE_LEGACY_MASK = ['011','110','100','110'] as const;
+export const WATER_GAUGE_MASK = ['010','110','100','100'] as const;
 export const WATER_GAUGE_LAYOUT = {
   scale: [13,16,67],
   rock: [43,46,0],
@@ -20,9 +21,10 @@ export const WATER_GAUGE_LAYOUT = {
   rope: [50,14],
 } as const;
 
-export function isAuthoredWaterGauge(d: Pick<RoomDef,'id'|'w'|'h'|'footprint'>): boolean {
-  return d.id === WATER_GAUGE_ROOM && d.w === 3 && d.h === 4 &&
-    d.footprint?.join('/') === WATER_GAUGE_MASK.join('/');
+export function isAuthoredWaterGauge(d: Pick<RoomDef,'id'|'zone'|'x'|'y'|'w'|'h'|'footprint'>): boolean {
+  const mask=d.footprint?.join('/');
+  return d.id===WATER_GAUGE_ROOM && d.zone==='lake' && d.x===-33 && d.y===-11 && d.w===3 && d.h===4 &&
+    (mask===WATER_GAUGE_MASK.join('/')||mask===WATER_GAUGE_LEGACY_MASK.join('/'));
 }
 
 // A transferred slot at the gauge must be able to pass the real return

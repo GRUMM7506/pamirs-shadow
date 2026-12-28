@@ -5,6 +5,8 @@ import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
 import type {SaveData} from '../../src/game/save';
 import type {Lang} from '../../src/game/settings';
+import {UNDER_LAMP_HALL_SLATE} from '../../src/story/expedition-under-lamp';
+import {TILE} from '../../src/config';
 import {frameBoot,oldHall,frame,hall,keep,purse,midGallery,crossGap,lowerView,returnFrame,returnHall,pressView} from './under-frame-native';
 import {cut,retake,chalk,waves,positions,choosePosition,D,J,L,R,U} from './under-cut-native';
 import {stepDown,straightUp} from './measure-native';
@@ -26,10 +28,18 @@ export async function oldLamp(page:Page,via:'cut'|'frame'='cut',extra:Partial<Sa
 type Trial={phase:string;tick:number;apertureX:number;halfWidth:number;jumped:boolean;crossed:boolean;quiet:number;letterVisible:boolean};
 type W=Window&{__game:Game};
 export function lampRead(page:Page){
- return page.evaluate(({lamp,letter,frame,cut,hall})=>{
+ return page.evaluate(({lamp,letter,frame,cut,hall,slate,tile})=>{
   const p=(window as unknown as W).__game.scene as Play,z=p.player;
   const actor=p.ents.find(e=>'phase'in e&&'apertureX'in e&&'jumped'in e&&'crossed'in e&&'quiet'in e) as unknown as Trial|undefined;
-  const hallLetterActor=p.ents.find(e=>e.constructor.name==='UnderLampLetter') as unknown as {visible(p:Play):boolean}|undefined;
+  // The shipped bundle renames classes. Identify the unique actual Hall
+  // slate at its authored physical mount; retain its native visible() and
+  // static mounted() methods rather than reimplementing earned/LOS checks.
+  const hallLetterActors=p.ents.filter(e=>p.def.id===hall&&!e.dead&&
+    e.x===(slate[0]+.5)*tile&&e.y===(slate[1]+1)*tile&&e.w===tile&&e.h===tile&&
+    'visible'in e&&typeof e.visible==='function'&&'mounted'in e.constructor&&typeof e.constructor.mounted==='function');
+  if(hallLetterActors.length>1)throw Error('Duplicate native Hall letter actors');
+  const hallLetterActor=hallLetterActors[0] as unknown as {visible(p:Play):boolean;constructor:{mounted(p:Play):boolean}}|undefined;
+  if(hallLetterActor&&!hallLetterActor.constructor.mounted(p))throw Error('Native Hall letter has no genuine mount');
   const gates=p.ents.flatMap(e=>'flag'in e&&'solid'in e&&typeof e.solid==='object'&&e.solid!==null&&'active'in e.solid?
    [{flag:e.flag,x:e.x/16,y:e.y/16,w:e.w/16,h:e.h/16,closed:e.solid.active}]:[]);
   const row=(x:number,y:number)=>Array.from({length:4},(_,i)=>p.map.get(x+i,y));
@@ -45,7 +55,7 @@ export function lampRead(page:Page){
    toast:p.toast?.raw??p.toast?.text??null,modal:!!p.modal,boss:!!p.bossActive,locked:p.lockedDoors,
    preview:(p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent?.current?.room.id??null,
    letterMount:p.def.id===hall?[p.map.get(34,9),p.map.get(34,10),p.map.get(34,11)]:null};
- },{lamp,letter,frame,cut,hall});
+ },{lamp,letter,frame,cut,hall,slate:UNDER_LAMP_HALL_SLATE,tile:TILE});
 }
 export async function fromCut(j:HallNative){
  await choosePosition(j,2.5);

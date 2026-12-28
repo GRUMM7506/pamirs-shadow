@@ -78,7 +78,7 @@ export async function intoArch(j:ArchNative){
   await j.through([R],arch,375);
   await j.drive([],15);
   const arrived=await readArch(j.page,true);
-  expect(arrived).toMatchObject({room:arch,feet:11,ground:true,...dry,shape:'11111/10001/10001',
+  expect(arrived).toMatchObject({room:arch,feet:11,ground:true,...dry,shape:'11111/10001/00000',
     mouth:Array(5).fill(T.EMPTY),future:[false,false,false],futureVisits:[]});
   return arrived;
 }

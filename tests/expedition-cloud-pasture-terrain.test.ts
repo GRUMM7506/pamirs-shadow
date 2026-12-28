@@ -1,11 +1,20 @@
+import {createHash} from 'node:crypto';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';
 import {T} from '../src/engine/tilemap';
 import {Player,WIND_PEAK,WIND_LULL,WIND_ANCHOR} from '../src/game/player';
 import {makeShears} from '../src/world/expedition-shears';
 import {makeCloudPasture} from '../src/world/expedition-cloud-pasture';
-import {CLOUD_PASTURE_LAYOUT as C,CLOUD_PASTURE_ROOM,CLOUD_PASTURE_GATE,isAuthoredCloudPasture} from '../src/world/cloud-pasture-route';
-import {boundaries,parseRoom,type RoomDef} from '../src/world/room';
+import {CLOUD_PASTURE_LAYOUT as C,CLOUD_PASTURE_ROOM,CLOUD_PASTURE_GATE,CLOUD_PASTURE_MASK,isAuthoredCloudPasture} from '../src/world/cloud-pasture-route';
+import {boundaries,parseRoom,type RoomDef,CELL_H,CELL_W,ownsCell,checkRoomShape,mapAnchor} from '../src/world/room';
+import {makeHorn} from '../src/world/expedition-horn';
+import {makeRimCloudRoad} from '../src/world/expedition-rim-cloud-road';
+import {cloudPastureLinked,cloudPastureCrossing,cloudPastureGateProof,cloudPastureCheckpoint} from '../src/story/expedition-cloud-pasture-route';
+import {cloudRoadLinked,cloudRoadTraversal,cloudRoadCrossing,cloudRoadGateProof,cloudRoadArchive} from '../src/story/expedition-cloud-road-route';
+import {hornLinked,hornCrossing,hornGateProof,hornCheckpoint} from '../src/story/expedition-horn-route';
+import {cloudPastureArchitecture} from '../src/gfx/expedition-cloud-pasture';
+import type {SceneGlow} from '../src/gfx/scenery';
+import type {SaveData} from '../src/game/save';
 import {openSeams} from '../src/world/threshold';
 import {mask,TestHost} from './helpers';
 vi.mock('../src/world/world',()=>({roomAtCell:()=>undefined}));
@@ -99,4 +108,82 @@ test('existing Shears station path walks to the dry east mouth and back before a
   const denied=fixture(shears,115.5,11,{x:119,y:6,w:1,h:5},true);
   denied.tick(100,'right');denied.stand(11);expect(denied.cx()).toBe(118.6875);
   denied.walk(43.5);denied.stand(11);
+});
+
+
+test('all eight Cloud Pasture variants retain their exact original physics and entities; three dead map cells are no longer owned',()=>{
+  const variants=[];
+  for(let i=0;i<8;i++){
+    const r=makeCloudPasture(Boolean(i&1),Boolean(i&2),Boolean(i&4)),{map}=parseRoom(r);
+    variants.push([r.rows,r.ents,r.decorations]);
+    expect([r.x,r.y,r.w,r.h,r.wind,r.footprint,r.indoor]).toEqual([-28,-22,5,3,-.34,CLOUD_PASTURE_MASK,false]);
+    expect(CLOUD_PASTURE_MASK).toEqual(['00011','11110','00000']);
+    expect(isAuthoredCloudPasture(r)).toBe(true);
+    expect(isAuthoredCloudPasture({...r,x:r.x+1})).toBe(false);
+    expect(isAuthoredCloudPasture({...r,footprint:['00011','11111','10001']})).toBe(false);
+    expect(checkRoomShape(r)).toEqual([]);expect(mapAnchor(r)).toEqual([2.5,1.5]);
+    expect(r.footprint?.join('').split('1').length).toBe(7);
+    for(const [cx,cy] of [[4,1],[4,2],[0,2]]){
+      expect(ownsCell(r,cx,cy)).toBe(false);
+      for(let y=cy*CELL_H;y<(cy+1)*CELL_H;y++)for(let x=cx*CELL_W;x<(cx+1)*CELL_W;x++){
+        expect(r.rows[y]?.[x]).toBe('#');expect(map.get(x,y)).toBe(T.SOLID);
+      }
+    }
+    for(const b of boundaries(r))for(let k=0;k<b.length;k++){
+      const x=b.x+(b.dx?0:k),y=b.y+(b.dy?0:k);
+      expect(r.rows[y]?.[x]).toBe((i&1)&&x===0&&y>=23&&y<=27||(i&2)&&x===149&&y>=6&&y<=10||(i&4)&&y===0&&x>=103&&x<=106?'.':'#');
+    }
+  }
+  // Captured from official a207e5e4 before changing the mask.
+  expect(createHash('sha256').update(JSON.stringify(variants)).digest('hex')).toBe('a6ed3aa436d5f1cd8f4594f978bd192c2b7f6ecb49914982be8183c2c14a656b');
+});
+
+test('three real paired gates and historical checkpoints retain exact directional conditions, not the discarded southern Shears wall',()=>{
+  const cl=makeCloudPasture(true,true,true),sh=makeShears(true,true,true),h=makeHorn(true,true,true),road=makeRimCloudRoad(true,true,true);
+  expect(cloudPastureLinked(sh,cl)).toBe(true);expect(hornLinked(h,cl,'cloud')).toBe(true);
+  expect(cloudRoadLinked(road,cl)).toBe(true);
+  expect(cloudPastureCrossing(cl,sh,'l',0,25)).toBe(true);
+  expect(cloudPastureCrossing(sh,cl,'r',119,8)).toBe(true);
+  expect(cloudPastureCrossing(sh,cl,'r',119,25)).toBe(false);
+  expect(hornCrossing(cl,h,'cloud','r',149,8)).toBe(true);
+  expect(hornCrossing(h,cl,'cloud','l',0,8)).toBe(true);
+  for(let y=17;y<34;y++)expect(sh.rows[y]?.[119]).toBe('#');
+  const old:Pick<SaveData,'abilities'|'flags'|'visited'|'bosses'>={abilities:['wall'],flags:{'design:west':1},visited:['a_cloud','a_horn','rim_cloud_road'],bosses:[]};
+  expect(cloudPastureCheckpoint(old,sh,cl)).toEqual(C.start);
+  expect(hornCheckpoint(old,h,{cloud:cl})).toEqual([8,10]);
+  for(const denied of [{...old,abilities:[]},{...old,flags:{'design:west':0}}]){
+    expect(cloudPastureGateProof(cl,CLOUD_PASTURE_GATE,denied,[0,23])).toBe(false);
+    expect(cloudPastureGateProof(sh,CLOUD_PASTURE_GATE,denied,[119,6])).toBe(false);
+    expect(hornGateProof(cl,CLOUD_PASTURE_GATE,denied,[149,6])).toBe(false);
+    expect(hornGateProof(h,CLOUD_PASTURE_GATE,denied,[0,6])).toBe(false);
+    expect(cloudPastureCheckpoint(denied,sh,cl)).toBeUndefined();
+    expect(hornCheckpoint(denied,h,{cloud:cl})).toBeUndefined();
+  }
+  expect(cloudPastureGateProof(cl,CLOUD_PASTURE_GATE,old,[0,23])).toBe(true);
+  expect(hornGateProof(cl,CLOUD_PASTURE_GATE,old,[149,6])).toBe(true);
+  const late:typeof old={...old,abilities:['wall','double'],bosses:['khurshed']};
+  const lateDeny=[old,{...late,bosses:[]},{...late,abilities:['wall'] as SaveData['abilities']}];
+  for(const cold of lateDeny){
+    expect(cloudRoadTraversal(cl,road,cold)).toBe(false);
+    expect(cloudRoadGateProof(cl,cold,[103,0],road,cl)).toBe(false);
+    expect(cloudRoadArchive(cold,road,cl,sh)).toBe(false);
+    expect(cloudRoadCrossing(road,cl,cold,'d',43,33)).toBe(true);
+    expect(cloudRoadGateProof(cl,cold,[103,0],road,cl,true)).toBe(true);
+  }
+  expect(cloudRoadCrossing(cl,road,late,'u',103,0)).toBe(true);
+  expect(cloudRoadCrossing(cl,road,late,'u',102,0)).toBe(false);
+  expect(cloudRoadArchive(late,road,cl,sh)).toBe(true);
+});
+
+test('Cloud and Shears painter output matches official a207 exactly; no new visible footholds',()=>{
+  const cl=makeCloudPasture(true,true,true),sh=makeShears(true,true,true);
+  const raster=(paint:((c:CanvasRenderingContext2D,g:SceneGlow[])=>void)|undefined)=>{
+    const marks:[number,number,number,number,string][]=[],g:SceneGlow[]=[];
+    const c={fillStyle:'',save(){},restore(){},fillRect(x:number,y:number,w:number,h:number){marks.push([x,y,w,h,this.fillStyle]);}};
+    expect(paint).toBeDefined();paint!(c as unknown as CanvasRenderingContext2D,g);
+    return [marks,g] as const;
+  };
+  const frames=[raster(cloudPastureArchitecture(cl,sh,cl)),raster(cloudPastureArchitecture(sh,sh,cl))];
+  expect(frames.map(([m,g])=>[m.length,g.length])).toEqual([[583,0],[15,0]]);
+  expect(createHash('sha256').update(JSON.stringify(frames)).digest('hex')).toBe('42d6b3f70cda0fa78ef8f554a3f50594643c3d20f717b4186c8af1602e7ac7ac');
 });

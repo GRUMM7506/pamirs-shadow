@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import { expect,test,vi } from 'vitest';
 import { sound } from '../src/audio/sound';
 import { TILE } from '../src/config';
@@ -9,7 +10,7 @@ import { newSave,deserialize } from '../src/game/save';
 import {
   HISOR_WALL_LAYOUT as a,HISOR_WALL_MASK,HISOR_WALL_WATCH_GATE as WATCH,makeHisorWall,
 } from '../src/world/expedition-hisor-wall';
-import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
+import { boundaries,checkRoomShape,parseRoom,mapAnchor,ownsCell,CELL_H,CELL_W,type RoomDef } from '../src/world/room';
 import { mask,TestHost } from './helpers';
 
 vi.mock('../src/world/expedition-mode',()=>({expedition:true,atlas:false}));
@@ -21,8 +22,8 @@ vi.hoisted(()=>{
   (globalThis as {OffscreenCanvas?:unknown}).OffscreenCanvas??=sink;
 });
 
-function setup(withWatch=true){
-  const def=makeHisorWall(withWatch),{map}=parseRoom(def),player=new Player(),host=new TestHost(map);
+function setup(withWatch=true,def=makeHisorWall(withWatch)){
+  const {map}=parseRoom(def),player=new Player(),host=new TestHost(map);
   let follow=()=>{};
   const tick=(frames:number,...keys:Action[])=>{
     for(let i=0;i<frames;i++){host.input.feed(mask(...keys));player.update(host);follow();}
@@ -204,4 +205,58 @@ test('085 local graph goes through the genuine Watch action to Wall and back, no
   const withheld=validateWorld([source,trial,unavailable,wall],{start:gate.id,final:watch.id});
   expect(withheld.reachableRooms).toBe(3);
   expect(withheld.order).not.toContain('flag:'+WATCH+' ('+watch.id+')');
+});
+
+
+test('085 exact five-to-three contour removes two wholly solid cells, closing only the three old blind eastern edge tiles',()=>{
+  const after=[],before=[];
+  for(let i=0;i<4;i++){
+    const r=makeHisorWall(Boolean(i&1),Boolean(i&2)),{map}=parseRoom(r);
+    const restored=r.rows.map((row,y)=>y>=8&&y<=10?row.slice(0,89)+'.'+row.slice(90):row);
+    after.push([r.rows,r.ents,r.decorations]);before.push([restored,r.ents,r.decorations]);
+    expect(r.footprint).toEqual(['1110','0000']);expect(mapAnchor(r)).toEqual([1.5,.5]);
+    expect(checkRoomShape(r)).toEqual([]);
+    for(const [cx,cy] of [[0,1],[3,0]]){
+      expect(ownsCell(r,cx,cy)).toBe(false);
+      for(let y=cy*CELL_H;y<(cy+1)*CELL_H;y++)for(let x=cx*CELL_W;x<(cx+1)*CELL_W;x++)expect(map.get(x,y)).toBe(T.SOLID);
+    }
+    for(let y=8;y<=10;y++)expect(map.get(89,y)).toBe(T.SOLID);
+    for(let y=8;y<=10;y++)expect(map.get(88,y)).toBe(T.EMPTY);
+  }
+  // Both exact official source hashes: old, and old with only x89/y8..10 sealed.
+  expect(createHash('sha256').update(JSON.stringify(before)).digest('hex')).toBe('4b73669ce535d78e438aeb8ac4d0106fe0457903e819dd429545c18ad4051fb0');
+  expect(createHash('sha256').update(JSON.stringify(after)).digest('hex')).toBe('bbfcbaa554f06266fb68058cb175f9e68f740e673fa731aaa402ec487f228045');
+});
+
+test('085 identical actual controls reach the cairn and read the eastern sign; only the final stop moves one tile inward',async()=>{
+  const after=makeHisorWall(true,true);
+  const before:RoomDef={...after,footprint:['1111','1000'],rows:after.rows.map((row,y)=>y>=8&&y<=10?row.slice(0,89)+'.'+row.slice(90):row)};
+  const {Sign}=await import('../src/game/entities/items');
+  const j0=setup(true,before),j1=setup(true,after);
+  const stance=(j:ReturnType<typeof setup>)=>[j.x(),j.f(),j.player.onGround,j.player.inWater,j.player.body.vx,j.player.body.vy];
+  const both=(fn:(j:ReturnType<typeof setup>)=>void)=>{fn(j0);fn(j1);expect(stance(j1)).toEqual(stance(j0));};
+  both(j=>j.place(15.5,12));
+  both(j=>j.walk(51.5));both(j=>j.hop('right',34));both(j=>j.stand(11));
+  both(j=>j.walk(86.5));both(j=>j.stand(11));
+  both(j=>j.walk(87.5));
+  const signs=[];
+  for(const [j,def] of [[j0,before],[j1,after]] as const){
+    const e=def.ents!.find(e=>e.type==='sign'&&e.x===88&&e.y===10)!;
+    const sign=new Sign(e.x,e.y,String(e.text),true);
+    const p={player:j.player} as Play;
+    for(let i=0;i<30;i++){j.tick(1);sign.update(p);}
+    expect(sign.show).toBeGreaterThan(.95); signs.push(sign.show);
+    expect(j.map.solidRect(j.player.x,j.player.y,j.player.body.w,j.player.body.h)).toBe(false);
+  }
+  expect(signs[1]).toBe(signs[0]);expect(stance(j1)).toEqual(stance(j0));
+  j0.tick(90,'right');j1.tick(90,'right');
+  expect(j0.x()-j1.x()).toBe(1);expect(j1.x()).toBe(88.6875);
+  for(const j of [j0,j1]){
+    j.stand(11);
+    j.host.abilities=['dash'];j.tick(20,'right','dash');
+    expect(j.x()).toBeLessThan(90);
+    j.host.abilities=[];j.tick(10);j.walk(56.85);j.hop('left',34);j.stand(12);
+    j.walk(15.5);j.stand(12);
+    expect(j.host.events).not.toContain('hazard');expect(j.host.events).not.toContain('splash');
+  }
 });

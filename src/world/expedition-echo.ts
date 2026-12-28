@@ -1,4 +1,5 @@
 import { build } from './expedition-build';
+import {FANN_ECHO_MASK} from './fann-echo';
 
 export const ECHO_LAYOUT={
   hatch:[13,16,0],
@@ -21,7 +22,7 @@ export const ECHO_LAYOUT={
 } as const;
 
 const e=ECHO_LAYOUT;
-export const echo=build('k_fann_echo','Камера отзвука',-22,19,['110','011'],{
+export const echo=build('k_fann_echo','Камера отзвука',-22,19,[...FANN_ECHO_MASK],{
   sealBoundaries:true,piers:[],
   blocks:[
     [...e.hatchFloor],[...e.baffle],[...e.launchFloor],[...e.viewFloor],

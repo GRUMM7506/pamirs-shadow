@@ -5,7 +5,7 @@ import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
 
 export const MILL_ROOF_ROOM='v_roof';
 export const MILL_ROOF_WHEEL_GATE='all:ab:wall,ab:swim';
-export const MILL_ROOF_MASK=['11111','10001'] as const;
+export const MILL_ROOF_MASK=['11111','00001'] as const;
 export const MILL_ROOF_LAYOUT={
   wheel:[0,6,10], entry:[5,10], belt:[48,11], launch:[60,11],
   catch:[61,70,16], gear:[71,77,8], linen:[82,96,10], outlook:[120,126,11],

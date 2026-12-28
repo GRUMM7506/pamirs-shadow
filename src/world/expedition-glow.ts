@@ -1,10 +1,10 @@
 import {FANN_GLASS_EXIT_GATE,FANN_GLASS_LAYOUT as G} from './glass-route';
 import { build } from './expedition-build';
-import { GLOW_CACHE,GLOW_ECHO_ONLY,GLOW_FRESCO } from './glow-canonical';
+import { GLOW_CACHE,GLOW_ECHO_ONLY,GLOW_FRESCO,GLOW_MASK } from './glow-canonical';
 
 export const GLOW_ROOM='k_glow';
 export const GLOW_LAYOUT={
-  mask:['11111','10010','10010'],
+  mask:GLOW_MASK,
   west:[0,6,10], dark:[13,16,50],
   chasm:[133,136,0],chasmTreads:[2,5,8],
   floor:11, fresco:GLOW_FRESCO,

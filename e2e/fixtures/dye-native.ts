@@ -30,7 +30,7 @@ export function dyeRead(page:Page,capture=false){
         h:Number(e.solid.h)/16,active:e.solid.active}]:[]);
     return {room:p.def.id,x:q.cx/16,feet:q.bottom/16,ground:q.onGround,facing:q.facing,wet:q.inWater,air:q.air,hp:p.hp,deaths:p.save.deaths,
       clip:p.map.solidRect(q.body.x,q.body.y,q.body.w,q.body.h),checkpoint:p.save.saveId,shape:p.def.footprint?.join('/'),damp:table?.damp??null,
-      copy:p.save.flags[copy]??0,coins:p.save.coins,flags:{...p.save.flags},collected:[...p.save.collected],visited:[...p.save.visited],
+      copy:p.save.flags[copy]??0,coins:p.save.coins,heartShards:p.save.heartShards,flags:{...p.save.flags},collected:[...p.save.collected],visited:[...p.save.visited],
       abilities:[...p.save.abilities],gate,hud:p.toast?.raw??p.toast?.text??null,modal:!!modal,words:modal?.script?.map(l=>l.text).join(' ')??null,
       preview:adjacent?.current?.room.id??null,westText:actualNote?.text??null,westVisible:actualNote?.show??0,
       claySpine:p.def.id===clay?row(43,11).every(tile=>tile===t.SOLID):false,

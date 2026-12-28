@@ -23,7 +23,7 @@ export function readIce(page:Page,rects:readonly Rect[]=[]){
     const near=(p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent;
     const wolves=p.ents.filter(e=>!e.dead&&'mobLook' in e&&e.mobLook==='wolf')
       .map(e=>e as unknown as {cx:number;cy:number;state:number;stateT:number;windup:number;facing:number});
-    return {room:p.def.id,checkpoint:p.save.saveId,x:z.cx/16,feet:z.bottom/16,
+    return {room:p.def.id,shape:p.def.footprint?.join('/')??null,checkpoint:p.save.saveId,x:z.cx/16,feet:z.bottom/16,
       hp:p.hp,deaths:p.save.deaths,grounded:z.onGround,wet:z.inWater,air:z.air,
       vx:z.body.vx,vy:z.body.vy,onIce:z.onIce,mode:z.state,double:z.doubleAvail,frame:p.input.frame,time:p.time,
       actions:p.input.cur,touch:p.input.touchMask,abilities:[...p.save.abilities],

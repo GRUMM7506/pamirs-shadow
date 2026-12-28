@@ -12,7 +12,8 @@ test.use({serviceWorkers:'block'});
 test('133 Pasture • concealed real Pier origin, both dry seams and full ordinary return without taking the detours',async({page},info)=>{
   const j=await pastureBoot(page);
   const old=await trailStored(page);
-  expect(await trailMap(page,j)).toMatchObject({cells:11});
+  // Trail has eight real owned cells after the three sealed contour cells were retired.
+  expect(await trailMap(page,j)).toMatchObject({cells:8});
   await trailCloseMap(j);
   await stageTrailMouth(j);
   expect(await pastureRead(page,true)).toMatchObject({room:trail,feet:28,...healthy,abilities:[],preview:null,noFutureVisits:true,lambFlags:{}});
@@ -25,7 +26,7 @@ test('133 Pasture • concealed real Pier origin, both dry seams and full ordina
   expect(arrived.collected).not.toContain(cache);
   expect(arrived.preview).toBe(trail);
   await j.capture(info,'133-true-receiving-bank-with-visited-Trail-preview');
-  expect(await trailMap(page,j)).toMatchObject({cells:17});
+  expect(await trailMap(page,j)).toMatchObject({cells:14});
   await trailCloseMap(j);
   await returnAllWayToPier(j);
   expect(await pastureRead(page)).toMatchObject({room:pier,feet:11,...healthy,abilities:[],lambFlags:{},coins:old.coins});

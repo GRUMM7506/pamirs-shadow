@@ -12,7 +12,7 @@ import {D,J,L,R} from './well-native';
 import {stepDown,straightUp} from './measure-native';
 
 export const LOW='v_low',EAGLE='v_eagle',CRAGS='v_top',RED='v_low_red_lantern';
-export const LOW_MASK='11/01/01/11/01/01/11/10';
+export const LOW_MASK='11/01/01/01/01/01/11/10';
 const LANES=[[13,16,0],[43,46,0],[13,16,135]] as const;
 
 export function bootLow(page:Page,room:string=BRAKE,extra:Partial<SaveData>={}){

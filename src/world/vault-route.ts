@@ -2,7 +2,8 @@ import { LINE_YARD_GATE } from './line-route';
 import type { RoomDef } from './room';
 
 export const VAULT_ROOM = 'r_vault';
-export const VAULT_MASK = ['1111','1101','0001'] as const;
+export const VAULT_LEGACY_MASK=['1111','1101','0001'] as const;
+export const VAULT_MASK=['1111','1101','0000'] as const;
 export const VAULT_GATE = LINE_YARD_GATE;
 export const VAULT_WORKSHOP_OPEN = 'r_vault_upper_workshop';
 
@@ -23,6 +24,8 @@ export const VAULT_LAYOUT = {
   grips:{left:challenge.shaft[0],right:challenge.shaft[1],top:challenge.touch[0],bottom:challenge.touch[1]},
 } as const;
 
-export function isAuthoredVault(r:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|'footprint'>):boolean{
-  return r.id===VAULT_ROOM&&r.x===-32&&r.y===-4&&r.w===4&&r.h===3&&r.footprint?.join('/')===VAULT_MASK.join('/');
+export function isAuthoredVault(r:Pick<RoomDef,'id'|'zone'|'x'|'y'|'w'|'h'|'footprint'>):boolean {
+  const mask=r.footprint?.join('/');
+  return r.id==='r_vault'&&r.zone==='ruins'&&r.x===-32&&r.y===-4&&r.w===4&&r.h===3&&
+    (mask===VAULT_MASK.join('/')||mask===VAULT_LEGACY_MASK.join('/'));
 }

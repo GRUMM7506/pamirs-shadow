@@ -6,7 +6,7 @@ import {
 import { CELL_H, CELL_W, type EntDef, type RoomDef } from './room';
 
 export const PAMIR_PEAK_ROOM = 'p_peak';
-export const PAMIR_PEAK_MASK = ['1111111', '0100010'] as const;
+export const PAMIR_PEAK_MASK = ['0111111', '0100010'] as const;
 export const PAMIR_PEAK_GATE = PAMIR_CHASM_PEAK_GATE;
 export const PAMIR_PEAK_VICTORY = 'all:boss:leopard';
 export const PAMIR_PEAK_LAYOUT = {

@@ -5,7 +5,8 @@ import { UPPER_PIER_NET, UPPER_PIER_ROOM, upperPierCheckpoint } from './expediti
 import type { EntDef, RoomDef } from './room';
 
 export const CLOUD_WHEEL_ROOM = 'l_wheel';
-export const CLOUD_WHEEL_MASK = ['11111','10001','10001','10011','11100','10000','10000','10000'] as const;
+// Four closed tail cells under the drive are sentinel rock, not allocated space.
+export const CLOUD_WHEEL_MASK = ['11111','10000','10000','10000','11100','10000','10000','10000'] as const;
 export const CLOUD_WHEEL_ROOF_GATE = 'all:ab:wall,ab:swim';
 export const CLOUD_WHEEL_LAYOUT = {
   beach:[0,125,129],
@@ -17,8 +18,8 @@ export const CLOUD_WHEEL_LAYOUT = {
   basinFloor:133,
 } as const;
 
-export function isAuthoredCloudWheel(def: Pick<RoomDef,'id'|'w'|'h'|'footprint'>): boolean {
-  return def.id === CLOUD_WHEEL_ROOM && def.w === 5 && def.h === 8 &&
+export function isAuthoredCloudWheel(def: Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|'footprint'>): boolean {
+  return def.id === CLOUD_WHEEL_ROOM && def.x === -6 && def.y === -22 && def.w === 5 && def.h === 8 &&
     def.footprint?.join('/') === CLOUD_WHEEL_MASK.join('/');
 }
 

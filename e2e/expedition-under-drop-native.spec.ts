@@ -9,7 +9,7 @@ import {hopToward} from './fixtures/road-native';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {D,J,L,R,V} from './fixtures/well-native';
 import {approachDrop,bootUnder,discovery,downToRed,drop,dry,enterDrop,frame,hall,keep,latch,
-  mapEvidence,maze,ROOTS_PURSE,ROOTS_SECRET,roots,throughRoots,underRead,untilTell,upToHatch,walkDropEast} from './fixtures/under-drop-native';
+  expectUnderMap,mapEvidence,maze,ROOTS_PURSE,ROOTS_SECRET,roots,throughRoots,underRead,untilTell,upToHatch,walkDropEast} from './fixtures/under-drop-native';
 
 test.use({serviceWorkers:'block'});
 const face=Array(4).fill(T.FAKE);
@@ -30,12 +30,12 @@ test('138: настоящая Развилка → Корни → Ниже ка�
   expect(await underRead(page,true)).toMatchObject({room:roots,feet:48,...dry,face,cover:1,known:false,pass:0,passKeys:[],preview:null,
     coins:41,collected:[keep],abilities:[]});
   expect(await mapEvidence(page,j)).toMatchObject({bridge:0,underCells:0});
-  expect(await mapEvidence(page,j,true)).toEqual({bridge:0,underCells:0});
+  await expectUnderMap(page,j,'hidden',false);
   await j.capture(info,'138-ordinary-roots-floor-tells-no-secret');
 
   await enterDrop(j);
   expect(await underRead(page,true)).toMatchObject({room:drop,feet:2,...dry,face,hidden:true,known:true,pass:1,passKeys:[discovery],
-    roomShape:'111/011/011',preview:null,coins:41,collected:[keep],abilities:[]});
+    roomShape:'011/011/000',preview:null,coins:41,collected:[keep],abilities:[]});
   expect(await j.save()).toMatchObject({visited:expect.arrayContaining([roots,drop]),flags:{[discovery]:1}});
   await j.capture(info,'138-real-first-descent-and-quiet-catch');
   // Immediately abort the detour rather than requiring the lower route first.
@@ -43,9 +43,8 @@ test('138: настоящая Развилка → Корни → Ниже ка�
   await j.drive([],24);
   expect(await underRead(page,true)).toMatchObject({room:roots,feet:46,...dry,known:true,pass:1,passKeys:[discovery],coins:41,abilities:[]});
   expect((await mapEvidence(page,j)).bridge).toBeGreaterThan(0);
-  const opened=await mapEvidence(page,j,true);
-  expect(opened.underCells).toBe(7);
-  expect(opened.bridge).toBeGreaterThan(0);
+  const opened=await expectUnderMap(page,j,'drop',true);
+  await info.attach('138-new-exact-map-cells',{body:JSON.stringify(opened),contentType:'application/json'});
   await j.capture(info,'138-true-ordinary-jump-back-to-roots');
   expect((await j.save()).flags[discovery]).toBe(1);
 });
@@ -58,7 +57,7 @@ test('138: чарог и Чуткий фитиль не выдают ход на
   expect(await underRead(page,true)).toMatchObject({room:roots,feet:48,...dry,known:false,pass:0,preview:null,cover:1,face,
     lit:true,sense:true,senseGlints:0,veilDecoGlows:0,rootSecret:true,coins:41,collected:[keep,ROOTS_SECRET,ROOTS_PURSE]});
   expect(await mapEvidence(page,j)).toEqual({bridge:0,underCells:0});
-  expect(await mapEvidence(page,j,true)).toEqual({bridge:0,underCells:0});
+  await expectUnderMap(page,j,'hidden',false);
   expect((await j.save()).flags[latch]).toBe(1);
   await j.capture(info,'138-no-minimap-preview-glow-or-sense-on-the-unopened-roots-floor');
   await enterDrop(j);
@@ -98,7 +97,7 @@ for(const [label,visited,flags,target,f] of [
     if(target===drop){
       expect(s.x).toBeCloseTo(48.5,1);
       expect(s.flags[discovery]??0).toBe(discovery in flags?flags[discovery]:0);
-      if(label==='исторический визит')expect(await mapEvidence(page,j,true)).toMatchObject({bridge:0,underCells:7});
+      if(label==='исторический визит')await expectUnderMap(page,j,'drop',false);
     }else{
       expect(s.x).toBeCloseTo(91.5,1);
       expect(s).toMatchObject({known:false,preview:null});

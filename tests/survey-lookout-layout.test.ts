@@ -1,4 +1,5 @@
 import { expect,test,vi } from 'vitest';
+import {createHash} from 'node:crypto';
 import { TILE } from '../src/config';
 import { T } from '../src/engine/tilemap';
 import { TugaiSurvey } from '../src/game/entities/tugai-survey';
@@ -6,10 +7,10 @@ import type { Play } from '../src/game/play';
 import { Player } from '../src/game/player';
 import { POST_BASKET_FLAG } from '../src/world/expedition-post-basket';
 import {
-  makeSurveyLookout,SURVEY_LOOKOUT_LAYOUT as a,SURVEY_LOOKOUT_MASK,
+  makeSurveyLookout,SURVEY_LOOKOUT_LAYOUT as a,SURVEY_LOOKOUT_MASK,SURVEY_LOOKOUT_LEGACY_MASK,isAuthoredSurveyLookout,
   SURVEY_LOOKOUT_FORK_GATE,surveyLookoutCampExitUnlocked,
 } from '../src/world/expedition-survey-lookout';
-import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
+import { boundaries,checkRoomShape,mapAnchor,ownsCell,parseRoom } from '../src/world/room';
 import { SURVEY as Q } from '../src/world/tugai-survey';
 import { mask,TestHost } from './helpers';
 
@@ -160,4 +161,40 @@ test('the post seam stays reciprocal and only the actual Camp supplies Arzu’s 
   expect(surveyLookoutHasQuestSource([reserved])).toBe(false);
   expect(surveyLookoutHasQuestSource([{...reserved,w:1,h:1,ents:[arzu]}])).toBe(false);
   expect(surveyLookoutHasQuestSource([{...reserved,ents:[arzu]}])).toBe(true);
+});
+
+
+test('three solid roof and bank cells leave atlas ownership only, preserving all eight stage variants',()=>{
+  // SHA256 of exact a207e5e4 raw rows and entities, basket/camp/fork Boolean order.
+  const rows=["0bea5d1cb7ccb404cfefcc5f1e811cc696fe27b370a7946151e227bcdaaadc17", "3542ea5fd3b754705ddaa193a9b5337f70a605887dd1e4bdfce953351972902e", "f9accb841208ade291a3c2253c1a37e0b187f491b917660b47db96474857aede", "80cc8a38ac09d3c24fecf4fa0340744d22b42f8cf7aefa7b971b677e5b96fe3b", "509482ebfa5adec132d454426ba4a84be683a87c6099c9aa1bfa75146ebb8fe0", "c11314029128dcf80fdcb9a028e80fc64e2fe0fa8bc9ad323805cee230803dcf", "1b37c45862d49884217bcee16a402ebcfe1c2dce6a355e0ff11e9ed2e5988a95", "1ade5be465b612bf271c81718bffcebc7f2da85f9408e7eeba6355665b134959"];
+  const ents=["e00c12718f1ffdcd1248c240038d49f557f2a9203df88da27ab3f5bd5503ffa9", "4ba965e925111c5ccdbf7cc95083f9a6b29ec0c8595d377e2d40100a4c1a6389", "30e0fecfcb69fc8733d264f2146ec488bd1fdd16193f6dd061e6681f64da6bea", "e48dc7948ad225f24a2027a1d82e8f4fb51c55e09f6594765046c08dd3e45240", "ccabccfb6ee5bb1542ec0bffd018ec9349139832d936980dcbd6139c4a670d47", "81776736527cbb8b0383a01531c0dfc712add9aafee0ce0c7458676fb4bf1109", "f3f84ddd313f58785def53a0064c0d2bba286e9c78cb8bff0d8555c21db1475e", "570bb4c585c52d1a974dccd60d01d004cbff953ffa58901671b4c874e4901afe"];
+  const sha=(s:string)=>createHash('sha256').update(s).digest('hex');
+  const clear=(r:ReturnType<typeof makeSurveyLookout>)=>[...boundaries(r)].flatMap(b=>
+    Array.from({length:b.length},(_,i)=>[b.x+(b.dx?0:i),b.y+(b.dy?0:i)]).filter(([x,y])=>r.rows[y][x]!=='#')).sort();
+  for(const b of [false,true])for(const c of [false,true])for(const f of [false,true]){
+    const n=4*Number(b)+2*Number(c)+Number(f),next=makeSurveyLookout(b,c,f),old={...next,footprint:[...SURVEY_LOOKOUT_LEGACY_MASK]};
+    expect(next.footprint).toEqual(['0100','1111','1001','1100']);
+    expect(sha(next.rows.join('\n'))).toBe(rows[n]);expect(sha(JSON.stringify(next.ents))).toBe(ents[n]);
+    expect(checkRoomShape(next)).toEqual([]);
+    expect([isAuthoredSurveyLookout(next),isAuthoredSurveyLookout(old)]).toEqual([true,true]);
+    expect(isAuthoredSurveyLookout({...next,footprint:['1100','1111','1001','1100']})).toBe(false);
+    expect(isAuthoredSurveyLookout({...next,x:next.x-1})).toBe(false);
+    expect(isAuthoredSurveyLookout({...next,h:3})).toBe(false);
+    const parsed=parseRoom(next),legacy=parseRoom(old);
+    expect(parsed.map.data).toEqual(legacy.map.data);expect(parsed.back).toEqual(legacy.back);
+    expect(mapAnchor(next)).toEqual([1.5,1.5]);expect(mapAnchor(next)).toEqual(mapAnchor(old));
+    const removed:number[][]=[];
+    for(let y=0;y<next.h;y++)for(let x=0;x<next.w;x++)if(ownsCell(old,x,y)&&!ownsCell(next,x,y)){
+      removed.push([x,y]);
+      for(let j=y*17;j<(y+1)*17;j++){
+        expect(next.rows[j].slice(x*30,(x+1)*30)).toBe('#'.repeat(30));
+        expect(Array.from({length:30},(_,k)=>parsed.map.get(x*30+k,j))).toEqual(Array(30).fill(T.SOLID));
+      }
+    }
+    expect(removed).toEqual([[0,0],[2,3],[3,3]]);
+    expect(clear(next)).toEqual(clear(old));expect(clear(next)).toHaveLength(5*(Number(b)+Number(c))+4*Number(f));
+    expect(next.ents!.every(e=>ownsCell(next,Math.floor(e.x/30),Math.floor(e.y/17)))).toBe(true);
+    expect(parsed.map.get(46,7)).toBe(T.EMPTY);expect(parsed.back[7*120+46]).toBe(1);
+    expect(parsed.map.get(106,47)).toBe(T.WATER);expect(parsed.map.get(15,48)).toBe(T.WATER);
+  }
 });

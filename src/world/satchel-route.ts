@@ -1,7 +1,7 @@
 import type {RoomDef} from './room';
 
 export const SATCHEL_ROOM='a_satchel';
-export const SATCHEL_MASK=['011111','010000','110000','010000','011110'] as const;
+export const SATCHEL_MASK=['011111','010000','010000','010000','011110'] as const;
 export const SATCHEL_GATE='all:ab:wall,design:west';
 
 export const SATCHEL_LAYOUT={

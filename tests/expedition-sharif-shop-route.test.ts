@@ -142,7 +142,7 @@ test('actual Double and the long inset, then the lower post-visit return and ree
 test('exact paired seam geometry, two separate full gates, one grounded workshop and no Sill',()=>{
   const shop=getRoom(SHOP)!,arch=getRoom(ARCH)!;
   expect(isAuthoredSharifShop(shop)).toBe(true);
-  expect([shop.x,shop.y,shop.footprint]).toEqual([-27,18,['111','111']]);
+  expect([shop.x,shop.y,shop.footprint]).toEqual([-27,18,['111','000']]);
   const {map,ents}=parseRoom(shop),A=parseRoom(arch);
   for(const b of boundaries(shop))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);

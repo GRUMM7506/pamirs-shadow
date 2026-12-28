@@ -138,7 +138,7 @@ test('the closed builder preserves the Orchard seam, old gate volumes, tea and h
   const {boundaries,parseRoom}=await import('../src/world/room');
   const f=makeAshtFold(true),o=parseRoom(EXPEDITION.find(r=>r.id==='a_orchard')!).map;
   const {map,ents}=parseRoom(f);
-  expect([f.x,f.y,f.footprint,f.secret]).toEqual([-26,-14,['1111','0001'],true]);
+  expect([f.x,f.y,f.footprint,f.secret]).toEqual([-26,-14,['1111','0000'],true]);
   for(const b of boundaries(f))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);
     expect(map.get(x,y),x+','+y).toBe(x===119&&y>=6&&y<=10?T.EMPTY:T.SOLID);

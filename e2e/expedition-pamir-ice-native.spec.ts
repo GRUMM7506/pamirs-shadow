@@ -16,8 +16,8 @@ test('Ice • real Murghab climb, both dry seams and the unclaimed Tract letter 
   expect(original).toMatchObject({room:road,feet:11,stone:[false],...ledger});
   expect(original.visited).not.toContain(ice);
   await roadToIce(j);
-  const first=await readIce(page,[iceEdge.ice,iceEdge.wind,iceEdge.glacier]);
-  expect(first).toMatchObject({...dryIce,feet:48,abilities:doubleOnly,stone:[false,true,false],...ledger});
+  const first=await readIce(page,[iceEdge.ice,iceEdge.wind,iceEdge.glacier,[30,0,30,17],[60,0,30,17],[30,51,30,17],[60,51,30,17]]);
+  expect(first).toMatchObject({...dryIce,feet:48,abilities:doubleOnly,shape:'00000/00111/11100/00000',stone:[false,true,false,true,true,true,true],...ledger});
   expect(first.visited).toContain(ice);
   expect(first.visited).not.toContain(wind);
   expect(first.visited).not.toContain(glacier);

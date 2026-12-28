@@ -11,5 +11,10 @@ export function glowCacheEntered(hero:Readonly<{cx:number;cy:number}>):boolean {
 export const GLOW_FRESCO={x:57,y:10,id:'caves_glow'} as const;
 /** Avoid the older raw Echo gate's intentional Dark-victory bypass at the west approach. */
 export const GLOW_ECHO_ONLY=`all:${FANN_ECHO_FLAG}` as const;
-export const isAuthoredGlow=(room:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|'footprint'>):boolean =>
-  room.id==='k_glow'&&room.x===-8&&room.y===14&&room.w===5&&room.h===3&&room.footprint?.join('/')==='11111/10010/10010';
+export const GLOW_LEGACY_MASK=['11111','10010','10010'] as const;
+export const GLOW_MASK=['11111','10010','10000'] as const;
+export const isAuthoredGlow=(room:Pick<RoomDef,'id'|'zone'|'x'|'y'|'w'|'h'|'footprint'>):boolean => {
+  const mask=room.footprint?.join('/');
+  return room.id==='k_glow'&&room.zone==='caves'&&room.x===-8&&room.y===14&&room.w===5&&room.h===3&&
+    (mask===GLOW_MASK.join('/')||mask===GLOW_LEGACY_MASK.join('/'));
+};

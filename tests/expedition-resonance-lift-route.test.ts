@@ -156,7 +156,7 @@ test('only live face matches, every owned platform/rider tile is clear, and Mirr
   const {boundaries,parseRoom}=await import('../src/world/room');
   const {TRAIL_MIRROR_LAYOUT,trailMirror}=await import('../src/world/expedition-trail-mirror');
   const res=EXPEDITION.find(r=>r.id==='k_resonance_01')!,mir=EXPEDITION.find(r=>r.id==='k_trail_mirror')!;
-  expect([res.x,res.y,res.footprint]).toEqual([-31,14,['110','011','010','011']]);
+  expect([res.x,res.y,res.footprint]).toEqual([-31,14,['000','011','010','011']]);
   const {map,ents}=parseRoom(res),m=parseRoom(mir).map;
   for(const b of boundaries(res))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);

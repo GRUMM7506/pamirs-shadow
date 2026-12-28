@@ -1,5 +1,6 @@
 import {TILE} from '../config';
 import type {RoomDef} from '../world/room';
+import {isAuthoredPamirIce} from '../world/pamir-ice-lanes';
 import {line} from './bossfx';
 import type {SceneGlow} from './scenery';
 
@@ -14,14 +15,9 @@ export const PAMIR_ICE_ART={
   ],
 } as const;
 
-function isIceArtRoom(room:RoomDef):boolean {
-  return room.id==='p_ice'&&room.x===7&&room.y===0&&room.w===5&&room.h===4&&
-    room.footprint?.join('/')==='01100/00111/11100/01100';
-}
-
 /** Cold, non-colliding survey timber; never changes where a player can stand. */
 export function expeditionPamirIceArchitecture(room:RoomDef){
-  if(!isIceArtRoom(room))return undefined;
+  if(!isAuthoredPamirIce(room))return undefined;
   const tile=(x:number,y:number)=>room.rows[y]?.[x];
   const a=PAMIR_ICE_ART.practice;
   const genuinelySlippery=tile(a.firstIce,a.y)==='I'&&tile(a.lastIce,a.y)==='I'&&

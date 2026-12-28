@@ -7,7 +7,10 @@ import { SURVEY as Q } from './tugai-survey';
 import { SURVEY_FORK_NORTH_GATE } from './tugai-survey-fork-route';
 
 export const SURVEY_LOOKOUT_ROOM='t_survey_lookout';
-export const SURVEY_LOOKOUT_MASK=['1100','1111','1001','1111'] as const;
+export const SURVEY_LOOKOUT_LEGACY_MASK=['1100','1111','1001','1111'] as const;
+// The old roof and surveyed banks remain solid; three wholly rocky cells
+// are not part of the walkable atlas contour.
+export const SURVEY_LOOKOUT_MASK=['0100','1111','1001','1100'] as const;
 export const SURVEY_LOOKOUT_FORK_GATE=SURVEY_FORK_NORTH_GATE;
 // Explicit future, directed Camp rule. Do not teach global gates to accept arbitrary OR strings.
 export const SURVEY_LOOKOUT_CAMP_GATE='tugai:lookout-camp-out';
@@ -17,8 +20,10 @@ export const SURVEY_LOOKOUT_LAYOUT={
   nearWater:[101,115,46,48],oldChannel:[6,23,46,49],
 } as const;
 
-export function isAuthoredSurveyLookout(r:Pick<RoomDef,'id'|'w'|'h'|'footprint'>):boolean {
-  return r.id===SURVEY_LOOKOUT_ROOM&&r.w===4&&r.h===4&&r.footprint?.join('/')===SURVEY_LOOKOUT_MASK.join('/');
+export function isAuthoredSurveyLookout(r:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|'footprint'>):boolean {
+  const shape=r.footprint?.join('/');
+  return r.id===SURVEY_LOOKOUT_ROOM&&r.x===17&&r.y===5&&r.w===4&&r.h===4&&
+    (shape===SURVEY_LOOKOUT_MASK.join('/')||shape===SURVEY_LOOKOUT_LEGACY_MASK.join('/'));
 }
 
 export function surveyLookoutCampExitUnlocked(s:{flags:Record<string,number>}):boolean {

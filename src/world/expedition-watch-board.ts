@@ -6,7 +6,10 @@ import type { EntDef, RoomDef } from './room';
 
 export const WATCH_BOARD_ROOM = 'p_watch_board';
 export { WATCH_BOARD_GATE };
-export const WATCH_BOARD_MASK = ['11', '11', '01', '11', '01'] as const;
+export const WATCH_BOARD_LEGACY_MASK = ['11', '11', '01', '11', '01'] as const;
+// Four wholly solid roof/foundation cells are not playable atlas space.
+// Keep the 2×5 coordinate frame and every underlying collision tile.
+export const WATCH_BOARD_MASK = ['01', '11', '01', '00', '00'] as const;
 export const WATCH_BOARD_LAYOUT = {
   start: [55, 27],
   turn: [59, 23, 27],
@@ -20,8 +23,10 @@ export const WATCH_BOARD_LAYOUT = {
   eastStair: [44, 50, 25],
 } as const;
 
-export function isAuthoredWatchBoard(d: Pick<RoomDef, 'id' | 'footprint'>): boolean {
-  return d.id === WATCH_BOARD_ROOM && d.footprint?.join('/') === WATCH_BOARD_MASK.join('/');
+export function isAuthoredWatchBoard(d: Pick<RoomDef, 'id' | 'x' | 'y' | 'w' | 'h' | 'footprint'>): boolean {
+  const shape = d.footprint?.join('/');
+  return d.id === WATCH_BOARD_ROOM && d.x === 19 && d.y === -4 && d.w === 2 && d.h === 5 &&
+    (shape === WATCH_BOARD_MASK.join('/') || shape === WATCH_BOARD_LEGACY_MASK.join('/'));
 }
 
 export function watchBoardCheckpoint(save: Parameters<typeof turnPlatformCheckpoint>[0]): string {

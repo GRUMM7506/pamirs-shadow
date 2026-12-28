@@ -1,7 +1,7 @@
 import type {RoomDef} from './room';
 
 export const LOW_ROOM='v_low';
-export const LOW_MASK=['11','01','01','11','01','01','11','10'] as const;
+export const LOW_MASK=['11','01','01','01','01','01','11','10'] as const;
 export const LOW_BRAKE_GATE='all:v_upper_lantern,ab:swim';
 export const LOW_EAGLE_GATE=LOW_BRAKE_GATE;
 export const LOW_VANE_GATE='all:ab:swim,v_upper_lantern';

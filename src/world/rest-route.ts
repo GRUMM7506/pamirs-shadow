@@ -2,7 +2,7 @@ import { VAULT_GATE } from './vault-route';
 import type { RoomDef } from './room';
 
 export const REST_ROOM = 'r_rest';
-export const REST_MASK = ['10','11'] as const;
+export const REST_MASK = ['10','00'] as const;
 export const REST_GATE = VAULT_GATE;
 const bench=[22,10] as const;
 const workshopGrille=[24,12,4,1] as const;

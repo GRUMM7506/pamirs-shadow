@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+import { T } from '../src/engine/tilemap';
 import { expect,test,vi } from 'vitest';
 import { TILE } from '../src/config';
 import { PostCradle } from '../src/game/entities/expedition';
@@ -6,7 +8,7 @@ import { Player } from '../src/game/player';
 import type { Play } from '../src/game/play';
 import { CLOUD_WHEEL_LAYOUT as L, CLOUD_WHEEL_ROOF_GATE, cloudWheelCheckpoint, isAuthoredCloudWheel, makeCloudWheel } from '../src/world/expedition-cloud-wheel';
 import { UPPER_PIER_NET } from '../src/world/expedition-upper-pier';
-import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
+import { boundaries,CELL_W,CELL_H,checkRoomShape,ownsCell,parseRoom } from '../src/world/room';
 import { mask, TestHost } from './helpers';
 
 vi.hoisted(()=>{
@@ -178,4 +180,76 @@ test('live Wheel-Horn reciprocal shoulder uses only Net, not either prior eastwa
     expect(p.every(o=>!o.verticalTravel&&o.gates.join()===UPPER_PIER_NET)).toBe(true);
   }
   expect(wheel.ents?.filter(e=>e.type==='gate'&&e.x===0&&e.y===23).map(e=>e.flag)).toEqual([UPPER_PIER_NET]);
+});
+
+
+test('all sixteen old builder variants retain exactly their previous tiles and entities after retiring the four false cells',()=>{
+  const variants=[];
+  for(let i=0;i<16;i++){
+    const [beach,roof,flume,horn]=[0,1,2,3].map(j=>Boolean(i&(1<<j)));
+    const r=makeCloudWheel(beach!,roof!,flume,horn), {map}=parseRoom(r);
+    variants.push([r.rows,r.ents,r.decorations]);
+    expect([r.x,r.y,r.w,r.h,r.indoor,r.dark]).toEqual([-6,-22,5,8,true,.35]);
+    expect(checkRoomShape(r)).toEqual([]);
+    expect(isAuthoredCloudWheel(r)).toBe(true);
+    expect(isAuthoredCloudWheel({...r,x:r.x+1})).toBe(false);
+    expect(isAuthoredCloudWheel({...r,footprint:['11111','10001','10001','10011','11100','10000','10000','10000']})).toBe(false);
+    expect(r.footprint?.join('').split('1').length).toBe(15);
+    for(const [cx,cy] of [[4,1],[4,2],[3,3],[4,3]] as const){
+      expect(ownsCell(r,cx,cy)).toBe(false);
+      for(let y=cy*CELL_H;y<(cy+1)*CELL_H;y++)for(let x=cx*CELL_W;x<(cx+1)*CELL_W;x++){
+        expect(r.rows[y]?.[x]).toBe('#');
+        expect(map.get(x,y)).toBe(T.SOLID);
+      }
+    }
+  }
+  // Recorded from the actual a207e5e4 official builders before this patch.
+  expect(createHash('sha256').update(JSON.stringify(variants)).digest('hex')).toBe('2db93e6042ed5aac2eca75f946dea1a09bf4f00c911b31b91a98d344f0051bb2');
+});
+
+test('four genuine mutual pairs are still open at exactly their original faces; the right lower neighbor stays closed',async()=>{
+  const {EXPEDITION}=await import('../src/world/expedition');
+  const {previewOpenings}=await import('../src/world/preview-passages');
+  const {lakeHornLinked}=await import('../src/story/expedition-lake-horn-route');
+  const {flumeLinked}=await import('../src/story/expedition-flume-pairs');
+  const room=(id:string)=>EXPEDITION.find(r=>r.id===id)!;
+  const wheel=room('l_wheel'),horn=room('l_horn'),flume=room('v_flume'),roof=room('v_roof');
+  expect(lakeHornLinked(horn,wheel,'wheel')).toBe(true);
+  expect(flumeLinked(flume,wheel,'wheel')).toBe(true);
+  for(const [id,i,j,u,v,n,vertical,gate] of [
+    ['l_beach',-1,7,6,3,4,false,UPPER_PIER_NET],
+    ['l_horn',-1,1,6,0,4,false,UPPER_PIER_NET],
+    ['v_flume',2,5,0,-1,3,true,'design:mill'],
+    ['v_roof',5,0,-1,0,4,false,CLOUD_WHEEL_ROOF_GATE],
+  ] as const){
+    const next=room(id);
+    for(const windows of [previewOpenings(wheel,next,i,j),previewOpenings(next,wheel,u,v)]){
+      expect(windows).toHaveLength(n);
+      expect(windows.every(w=>w.verticalTravel===vertical&&w.gates.join()===gate)).toBe(true);
+    }
+  }
+  expect(previewOpenings(wheel,roof,5,1)).toEqual([]);
+  expect(previewOpenings(roof,wheel,-1,1)).toEqual([]);
+});
+
+test('old ordinary Wheel save and exceptional Horn arrival retain their dry independent starts',async()=>{
+  const {EXPEDITION}=await import('../src/world/expedition');
+  const {flumeCheckpoint}=await import('../src/story/expedition-flume-checkpoint');
+  const {lakeHornWheelResume,LAKE_HORN_WHEEL_ENTERED}=await import('../src/story/expedition-lake-horn-route');
+  const {LAKE_HORN_LAYOUT:H}=await import('../src/world/lake-horn-route');
+  const {newSave,serialize,deserialize}=await import('../src/game/save');
+  const room=(id:string)=>EXPEDITION.find(r=>r.id===id)!;
+  const s=newSave();
+  s.room=s.saveId='l_wheel';s.visited=['l_horn','l_wheel'];s.coins=74;s.collected=['preserved:old'];
+  s.abilities=['swim','double'];s.bosses=['dark'];
+  s.flags={'sogd_public:open':1,fann_echo_addressed:1,'design:lift':1,'design:west':1,[UPPER_PIER_NET]:1};
+  const old=deserialize(serialize(s)),wheel=room('l_wheel'),horn=room('l_horn');
+  expect(cloudWheelCheckpoint(old)).toBe('l_wheel');
+  expect(flumeCheckpoint(old,room('v_flume'),wheel,room('v_store'),room('v_sluice'),room('l_shore'))).toBe('l_wheel');
+  expect(wheel.ents?.filter(e=>e.type==='start')).toEqual([{type:'start',x:L.start[0],y:L.start[1]}]);
+  expect(lakeHornWheelResume(old,horn,wheel)).toBeUndefined();
+  const extra=deserialize(serialize(s));extra.abilities=[];extra.bosses=[];extra.flags[LAKE_HORN_WHEEL_ENTERED]=1;
+  expect(lakeHornWheelResume(extra,horn,wheel)).toEqual(H.wheelResume);
+  expect(lakeHornWheelResume({...extra,flags:{...extra.flags,[LAKE_HORN_WHEEL_ENTERED]:2}},horn,wheel)).toBeUndefined();
+  expect([old.coins,old.collected,extra.coins,extra.collected]).toEqual([74,['preserved:old'],74,['preserved:old']]);
 });

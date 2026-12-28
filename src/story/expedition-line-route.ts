@@ -4,7 +4,7 @@ import {HOME} from '../world/flooded-home';
 import {LINE_HOME_GATE,LINE_LAYOUT as L,LINE_RAIL_GATE,LINE_ROOM,LINE_YARD_GATE,isAuthoredLine} from '../world/line-route';
 import {THRESHOLD} from '../world/panjakent-threshold';
 import {CELL_H,CELL_W,type RoomDef} from '../world/room';
-import {SOGD_RAIL,SOGD_SHUTTERS} from '../world/sogd-shutters';
+import {SOGD_RAIL,SOGD_SHUTTERS,isAuthoredSogdRail} from '../world/sogd-shutters';
 import {clayPositive} from './expedition-clay';
 
 const YARD_ROOM='r_threshold_yard', HOME_ROOM='l_home_stairs';
@@ -17,9 +17,7 @@ export type LineBranch='yard'|'rail'|'home';
 function isYard(r:RoomDef):boolean{
   return r.id===YARD_ROOM&&r.x===-23&&r.y===-3&&r.w===3&&r.h===3&&r.footprint?.join('/')==='111/001/011';
 }
-function isRail(r:RoomDef):boolean{
-  return r.id===SOGD_RAIL&&r.x===-28&&r.y===-2&&r.w===2&&r.h===3&&r.footprint?.join('/')==='11/10/11';
-}
+const isRail=isAuthoredSogdRail;
 
 export function lineAllows(branch:LineBranch,s:Progress):boolean{
   if(branch==='yard')return clayPositive(s.flags[THRESHOLD.witnessed]);

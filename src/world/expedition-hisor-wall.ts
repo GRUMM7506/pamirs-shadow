@@ -3,10 +3,10 @@ import { HISOR_WATCH_CHANGE_KEPT } from './expedition-hisor-watch-change';
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
 
 export const HISOR_WALL_ROOM='h_wall';
-export const HISOR_WALL_MASK=['1111','1000'] as const;
+export const HISOR_WALL_MASK=['1110','0000'] as const;
 export const HISOR_WALL_WATCH_GATE=HISOR_WATCH_CHANGE_KEPT;
 export const HISOR_WALL_LAYOUT={
-  watch:[13,16,0],gate:[119,6,10],tower:[0,6,10],
+  watch:[13,16,0],tower:[0,6,10],
   start:[15,11],flagspot:[86,10],eagle:[66,5],anchors:[[18,3],[50,6]],
   catch:[52,55,14],watchTreads:[[13,17,3],[13,17,6],[13,17,9]],
 } as const;

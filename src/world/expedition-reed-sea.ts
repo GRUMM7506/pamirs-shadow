@@ -2,11 +2,12 @@ import {reworkTugai} from './tugai-rework';
 import {TUGAI_WHISPER_ENTRY_GATE,TUGAI_WHISPER_LAYOUT as W} from './whisper-route';
 import { build } from './expedition-build';
 import { TUGAI_CAMP_ROOM } from './expedition-tugai-camp';
-import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
+import { CELL_H,CELL_W,ownsCell,type EntDef,type RoomDef } from './room';
 import { tugaiCampCheckpoint } from './survey-camp-seam';
 
 export const REED_SEA_ROOM='t_reeds';
-export const REED_SEA_MASK=['00100','11111','11001','01111'] as const;
+export const REED_SEA_LEGACY_MASK=['00100','11111','11001','01111'] as const;
+export const REED_SEA_MASK=['00100','11111','01001','01111'] as const;
 export const REED_SEA_PURSE='coins:t_reeds:42,9';
 export const REED_SEA_LAYOUT={
   camp:[149,23,27],edge:[0,23,27],foliage:[149,40,44],poplars:[103,106,67],city:[73,76,0],
@@ -14,8 +15,10 @@ export const REED_SEA_LAYOUT={
   listen:[133,28],dryNet:[117,129,32],quietDrop:[138,144,28],lowLookout:[125,145,43],purse:[127,51],
 } as const;
 
-export function isAuthoredReedSea(r:Pick<RoomDef,'id'|'w'|'h'|'footprint'>):boolean {
-  return r.id===REED_SEA_ROOM&&r.w===5&&r.h===4&&r.footprint?.join('/')===REED_SEA_MASK.join('/');
+export function isAuthoredReedSea(r:Pick<RoomDef,'id'|'zone'|'x'|'y'|'w'|'h'|'footprint'>):boolean {
+  const mask=r.footprint?.join('/');
+  return r.id===REED_SEA_ROOM&&r.zone==='tugai'&&r.x===9&&r.y===5&&r.w===5&&r.h===4&&
+    (mask===REED_SEA_MASK.join('/')||mask===REED_SEA_LEGACY_MASK.join('/'));
 }
 
 export function reedSeaCheckpoint(s:Parameters<typeof tugaiCampCheckpoint>[0]):string {
@@ -63,7 +66,45 @@ export const REED_POPLAR_TREADS:readonly Span[]=[
   [141,144,43],[141,144,46],[140,145,49],[140,145,52],[140,145,55],[140,145,58],[103,106,64],
 ];
 
-export function makeReedSea(campLink=false,edgeLink=false,poplarLink=false,whisperLink=false):RoomDef {
+// A real reed-worker service detour between the old swarm chamber and the
+// already authored Poplar landing. The former walls remain outside these cuts.
+export const REED_SERVICE_LAYOUT={
+  cuts:[[54,42,58,57],[59,52,69,57],[69,52,83,60],[84,52,87,57],[88,54,100,60]],
+  stairs:[[55,57,49],[55,57,52],[55,57,55]],
+  boards:[[73,75,58],[78,80,58]],bed:61,
+} as const;
+const REED_SERVICE_SIGNS:readonly EntDef[]=[
+  {type:'sign',x:56,y:48,wall:true,
+    text:'Пучки камыша носили под берегом. К тополям — по настилу или сухому жёлобу; обратно по скобам.',
+    textTg:'Бастаҳои қамишро аз зери соҳил мебурданд. Ба сафедорҳо аз тахтафарш ё ҷӯяки хушк рав; бозгашт аз зинаҳо.',
+    textEn:'Reed bundles went beneath the bank. Take the boards or the dry channel to the poplars; return by the steps.'},
+  {type:'sign',x:98,y:60,wall:true,
+    text:'Налево — старый лаз. К тополям вниз через решётку справа; к верхнему берегу — по дальним скобам.',
+    textTg:'Чап — роҳи кӯҳна. Ба сафедорҳо аз панҷараи рост фуро; ба соҳили боло аз зинаҳои дур баро.',
+    textEn:'Left to the old recess. Drop through the grate on the right for the poplars; the far steps lead to the upper bank.'},
+];
+const serviceTread=(x:number,y:number)=>[...REED_SERVICE_LAYOUT.stairs,...REED_SERVICE_LAYOUT.boards].some(([l,r,f])=>y===f&&x>=l&&x<=r);
+export function reedServiceMounted(room:RoomDef):boolean{
+  if(!isAuthoredReedSea(room)||room.x!==9||room.y!==5||room.rows[67]?.slice(103,107)!=='....')return false;
+  for(const [l,t,r,b] of REED_SERVICE_LAYOUT.cuts)
+    for(let y=t;y<=b;y++)for(let x=l;x<=r;x++)
+      if(!ownsCell(room,Math.floor(x/CELL_W),Math.floor(y/CELL_H))||
+        room.rows[y]?.[x]!== (serviceTread(x,y)?'=':'.'))return false;
+  return REED_SERVICE_SIGNS.every(d=>room.ents?.filter(e=>e.type===d.type&&e.x===d.x&&e.y===d.y&&e.text===d.text).length===1);
+}
+function mountReedService(room:RoomDef):RoomDef{
+  // Stamp only the certified interior: no external seam, no new collectible,
+  // no one-way gate or new story flag, no moving actor required for passage.
+  for(const [l,t,r,b] of REED_SERVICE_LAYOUT.cuts)
+    for(let y=t;y<=b;y++)for(let x=l;x<=r;x++){
+      const row=room.rows[y]!;
+      room.rows[y]=row.slice(0,x)+(serviceTread(x,y)?'=':'.')+row.slice(x+1);
+    }
+  room.ents=[...(room.ents??[]),...REED_SERVICE_SIGNS.map(e=>({...e}))];
+  return room;
+}
+
+export function makeReedSea(campLink=false,edgeLink=false,poplarLink=false,whisperLink=false,service=false):RoomDef {
   const cuts:Box[]=[],openings:Box[]=[];
   const ents:EntDef[]=[
     {type:'start',x:a.start[0],y:a.start[1]},
@@ -98,7 +139,7 @@ export function makeReedSea(campLink=false,edgeLink=false,poplarLink=false,whisp
     openings.push([l,y,r,y]);
     cuts.push([141,43,144,60],[101,54,146,60],[101,60,109,66]);
   }
-  return reworkTugai(build(REED_SEA_ROOM,'Камышовое море',9,5,[...REED_SEA_MASK],{
+  const room=reworkTugai(build(REED_SEA_ROOM,'Камышовое море',9,5,[...REED_SEA_MASK],{
     piers:[],sealBoundaries:true,openings,blocks:[...earth(cuts),...floor.filter(b=>!poplarLink||b[0]!==137||b[1]!==43),
       ...(poplarLink?[[137,43,140,43],[145,43,146,43],[101,61,102,66],[107,61,109,66]] as Box[]:[]),[119,19,121,23]],
     steps:[...REED_SEA_TREADS,...(poplarLink?REED_POPLAR_TREADS:[])].map(s=>[...s]),
@@ -106,4 +147,5 @@ export function makeReedSea(campLink=false,edgeLink=false,poplarLink=false,whisp
     water:[[64,29,77,32],[120,33,129,33]],
   },ents,{zone:'tugai',indoor:false,sceneryDensity:.014,platformRating:4,puzzleRating:2,
     note:'Сухие берега и тихая нижняя кромка. Шорох в тростнике предупреждает о живом прыгуне.'}));
+  return service&&poplarLink?mountReedService(room):room;
 }

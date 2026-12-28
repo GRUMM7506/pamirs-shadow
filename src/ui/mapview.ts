@@ -16,7 +16,7 @@ import type { Play } from '../game/play';
 import { ZONE_ORDER, ZONES, type ZoneId } from '../world/zones';
 import type { Modal } from './modal';
 import { UI } from './frame';
-import { drawRooms, known, MAP_DOOR, MAP_NEW, MAP_SECRET, roomInfos, worldBounds } from './worldmap';
+import { drawRooms, droppedCoinsMapCell, known, MAP_DOOR, MAP_NEW, MAP_SECRET, roomInfos, worldBounds } from './worldmap';
 import { completion, roomsSeen, secretsFound } from '../game/completion';
 import { t } from './i18n';
 import { SONG, songCount } from '../game/lore';
@@ -304,19 +304,16 @@ export function drawWorldMap(ctx: CanvasRenderingContext2D, p: Play, r: MapRect,
     });
   }
   // монеты-тень
-  const dr = p.save.dropped;
-  if (dr) {
-    const ri = all.get(dr.room);
-    if (ri) {
-      const cx = ox + (ri.def.x + 0.5) * cw;
-      const cy = oy + (ri.def.y + 0.72) * ch;
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.5;
-      drawGlow(ctx, '#c8a0ff', cx, cy, 8);
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
-      drawIcon(ctx, 'coins', cx, cy);
-    }
+  const drop = droppedCoinsMapCell(p, 0.72);
+  if (drop) {
+    const cx = ox + drop[0] * cw;
+    const cy = oy + drop[1] * ch;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.5;
+    drawGlow(ctx, '#c8a0ff', cx, cy, 8);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    drawIcon(ctx, 'coins', cx, cy);
   }
   // герой: кольцо расходится, точка в центре
   const [hx, hy] = heroCell(p);

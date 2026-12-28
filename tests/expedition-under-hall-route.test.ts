@@ -141,7 +141,7 @@ test('three reciprocal Hall seams are real while other future faces stay solid',
   const {EXPEDITION}=await import('../src/world/expedition');
   const {boundaries,parseRoom}=await import('../src/world/room');
   const hall=EXPEDITION.find(r=>r.id==='x_hall')!,drop=parseRoom(EXPEDITION.find(r=>r.id==='x_drop')!).map,stage=parseRoom(EXPEDITION.find(r=>r.id==='x_stage')!).map;
-  expect([hall.x,hall.y,hall.footprint,hall.secret]).toEqual([-10,20,['1111','1001'],true]);
+  expect([hall.x,hall.y,hall.footprint,hall.secret]).toEqual([-10,20,['1111','1000'],true]);
   const {map,ents}=parseRoom(hall),frame=parseRoom(EXPEDITION.find(r=>r.id==='x_frame')!).map;
   for(const b of boundaries(hall))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dx?0:i),y=b.y+(b.dx?i:0);

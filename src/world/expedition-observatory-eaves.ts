@@ -3,15 +3,16 @@ import { OBSERVATORY_ROOM,observatoryCheckpoint } from './expedition-observatory
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
 
 export const OBSERVATORY_EAVES_ROOM='p_star_eaves';
-export const OBSERVATORY_EAVES_MASK=['11','01','01'] as const;
+// The lower shaft was never built. Its old solid sentinel rock remains.
+export const OBSERVATORY_EAVES_MASK=['11','00','00'] as const;
 export const OBSERVATORY_EAVES_LAYOUT={
   star:[0,6,10], shutter:[59,6,10], vane:[43,46,50],
   start:[3,10], launch:[11.5,11], rings:[[15,5],[21,3]],
   receiving:[23,30,8], marker:[45,10], catch:[10,30,16],
 } as const;
 
-export function isAuthoredObservatoryEaves(r:Pick<RoomDef,'id'|'w'|'h'|'footprint'>):boolean{
-  return r.id===OBSERVATORY_EAVES_ROOM&&r.w===2&&r.h===3&&r.footprint?.join('/')===OBSERVATORY_EAVES_MASK.join('/');
+export function isAuthoredObservatoryEaves(r:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|'footprint'>):boolean{
+  return r.id===OBSERVATORY_EAVES_ROOM&&r.x===18&&r.y===-10&&r.w===2&&r.h===3&&r.footprint?.join('/')===OBSERVATORY_EAVES_MASK.join('/');
 }
 
 export function observatoryEavesCheckpoint(save:Parameters<typeof observatoryCheckpoint>[0]):string{
@@ -41,7 +42,7 @@ function stone(starLink:boolean,shutterLink:boolean):Box[]{
   return blocks;
 }
 
-/** No project shortcut: the Vane roof stays in stone until a real paired descent is built. */
+/** The retired project shortcut never opened: the Vane roof remains solid. The real Copper route is elsewhere. */
 export function makeObservatoryEaves(starLink=false,shutterLink=false):RoomDef{
   const a=OBSERVATORY_EAVES_LAYOUT,openings:Box[]=[];
   if(starLink){const [x,t,b]=a.star;openings.push([x,t,x,b]);}

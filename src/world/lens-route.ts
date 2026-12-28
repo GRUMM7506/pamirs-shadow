@@ -1,7 +1,7 @@
 import type {RoomDef} from './room';
 
 export const LENS_ROOM='p_lens';
-export const LENS_MASK=['11','01','01','01','11','01'] as const;
+export const LENS_MASK=['11','01','01','01','01','01'] as const;
 export const LENS_GATE='design:lens';
 export const LENS_LAYOUT={
   whistle:{whistle:[0,23,27],lens:[59,6,10]},

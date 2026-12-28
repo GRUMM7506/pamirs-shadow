@@ -1,5 +1,5 @@
 /** 138: observe the real Expedition scene and drive only gameplay inputs. */
-import {type Page} from '@playwright/test';
+import {expect,type Page} from '@playwright/test';
 import {T} from '../../src/engine/tilemap';
 import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
@@ -92,19 +92,28 @@ export async function upToHatch(j:WellNative){
   for(const f of [20,17,14,11,8,5,2])await straightUp(j,drop,f);
 }
 
-// Native draw calls, sampled on a disposable canvas. This compares the actual
-// minimap bridge and modal cells, not a parallel map visibility implementation.
+// Known authored grid locations, independent from MapView's visibility logic.
+const dropGrid={x:-13,y:19,w:3,h:3},hallGrid={x:-10,y:20,w:4,h:2};
+const frameGrid={x:-12,y:22,w:4,h:3},rootsGrid={x:-16,y:16,w:5,h:3};
+export const dropMapCells=['1,0','2,0','1,1','2,1'];
+export const hallMapCells=['0,0','1,0','2,0','3,0','0,1'];
+
+// Sample the actual shipped MapView draw calls. Its zoom can fit a map of any
+// size; never infer a room from arbitrary minimum rectangle pixel dimensions.
 export async function mapEvidence(page:Page,j:WellNative,modal=false){
+  const slot=modal?await j.save():null;
   if(modal){
     await j.drive(['KeyM'],2);
     await page.waitForFunction(()=>{
       const g=(window as unknown as W).__game;
       g.update();
-      const m=(g.scene as Play).modal;
-      return !!m&&'cam'in m&&'goal'in m&&'t'in m&&Number(m.t)>5;
+      const p=g.scene as Play,m=p.modal;
+      return !!m&&'cam'in m&&'goal'in m&&!(p as unknown as {opening:number}).opening;
     },{},{timeout:8000});
+    await j.drive([],18);
+    expect(await page.evaluate(()=>Number((((window as unknown as W).__game.scene as Play).modal as {t?:number}|null)?.t))).toBeGreaterThanOrEqual(18);
   }
-  const result=await page.evaluate(modal=>{
+  const result=await page.evaluate(({modal,dropGrid,hallGrid,frameGrid,rootsGrid})=>{
     const p=(window as unknown as W).__game.scene as Play;
     const el=document.createElement('canvas');
     el.width=960;el.height=540;
@@ -121,18 +130,68 @@ export async function mapEvidence(page:Page,j:WellNative,modal=false){
       },
       set(t,k,v){return Reflect.set(t,k,v,t);},
     });
-    if(modal){
-      if(!p.modal||!('cam'in p.modal)||!('goal'in p.modal))throw Error('Native map modal did not open');
-      p.modal.render(ctx,p);
-    }else p.render(ctx,1);
-    return {bridge:rows.filter(r=>r.fill==='#ff8ad0'&&(r.w===2||r.w===3)&&r.h===4).length,
-      underCells:rows.filter(r=>(modal?r.fill==='#e23a4b'&&Math.abs(r.alpha-.09)<.005:r.fill.startsWith('rgba(226, 58, 75,'))&&r.w>8&&r.h>4).length};
-  },modal);
+    if(!modal){
+      p.render(ctx,1);
+      return {bridge:rows.filter(r=>r.fill==='#ff8ad0'&&(r.w===2||r.w===3)&&r.h===4).length,
+        underCells:rows.filter(r=>r.fill.startsWith('rgba(226, 58, 75,')&&r.w===12&&r.h===8).length};
+    }
+    if(!p.modal||!('cam'in p.modal)||!('goal'in p.modal))throw Error('Native map modal did not open');
+    const m=p.modal as unknown as {cw:number;ch:number;cam:{cx:number;cy:number;z:number};render:(ctx:CanvasRenderingContext2D,p:Play)=>void};
+    const cw=m.cw*m.cam.z,ch=m.ch*m.cam.z;
+    const ox=240-m.cam.cx*cw,oy=113-m.cam.cy*ch;
+    const th=cw>=18?3:2;
+    if(!(cw>0&&ch>0))throw Error('Invalid native map dimensions');
+    m.render(ctx,p);
+    const near=(a:number,b:number,e=.001)=>Math.abs(a-b)<e;
+    const tiles=rows.filter(r=>near(r.w,cw)&&near(r.h,ch));
+    const redGlow=tiles.filter(r=>r.fill==='#e23a4b'&&near(r.alpha,.09,.005));
+    const body=tiles.filter(r=>near(r.alpha,1)&&/^rgba\((?:226, 58, 75|168, 140, 255|120, 100, 150),/.test(r.fill));
+    const evidence=(d:{x:number;y:number;w:number;h:number})=>{
+      const glow:string[]=[],paint:string[]=[],solid:string[]=[];
+      let inView=true;
+      for(let j=0;j<d.h;j++)for(let i=0;i<d.w;i++){
+        const key=i+','+j,gx=ox+(d.x+i)*cw,gy=oy+(d.y+j)*ch;
+        const bx=Math.round(ox+d.x*cw)+i*cw,by=Math.round(oy+d.y*ch)+j*ch;
+        inView&&=gx+cw/2>16&&gx+cw/2<464&&gy+ch/2>24&&gy+ch/2<202;
+        if(redGlow.some(r=>near(r.x,gx)&&near(r.y,gy)))glow.push(key);
+        // Allow the subpixel rounding of a different rectangular origin at an
+        // adjacent footprint. Mapped neutral paint in a hidden hole is a leak too.
+        if(body.some(r=>near(r.x,bx,1.01)&&near(r.y,by,1.01)))paint.push(key);
+        if(body.some(r=>near(r.x,bx)&&near(r.y,by)&&r.fill.startsWith('rgba(226, 58, 75,')))solid.push(key);
+      }
+      return {glow,paint,solid,inView};
+    };
+    const x=Math.round(ox-11.5*cw-th/2),y=Math.round(oy+19*ch)-2;
+    const bridge=rows.filter(r=>r.fill==='#ff8ad0'&&r.x===x&&r.y===y&&r.w===th&&r.h===4).length;
+    return {bridge,underCells:redGlow.length,drop:evidence(dropGrid),hall:evidence(hallGrid),
+      frame:evidence(frameGrid),roots:evidence(rootsGrid),grid:{cw,ch,ox,oy}};
+  },{modal,dropGrid,hallGrid,frameGrid,rootsGrid});
   if(modal){
-    await j.drive(['KeyM'],2);await j.drive([],12);
-    await page.waitForFunction(()=>!((window as unknown as W).__game.scene as Play).modal,{},{timeout:8000});
+    await j.drive(['KeyM'],2);
+    expect(await page.evaluate(()=>{const p=(window as unknown as W).__game.scene as Play;return !p.modal&&!(p as unknown as {opening:number}).opening;})).toBe(true);
+    await j.drive([],12);
+    expect(await page.evaluate(()=>!((window as unknown as W).__game.scene as Play).modal)).toBe(true);
+    expect(await j.save()).toEqual(slot);
   }
   return result;
+}
+
+/** Assert the specific real modal cells (and no red or neutral paint in holes). */
+export async function expectUnderMap(page:Page,j:WellNative,expected:'hidden'|'drop'|'hall',bridge:boolean){
+  const draw=await mapEvidence(page,j,true);
+  const empty={glow:[],paint:[],solid:[],inView:true};
+  const seen=(cells:string[])=>({glow:cells,paint:cells,solid:cells,inView:true});
+  expect(draw).toMatchObject({
+    underCells:expected==='hidden'?0:expected==='drop'?4:9,
+    drop:expected==='hidden'?empty:seen(dropMapCells),hall:expected==='hall'?seen(hallMapCells):empty,
+    frame:empty,
+    // Positive control: ordinary Roots is a real mapped or visited chamber
+    // even in the imported Drop archive with no hidden-passage receipt.
+    roots:{paint:['3,0','4,0','0,1','1,1','2,1','3,1','4,1','0,2','4,2'],inView:true},
+  });
+  if(bridge)expect(draw.bridge).toBeGreaterThan(0);
+  else expect(draw.bridge).toBe(0);
+  return draw;
 }
 
 /** Hold real inputs and stop the native clock on the first actionable tell. */

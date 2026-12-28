@@ -53,7 +53,7 @@ function fixture(def:RoomDef,x:number,f:number,seal?:Collider,swim=false){
 test('162 exact Line boundaries, six reciprocal gate faces, real dry assembly',()=>{
   const d=makeLine(true,true,true),closed=makeLine(),{map,ents}=parseRoom(d);
   expect(isAuthoredLine(d)).toBe(true);
-  expect([d.id,d.x,d.y,d.w,d.h,d.footprint]).toEqual([LINE_ROOM,-28,-4,6,2,['111000','111110']]);
+  expect([d.id,d.x,d.y,d.w,d.h,d.footprint]).toEqual([LINE_ROOM,-28,-4,6,2,['101000','111110']]);
   const faces=[[149,23,1,5,LINE_YARD_GATE],[13,33,4,1,LINE_RAIL_GATE],[73,0,4,1,LINE_HOME_GATE]] as const;
   expect(ents.filter(e=>e.type==='gate').map(e=>[e.x,e.y,e.w,e.h,e.flag])).toEqual(faces);
   for(const b of boundaries(d))for(let j=0;j<b.length;j++){

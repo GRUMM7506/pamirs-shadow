@@ -1504,6 +1504,12 @@ async function signalPocket(page:Page,h:H,info:TestInfo,phone:boolean){
   const s=TOWER_SIGNAL;
   await intoTower(h);await towerMain(h);await h.walk(98);await h.standing(tower,28);
   const before=await h.raw();
+  // The copied historical slot records three of the six guardians only in
+  // bosses. Play restores their canonical flags in memory on Continue; the
+  // first genuine pickup subsequently persists that normalized save.
+  expect(before.flags).toEqual({...oldFlags,[READ]:1,[KEPT]:1});
+  expect(before.bosses).toEqual(oldList);
+  const canonicalFlags={...before.flags,'boss:bronze':1,'boss:dark':1,'boss:leopard':1};
   const touch=phone?new FannTouch(page,await page.context().newCDPSession(page)):null;
   const audit=()=>page.evaluate(()=>(window as unknown as FannWindow).__fannTouchAudit);
   const beforeAudit=phone?await audit():null;
@@ -1517,6 +1523,9 @@ async function signalPocket(page:Page,h:H,info:TestInfo,phone:boolean){
       oldKit:p.save.abilities,ending:p.save.ending};
   });
   let current=await read(),held:string[]=[];
+  expect(current.flags).toEqual(canonicalFlags);
+  expect(current.coins).toBe(before.coins);
+  expect(current.collected).toEqual(before.collected);
   const apply=async(want:string[])=>{
     if(want.length===held.length&&want.every(k=>held.includes(k)))return;
     if(touch){
@@ -1573,7 +1582,9 @@ async function signalPocket(page:Page,h:H,info:TestInfo,phone:boolean){
     await board();await until('early',120);
     await step([right,jump],28);await step([right],36);
     expect(current).toMatchObject({f:28,ground:true,coins:before.coins});
-    expect(current.collected).toEqual(before.collected);expect(await h.raw()).toEqual(before);
+    expect(current.collected).toEqual(before.collected);
+    expect(current.flags).toEqual(canonicalFlags);
+    expect(await h.raw()).toEqual(before);
     await h.snapshot(info,'signal-early-miss-dry-retry');
     await fine(98);await board();await until('high',150);
     await until('edge',20,[right]);await step([],4);
@@ -1582,11 +1593,20 @@ async function signalPocket(page:Page,h:H,info:TestInfo,phone:boolean){
     await step([right,jump],28);await step([right],10);await step([],15);
     expect(current).toMatchObject({f:13,ground:true});
     await fine(110.5);expect(current.coins).toBe(before.coins+TOWER_SIGNAL.amount);
-    expect(current.collected).toEqual([...before.collected,s.key]);expect(current.flags).toEqual(before.flags);
+    expect(current.collected).toEqual([...before.collected,s.key]);
+    expect(current.flags).toEqual(canonicalFlags);
     await h.snapshot(info,'signal-pocket-pay-and-note');
     const after=await h.raw();expect(after.coins).toBe(before.coins+s.amount);
+    expect(after.collected).toEqual([...before.collected,s.key]);
+    expect(after.flags).toEqual(canonicalFlags);
+    expect(after.bosses).toEqual(before.bosses);
+    expect(after.abilities).toEqual(before.abilities);
+    expect(after.ending).toBe(before.ending);
     await until('leave',100,[left]);await step([],80);
     expect(current).toMatchObject({f:28,ground:true,coins:after.coins});
+    expect(current.collected).toEqual(after.collected);
+    expect(current.flags).toEqual(canonicalFlags);
+    expect(await h.raw()).toEqual(after);
     if(phone){const a=await audit();expect(a.keyboard).toBe(beforeAudit!.keyboard);expect(a.synthetic).toBe(0);expect(a.maxActive).toBe(2);}
     await h.snapshot(info,'signal-ability-free-return');
     return after;
@@ -1598,7 +1618,10 @@ test('Tower signal pocket: real early miss, moving basket, payoff, old Wall retu
   const after=await signalPocket(page,h,info,false);await h.tick(2);await towerHome(h);await h.reload();
   // Continue is allowed to restore the normal checkpoint rather than the optional ledge.
   const restored=await h.read();expect(restored.coins).toBe(after.coins);
+  expect(restored.collected).toEqual(after.collected);
   expect(restored.collected.filter(k=>k===TOWER_SIGNAL.key)).toHaveLength(1);
+  expect(restored.flags).toEqual(after.flags);
+  expect((await h.raw()).bosses).toEqual(after.bosses);
   expect(restored.ending).toBeNull();
 });
 

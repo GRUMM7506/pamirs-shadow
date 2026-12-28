@@ -7,13 +7,18 @@ import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
 export const STONE_SHELTER_ROOM='p_shelter';
 export const STONE_SHELTER_RIBS_GATE='ab:swim';
 export const STONE_SHELTER_SAIL_GATE='all:boss:dark,ab:double';
-export const STONE_SHELTER_MASK=['111','100','110'] as const;
+export const STONE_SHELTER_LEGACY_MASK=['111','100','110'] as const;
+// The thick overhead rock is visual shelter, not a traversable atlas cell.
+// Retain its solid raw tiles and old backdrop, but do not claim its top row.
+export const STONE_SHELTER_MASK=['000','100','110'] as const;
 export const STONE_SHELTER_LAYOUT={
   ribs:[0,23,27], start:[5,27], save:[12,27], ribbon:[18,27], sail:[59,40,44],
 } as const;
 
 export function isAuthoredStoneShelter(d:Pick<RoomDef,'id'|'w'|'h'|'footprint'>):boolean {
-  return d.id===STONE_SHELTER_ROOM&&d.w===3&&d.h===3&&d.footprint?.join('/')===STONE_SHELTER_MASK.join('/');
+  const shape=d.footprint?.join('/');
+  return d.id===STONE_SHELTER_ROOM&&d.w===3&&d.h===3&&
+    (shape===STONE_SHELTER_MASK.join('/')||shape===STONE_SHELTER_LEGACY_MASK.join('/'));
 }
 
 export function stoneShelterCheckpoint(save:Parameters<typeof avalancheRibsCheckpoint>[0]):string {

@@ -1,7 +1,7 @@
 import type {RoomDef} from './room';
 
 export const STEP_ROOM='a_step';
-export const STEP_MASK=['011','010','111','010'] as const;
+export const STEP_MASK=['010','010','111','010'] as const;
 export const STEP_SPUR_GATE='design:west';
 export const STEP_ROCK_GATE='all:ab:wall,design:west';
 

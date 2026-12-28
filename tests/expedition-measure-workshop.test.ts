@@ -36,7 +36,7 @@ function room(id: string, x: number, y: number, footprint: string[], cuts: [x: n
   });
   return { id, name: id, zone: 'ruins', x, y, w, h, footprint, rows };
 }
-const market = room('r_market', -26, 2, ['01000', '11111', '10111']);
+const market = room('r_market', -26, 2, ['00000', '11111', '10011']);
 function installRooms(passage: 'closed' | 'paired' | 'one-sided' = 'closed') {
   const workshop = room('r_measure_workshop', -30, 1, ['11', '10'],
     [[59, 6, 9], ...(passage === 'closed' ? [] : [[0, 6, 9] as [number, number, number]])]);
@@ -183,7 +183,7 @@ test('authored Counterweight only records the ordered genuine Pogo, then an actu
   expect(pin.ent.onHit(pin.p, 1, 1, 'pogo')).toBe(false); // single sample
   s.flags[M.right] = 1;
   expect(pin.ent.onHit(pin.p, 1, 1, 'melee')).toBe(false);
-  expect(pin.toastMsg.mock.lastCall?.[0]).toBe('The wedge won’t move from the side.');
+  expect(pin.toastMsg.mock.lastCall?.[0]).toBe("The wedge won't move from the side.");
   s.abilities.length = 0;
   expect(pin.ent.onHit(pin.p, 1, 1, 'pogo')).toBe(false); // kind alone is not the ability
   s.abilities.push('pogo');

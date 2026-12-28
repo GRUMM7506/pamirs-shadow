@@ -1,5 +1,6 @@
 import { TILE as t } from '../config';
 import type { RoomDef } from '../world/room';
+import {isAuthoredResonanceLift} from '../world/resonance-lift-route';
 import { line } from './bossfx';
 import type { SceneGlow } from './scenery';
 
@@ -57,8 +58,7 @@ function head(c:CanvasRenderingContext2D,r:RoomDef):void{
 /** Anchored guides tell the player where the moving floor will come back.
  * They never draw a second cabin or a horizontal line over the open shaft. */
 export function expeditionResonanceLiftArchitecture(r:RoomDef):Paint|undefined{
-  if(r.id!=='k_resonance_01'||r.zone!=='caves'||r.x!==-31||r.y!==14||
-    r.footprint?.join('/')!=='110/011/010/011')return undefined;
+  if(!isAuthoredResonanceLift(r))return undefined;
   return(c,lights)=>{
     c.save();
     head(c,r);

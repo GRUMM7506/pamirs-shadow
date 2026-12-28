@@ -2,7 +2,7 @@ import {TILE} from '../config';
 import type {RoomDef} from './room';
 import type {SaveData} from '../game/save';
 export const ASHT_TRAIL_ROOM='a_trail';
-export const ASHT_TRAIL_MASK=['110000','111111','100110'] as const;
+export const ASHT_TRAIL_MASK=['000000','111111','000110'] as const;
 export const ASHT_TRAIL_SECRET='secret:a_trail:23,9';
 export const ASHT_TRAIL_LAMB='lamb:trail';
 export const ASHT_TRAIL_LAYOUT={

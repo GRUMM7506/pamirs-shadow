@@ -15,7 +15,7 @@ import {D,J,L,R,wellBoot,type WellNative} from './well-native';
 
 export const SHAFT='p_lens',WHISTLE='p_whistle',STAR=dome,PEAK='p_peak',SAIL='p_sail';
 export const LENS='design:lens',LEOPARD='boss:leopard';
-export const LENS_MASK='11/01/01/01/11/01';
+export const LENS_MASK='11/01/01/01/01/01';
 const flags={...laterMadina,[LEOPARD]:0,'sogd_public:open':1,'crypt:open':1,
   r_threshold_witnessed:1,r_sogd_shutters:1};
 
@@ -38,7 +38,7 @@ export function readOptics(page:Page){
     const grip=p.player;
     const signal=control&&{pulses:control.signaled,active:control.signaling,visible:control.signalVisible(p)};
     return {room:p.def.id,x:grip.cx/tile,feet:grip.bottom/tile,ground:grip.onGround,hp:p.hp,
-      wet:grip.inWater,deaths:p.save.deaths,air:grip.air,signal:signal??null,flash:p.flash,
+      wet:grip.inWater,deaths:p.save.deaths,air:grip.air,frescoes:[...p.save.frescoes],signal:signal??null,flash:p.flash,
       opt:p.game.settings.flashes,receipt:p.save.flags[key]??0,flags:{...p.save.flags},
       toast:p.toast?.text??null,visits:[...p.save.visited],writes:w.__lensSlotWrites??0,
       floorClip:p.map.solidRect(grip.body.x,grip.body.y,grip.body.w,grip.body.h)};

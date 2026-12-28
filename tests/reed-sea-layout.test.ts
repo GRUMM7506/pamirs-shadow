@@ -8,7 +8,7 @@ import { ReedRustle } from '../src/game/entities/reed-rustle';
 import type { Play } from '../src/game/play';
 import { Player,type Ability } from '../src/game/player';
 import {
-  makeReedSea,REED_SEA_LAYOUT as a,REED_SEA_MASK,REED_SEA_PURSE,
+  makeReedSea,reedServiceMounted,REED_SEA_LAYOUT as a,REED_SEA_MASK,REED_SEA_PURSE,
 } from '../src/world/expedition-reed-sea';
 import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
 import { mask,TestHost } from './helpers';
@@ -142,7 +142,9 @@ test('the Camp/Reed Sea pass is ungated; old Camp hall remains byte-identical fr
   const {makeTugaiCamp}=await import('../src/world/expedition-tugai-camp');
   const {previewOpenings}=await import('../src/world/preview-passages');
   const camp=EXPEDITION.find(r=>r.id==='t_camp')!,reeds=EXPEDITION.find(r=>r.id==='t_reeds')!;
-  const prior=makeTugaiCamp(true,false,true),oldCamp=makeTugaiCamp(true,true,true),oldReeds=makeReedSea(true,true,true);
+  const prior=makeTugaiCamp(true,false,true),oldCamp=makeTugaiCamp(true,true,true),oldReeds=makeReedSea(true,true,true,false,true);
+  // Hold the independent dry service detour constant when testing Whisper.
+  expect(reedServiceMounted(reeds)).toBe(true);expect(reedServiceMounted(oldReeds)).toBe(true);
   // Opening Reed Sea still changes nothing from the samovar east, even
   // after adding the independent descent to the Mire.
   for(let y=0;y<camp.rows.length;y++)expect(camp.rows[y]?.slice(18)).toBe(prior.rows[y]?.slice(18));

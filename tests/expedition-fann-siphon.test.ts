@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import { expect, test } from 'vitest';
 import { TILE } from '../src/config';
 import type { Action } from '../src/engine/input';
@@ -5,12 +6,34 @@ import { T } from '../src/engine/tilemap';
 import { phasedCurrent } from '../src/game/swim-current';
 import { Player } from '../src/game/player';
 import { fannDrain } from '../src/world/expedition-fann-drain';
-import { fannSiphon, SIPHON_LAYOUT as S } from '../src/world/expedition-fann-siphon';
-import { SIPHON_PHASE, FANN_SIPHON_GATE, siphonCheckpoint, siphonUnlocked } from '../src/world/fann-siphon';
+import { fannSiphon, makeFannSiphon, SIPHON_LAYOUT as S } from '../src/world/expedition-fann-siphon';
+import { SIPHON_PHASE, FANN_SIPHON_GATE, FANN_SIPHON_MASK, FANN_SIPHON_LEGACY_MASK, isAuthoredFannSiphon, siphonCheckpoint, siphonUnlocked, siphonGateRoom } from '../src/world/fann-siphon';
 import { previewOpenings } from '../src/world/preview-passages';
-import { boundaries, parseRoom } from '../src/world/room';
+import { boundaries, parseRoom, checkRoomShape, ownsCell } from '../src/world/room';
 import { crossing } from '../src/world/threshold';
 import { mask, TestHost } from './helpers';
+
+test('both Siphon builder variants retain exact a207e5e bodies and water behind the truthful contour',()=>{
+  const variants=[];
+  for(const connected of [false,true]){
+    const room=makeFannSiphon(connected);
+    expect(room.footprint).toEqual(FANN_SIPHON_MASK);
+    expect(checkRoomShape(room)).toEqual([]);
+    const {map}=parseRoom(room);
+    for(const [i,j] of [[5,0],[5,1],[1,2]]){
+      expect(ownsCell(room,i,j)).toBe(false);
+      for(let y=j*17;y<(j+1)*17;y++)for(let x=i*30;x<(i+1)*30;x++)expect(map.get(x,y)).toBe(T.SOLID);
+    }
+    expect(isAuthoredFannSiphon(room)).toBe(true);
+    expect(isAuthoredFannSiphon({...room,footprint:[...FANN_SIPHON_LEGACY_MASK]})).toBe(true);
+    expect(isAuthoredFannSiphon({...room,x:room.x+1})).toBe(false);
+    expect(isAuthoredFannSiphon({...room,zone:'city'})).toBe(false);
+    expect(isAuthoredFannSiphon({...room,footprint:['111110','100001','100000']})).toBe(false);
+    const record={...room};delete record.footprint;variants.push(record);
+  }
+  expect(siphonGateRoom(fannDrain)).toBe(true);
+  expect(createHash('sha256').update(JSON.stringify(variants)).digest('hex')).toBe('9fd38e3e2c50553edcb7e2bc8d7112a841326cfb995fbdfef0a7f72509bc69f9');
+});
 
 test('Siphon’s Drain seam stays reciprocal and requires real saved gifts and Dark victory', () => {
   const save={abilities:['swim','double'],flags:{'sogd_public:open':1,fann_echo_addressed:1},bosses:['dark']};

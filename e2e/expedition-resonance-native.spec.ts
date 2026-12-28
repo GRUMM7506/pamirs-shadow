@@ -1,6 +1,7 @@
 import {expect,test} from '@playwright/test';
 import type {Play} from '../src/game/play';
 import {BIT} from '../src/engine/input';
+import {T} from '../src/engine/tilemap';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {FANN_TRAIL as F} from '../src/world/fann-trail';
 import {boardCabin,deck,dry,enterResonance,exitResonance,future,lowerArrived,mirror,proof,readResonance,
@@ -19,6 +20,13 @@ test('141: без навыков из Зеркала, безопасный пр�
   await enterResonance(j);
   const entry=await readResonance(page,true);
   expect(entry).toMatchObject({room:resonance,checkpoint:mirror,feet:deck.top,lit:false,proof:[1,1,1,0,0]});
+  const contour=await page.evaluate(solid=>{
+    const p=(window as unknown as FannWindow).__game.scene as Play;
+    if(p.def.id!=='k_resonance_01')throw Error('Resonance Lift missing');
+    return {shape:p.def.footprint?.join('/'),roof:p.def.rows.slice(0,17).every((r,y)=>
+      r.slice(0,60)==='#'.repeat(60)&&Array.from({length:60},(_,x)=>p.map.get(x,y)).every(t=>t===solid))};
+  },T.SOLID);
+  expect(contour).toEqual({shape:'000/011/010/011',roof:true});
   expect(entry.visits).toContain(resonance);
   expect(entry.visits).not.toContain(future);
   await j.capture(info,'141-actual-d251-mutual-stone-mouth-at-1x');

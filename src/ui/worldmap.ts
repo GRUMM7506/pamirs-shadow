@@ -70,8 +70,9 @@ import { CAISSON_SECRET,isAuthoredPierCaissons } from '../world/expedition-pier-
 import { HISOR_GATE_ALLEY,HISOR_GATE_ROOM,hisorGateCheckpoint } from '../world/expedition-hisor-gate';
 /** Отрисовка карты мира: комнаты, проходы, маркеры. Общая для экрана карты и мини-карты. */
 import { T } from '../engine/tilemap';
+import { MOVE, TILE } from '../config';
 import type { Play } from '../game/play';
-import { boundaries, mapAnchor, CELL_H, CELL_W, parseRoom, type RoomDef } from '../world/room';
+import { boundaries, mapAnchor, ownsCell, CELL_H, CELL_W, parseRoom, type RoomDef } from '../world/room';
 import { allRooms, getRoom, roomAtCell, worldRevision } from '../world/world';
 import { atlas, expedition } from '../world/expedition-mode';
 import { CAVE_MOUTH_ROOM, caveMouthCheckpoint, isAuthoredCaveMouth } from '../world/cave-mouth';
@@ -248,6 +249,28 @@ export function known(p: Play, def: RoomDef): Known {
   // тайную комнату карта зоны не показывает: её находят ногами
   if (p.save.flags['map:' + def.zone] && !def.secret) return 'mapped';
   return null;
+}
+
+/**
+ * The death receipt stores the safe Player body origin, not its centre or an
+ * atlas cell. Project that centre in the original local coordinate envelope.
+ * An old invalid/cropped coordinate only supports a room-level map anchor;
+ * never move the purse, imply a recovered position, or reveal an unknown room.
+ */
+export function droppedCoinsMapCell(p: Play, legacyY = 0.7): [number, number] | null {
+  const dr = p.save.dropped;
+  const def = dr && getRoom(dr.room);
+  if (!dr || !def) return null;
+  // The separate older worlds keep their established icon positions.
+  if (!expedition || atlas || p.rush) return [def.x + 0.5, def.y + legacyY];
+  if (known(p, def) !== 'visited') return null;
+  if (Number.isFinite(dr.x) && Number.isFinite(dr.y) && dr.x >= -MOVE.hitboxW / 2 && dr.y >= 0) {
+    const x = (dr.x + MOVE.hitboxW / 2) / (CELL_W * TILE);
+    const y = (dr.y + MOVE.hitboxH / 2) / (CELL_H * TILE);
+    if (ownsCell(def, Math.floor(x), Math.floor(y))) return [def.x + x, def.y + y];
+  }
+  const [x, y] = mapAnchor(def);
+  return ownsCell(def, Math.floor(x), Math.floor(y)) ? [def.x + x, def.y + y] : null;
 }
 
 /** Флаг «этим тайным ходом уже ходили» — один на пару комнат. */
@@ -439,13 +462,10 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
   ctx.fillStyle = '#3fe0d0';
   ctx.fillRect(Math.round(px), Math.round(py), 1, 1);
   // монеты-тень
-  const dr = p.save.dropped;
-  if (dr && markers) {
-    const r = roomInfos().get(dr.room);
-    if (r) {
-      ctx.fillStyle = '#c8a0ff';
-      ctx.fillRect(Math.round(ox + (r.def.x + 0.5) * cw) - 1, Math.round(oy + (r.def.y + 0.7) * ch), 3, 2);
-    }
+  const drop = markers ? droppedCoinsMapCell(p) : null;
+  if (drop) {
+    ctx.fillStyle = '#c8a0ff';
+    ctx.fillRect(Math.round(ox + drop[0] * cw) - 1, Math.round(oy + drop[1] * ch), 3, 2);
   }
 }
 

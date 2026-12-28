@@ -56,7 +56,7 @@ const step=makeSaltStep(true,true),rock=makeWaterlineRock(true,true),spur=makeBr
 
 test('167 uses exactly the two real gated pairs, genuine ice and supported rough study; Satchel is solid',()=>{
   expect(isAuthoredSaltStep(step)).toBe(true);
-  expect([step.id,step.x,step.y,step.footprint,step.secret]).toEqual([STEP_ROOM,-33,-16,['011','010','111','010'],true]);
+  expect([step.id,step.x,step.y,step.footprint,step.secret]).toEqual([STEP_ROOM,-33,-16,['010','010','111','010'],true]);
   const off=makeSaltStep(),oldRock=makeWaterlineRock(true),oldSpur=makeBrokenSpur();
   for(const b of boundaries(step))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);

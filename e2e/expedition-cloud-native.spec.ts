@@ -1,5 +1,6 @@
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
+import {CLOUD_PASTURE_WORDS} from '../src/story/expedition-cloud-pasture';
 import {verifyBlocked} from './fixtures/flume-native';
 import {advanceTo,isApparentCollision} from './fixtures/salt-step-native';
 import {hopToward} from './fixtures/road-native';
@@ -77,10 +78,12 @@ for(const heavy of [false,true])test('170 Cloud: '+(heavy?'owned heavy boots':'n
   await j.capture(info,'170-late-catch-f33-'+heavy);
   await walkCloud(j,33.5,.22);await hopToward(page,j,CLOUD,33.5,31);await hopToward(page,j,CLOUD,33.5,28);
   await crossGap(j);await lookout(j);
-  const before=await stepRead(page),key=await windRead(page);
-  expect(key.marker).toBe(true);expect(key.words??'').not.toMatch(/Smoke from the sheep camp/);
+  const before=await stepRead(page),key=await windRead(page,false,true);
+  expect(key).toMatchObject({marker:true,authored:1,actorCount:1,lookReady:true,promptLabels:1});
+  expect(key.words??'').not.toMatch(/Smoke from the sheep camp/);
+  await j.capture(info,'170-actual-grounded-Kosh-prompt-'+heavy);
   await j.drive([U],1);await j.drive([],8);
-  expect((await windRead(page)).words).toMatch(/Smoke from the sheep camp/);
+  expect((await windRead(page)).words).toBe(CLOUD_PASTURE_WORDS.en.view);
   expect((await stepRead(page)).writes).toBe(before.writes);
   expect(bodySnapshot(await stepRead(page))).toEqual(bodySnapshot(before));
   await j.capture(info,'170-actual-grounded-Kosh-account-'+heavy);
@@ -102,6 +105,6 @@ test('170 Cloud: visible ribbons follow the real naturally varying wind, and no 
   const max=observations.reduce((a,b)=>Math.abs(a.wind)>Math.abs(b.wind)?a:b);
   expect(Math.abs(min.wind)).toBeLessThan(.18);expect(Math.abs(max.wind)).toBeGreaterThan(.32);
   expect(max.ink).toBeGreaterThan(min.ink);
-  expect(observations.every(x=>x.hp===5&&x.deaths===0&&x.room===CLOUD)).toBe(true);
+  expect(observations.every(x=>x.marker&&x.authored===1&&x.actorCount===1&&!x.lookReady&&x.hp===5&&x.deaths===0&&x.room===CLOUD)).toBe(true);
   await j.capture(info,'170-authored-native-wind-ribbon-pixels');
 });

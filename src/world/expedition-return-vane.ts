@@ -5,12 +5,12 @@ import { CELL_H, CELL_W, type EntDef, type RoomDef } from './room';
 import { isSolid, type Tilemap } from '../engine/tilemap';
 
 export const RETURN_VANE_ROOM='p_return_vane';
-export const RETURN_VANE_MASK=['1111','0001'] as const;
+export const RETURN_VANE_MASK=['1111','0000'] as const;
 export const RETURN_VANE_WINCH_GATE=RELIEF_DONE_FLAG;
 export const RETURN_VANE_LAYOUT={
   winch:[0,6,10], start:[4,10], launch:[17.7,11], ring:[23,7], window:[35,8],
   catch:[18,26,15], westBrace:[18,20,13], eastBrace:[26,28,12],
-  saddle:[119,6,10], turn:[119,23,27], eaves:[13,16,0], copper:[43,46,0],
+  saddle:[119,6,10],  eaves:[13,16,0], copper:[43,46,0],
 } as const;
 
 export function isAuthoredReturnVane(r:Pick<RoomDef,'id'|'w'|'h'|'footprint'>):boolean {

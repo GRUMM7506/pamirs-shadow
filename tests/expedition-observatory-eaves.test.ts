@@ -1,12 +1,13 @@
+import {createHash} from 'node:crypto';
 import { expect,test,vi } from 'vitest';
 import { TILE } from '../src/config';
 import { T } from '../src/engine/tilemap';
 import type { Action } from '../src/engine/input';
 import { Anchor } from '../src/game/entities/items';
 import { Player,type Ability } from '../src/game/player';
-import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
+import { boundaries,CELL_W,CELL_H,ownsCell,mapAnchor,checkRoomShape,parseRoom } from '../src/world/room';
 import {
-  makeObservatoryEaves,OBSERVATORY_EAVES_LAYOUT as a,OBSERVATORY_EAVES_MASK,
+  makeObservatoryEaves,OBSERVATORY_EAVES_LAYOUT as a,OBSERVATORY_EAVES_MASK,isAuthoredObservatoryEaves,observatoryEavesCheckpoint,
 } from '../src/world/expedition-observatory-eaves';
 import { mask,TestHost } from './helpers';
 
@@ -100,12 +101,78 @@ test('the live dome and eaves are ungated both ways; Vane and lower Winch remain
   const { EXPEDITION }=await import('../src/world/expedition');
   const { previewOpenings }=await import('../src/world/preview-passages');
   const get=(id:string)=>EXPEDITION.find(r=>r.id===id)!;
-  const dome=get('p_star'),eaves=get('p_star_eaves'),vane=get('p_return_vane');
+  const dome=get('p_star'),eaves=get('p_star_eaves'),vane=get('p_return_vane'),shutter=get('p_star_shutter');
   for(const pair of [previewOpenings(dome,eaves,3,2),previewOpenings(eaves,dome,-1,0)]){
+    expect(pair).toHaveLength(4);
+    expect(pair.every(o=>o.gates.length===0&&!o.verticalTravel)).toBe(true);
+  }
+  for(const pair of [previewOpenings(eaves,shutter,2,0),previewOpenings(shutter,eaves,-1,1)]){
     expect(pair).toHaveLength(4);
     expect(pair.every(o=>o.gates.length===0&&!o.verticalTravel)).toBe(true);
   }
   expect(previewOpenings(eaves,vane,1,3)).toEqual([]);
   expect(previewOpenings(vane,eaves,0,-1)).toEqual([]);
   expect(previewOpenings(dome,get('p_relief_winch'),2,4)).toEqual([]);
+  const {copperLinked,copperAllows}=await import('../src/story/expedition-copper-route');
+  const copper=get('p_copper');
+  expect(copper.secret).toBe(true);
+  expect(copperLinked(copper,shutter,'shutter')).toBe(true);
+  expect(copperLinked(copper,vane,'vane')).toBe(true);
+  const cold:Parameters<typeof copperAllows>[1]={abilities:['hook'],bosses:['leopard'],flags:{}};
+  expect(copperAllows('shutter',cold)).toBe(false);
+  expect(copperAllows('shutter',{...cold,flags:{p_observatory_shutter:1}})).toBe(true);
+  expect(copperAllows('vane',{...cold,flags:{p_observatory_shutter:1}})).toBe(false);
+  expect(copperAllows('vane',{...cold,flags:{p_observatory_shutter:1,'design:discover_p_copper':1}})).toBe(true);
+});
+
+
+test('the four official old builders retain every raw row, ring, marker and draw payload after retiring the lower ownership',()=>{
+  const variants=[];
+  for(const [star,shutter] of [[false,false],[true,false],[false,true],[true,true]] as const){
+    const r=makeObservatoryEaves(star,shutter),{map}=parseRoom(r);
+    variants.push([r.rows,r.ents,r.decorations]);
+    expect([r.x,r.y,r.w,r.h]).toEqual([18,-10,2,3]);
+    expect(isAuthoredObservatoryEaves(r)).toBe(true);
+    expect(isAuthoredObservatoryEaves({...r,x:r.x+1})).toBe(false);
+    expect(isAuthoredObservatoryEaves({...r,footprint:['11','01','01']})).toBe(false);
+    expect(mapAnchor(r)).toEqual([.5,.5]);
+    expect(checkRoomShape(r)).toEqual([]);
+    for(let cy=1;cy<3;cy++){
+      expect(ownsCell(r,1,cy)).toBe(false);
+      for(let y=cy*CELL_H;y<(cy+1)*CELL_H;y++)for(let x=0;x<2*CELL_W;x++){
+        expect(r.rows[y]?.[x]).toBe('#');expect(map.get(x,y)).toBe(T.SOLID);
+      }
+    }
+  }
+  // This is the actual aggregate captured from official a207e5e4 before the mask change.
+  expect(createHash('sha256').update(JSON.stringify(variants)).digest('hex')).toBe('b14934ad89c1fa1bce8d77e1a24b37c68e833761abbe55a974751865721722e8');
+  const proof={abilities:['hook'],bosses:['dark'],flags:{p_watch_route_ready:1,pamir_rope_set:1,pamir_relief_done:1,p_return_report_sent:1}};
+  expect(observatoryEavesCheckpoint(proof)).toBe('p_peak');
+  expect(observatoryEavesCheckpoint({...proof,bosses:['dark','leopard']})).toBe('p_star_eaves');
+  expect(observatoryEavesCheckpoint({...proof,flags:{...proof.flags,'boss:leopard':1}})).toBe('p_star_eaves');
+});
+
+test('the exact previous roof artwork and glow are retained, with no paint inside either retired lower cell',async()=>{
+  const {expeditionDomeEavesArchitecture}=await import('../src/gfx/expedition-observatory');
+  const before=globalThis.OffscreenCanvas;
+  let image:Uint8ClampedArray|undefined;
+  class Recorder {
+    constructor(readonly width:number,readonly height:number){}
+    getContext(){return {createImageData:(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)}),
+      putImageData:(i:{data:Uint8ClampedArray})=>{image=i.data.slice();}};}
+  }
+  (globalThis as unknown as {OffscreenCanvas:typeof Recorder}).OffscreenCanvas=Recorder;
+  try{
+    const glows:Parameters<NonNullable<ReturnType<typeof expeditionDomeEavesArchitecture>>>[1]=[];
+    let dims:number[]=[];
+    expeditionDomeEavesArchitecture(makeObservatoryEaves(true,true))!({drawImage(c:Recorder){dims=[c.width,c.height];}} as unknown as CanvasRenderingContext2D,glows);
+    expect(dims).toEqual([60*TILE,51*TILE]);
+    expect(image).toBeDefined();
+    let alpha=0,below=0;
+    for(let y=0;y<dims[1]!;y++)for(let x=0;x<dims[0]!;x++)if(image![(y*dims[0]!+x)*4+3]){
+      alpha++;if(y>=CELL_H*TILE)below++;
+    }
+    expect([alpha,below]).toEqual([2154,0]);
+    expect(createHash('sha256').update(image!).update(JSON.stringify(glows)).digest('hex')).toBe('53a21ac78dc17c4eb78aba808fcc7e951827e8b672dc5bd4e91cebdd5444a70e');
+  }finally{globalThis.OffscreenCanvas=before;}
 });

@@ -80,7 +80,7 @@ test('143: настоящий старый открытый слот сохра�
   const j=await shopBoot(page,{room:shop,saveId:shop,visited:[mirror,resonance,arch,shop],flags:{...proof,...old},coins:73},'tg');
   await j.boot();await j.drive([],60);
   const stable=await readShop(page,true);
-  expect(stable).toMatchObject({room:shop,x:workshop.archiveX,feet:workshop.actorFloor,ground:true,...dry,flags:old,
+  expect(stable).toMatchObject({room:shop,x:workshop.archiveX,feet:workshop.actorFloor,ground:true,...dry,shape:'111/000',foundation:true,flags:old,
     proof:{...noBoot,open:1,fixed:1,tested:1,call:1},abilities:[],coin:73,items:receipts});
   await j.walk(65.3,.22);
   await hopToward(page,j,shop,68.5,11);

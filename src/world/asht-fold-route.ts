@@ -2,7 +2,7 @@ import {TILE} from '../config';
 import type {RoomDef} from './room';
 
 export const ASHT_FOLD_ROOM='a_fold';
-export const ASHT_FOLD_MASK=['1111','0001'] as const;
+export const ASHT_FOLD_MASK=['1111','0000'] as const;
 export const ASHT_FOLD_HEART='heart:a_fold:3,14';
 export const ASHT_FOLD_LAMB='lamb:fold';
 export const ASHT_FOLD_LAYOUT={

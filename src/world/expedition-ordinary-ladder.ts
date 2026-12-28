@@ -3,7 +3,8 @@ import { UPPER_PIER_NET, UPPER_PIER_ROOM, upperPierCheckpoint } from './expediti
 import type { RoomDef } from './room';
 
 export const ORDINARY_LADDER_ROOM='l_ladder';
-export const ORDINARY_LADDER_MASK=['10','10','11'] as const;
+export const ORDINARY_LADDER_LEGACY_MASK=['10','10','11'] as const;
+export const ORDINARY_LADDER_MASK=['10','10','10'] as const;
 export const ORDINARY_LADDER_LAYOUT={
   upper:[13,16,0],
   chute:[22,24,0],
@@ -13,11 +14,13 @@ export const ORDINARY_LADDER_LAYOUT={
   returnRun:[3,6,9,12,15,18,21,24,27,30,33,36,39,42,45,48],
 } as const;
 
-export function isAuthoredOrdinaryLadder(d:Pick<RoomDef,'id'|'w'|'h'|'footprint'>):boolean {
-  return d.id===ORDINARY_LADDER_ROOM&&d.w===2&&d.h===3&&d.footprint?.join('/')===ORDINARY_LADDER_MASK.join('/');
+export function isAuthoredOrdinaryLadder(d:Pick<RoomDef,'id'|'zone'|'x'|'y'|'w'|'h'|'footprint'>):boolean {
+  const mask=d.footprint?.join('/');
+  return d.id===ORDINARY_LADDER_ROOM&&d.zone==='lake'&&d.x===-13&&d.y===-13&&d.w===2&&d.h===3&&
+    (mask===ORDINARY_LADDER_MASK.join('/')||mask===ORDINARY_LADDER_LEGACY_MASK.join('/'));
 }
 
-export function ladderDropOnly(d:Pick<RoomDef,'id'|'w'|'h'|'footprint'>,x:number):boolean {
+export function ladderDropOnly(d:Pick<RoomDef,'id'|'zone'|'x'|'y'|'w'|'h'|'footprint'>,x:number):boolean {
   const [l,r]=ORDINARY_LADDER_LAYOUT.chute;
   return isAuthoredOrdinaryLadder(d)&&x>=l&&x<=r;
 }

@@ -216,7 +216,7 @@ test('a historic Dark-only win still leaves the actual new roof locked while wes
 
 test('old authentic Grotto pairs and historical rock; live Glass remains separate and hidden',()=>{
   expect(checkRoomShape(glowGrotto)).toEqual([]);
-  expect([glowGrotto.x,glowGrotto.y,glowGrotto.footprint]).toEqual([-8,14,['11111','10010','10010']]);
+  expect([glowGrotto.x,glowGrotto.y,glowGrotto.footprint]).toEqual([-8,14,['11111','10010','10000']]);
   for(const edges of [previewOpenings(wingShrine,glowGrotto,3,0),previewOpenings(glowGrotto,wingShrine,-1,0)]){
     expect(edges).toHaveLength(4);
     expect(edges.every(e=>!e.verticalTravel&&e.gates.length===0)).toBe(true);

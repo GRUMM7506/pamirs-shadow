@@ -12,6 +12,7 @@ export const MEASURE = {
 } as const;
 
 export const MEASURE_REWARD = 48;
+export const MARKET_MASK = ['00000','11111','10011'] as const;
 
 export const MEASURE_WORKSHOP = 'r_measure_workshop';
 export const MEASURE_PIVOT = 'r_measure_pivot';
@@ -23,7 +24,7 @@ export function isAuthoredMeasureWorkshop(r: Site | undefined): boolean {
 }
 export function isAuthoredMeasureMarket(r: Site | undefined): boolean {
   return !!r && r.id === 'r_market' && r.x === -26 && r.y === 2 && r.w === 5 && r.h === 3 &&
-    r.footprint?.join('/') === '01000/11111/10111';
+    r.footprint?.join('/') === MARKET_MASK.join('/');
 }
 export function measureWorkshopLinked(workshop?: RoomDef, daylight?: RoomDef): boolean {
   return !!workshop && !!daylight && isAuthoredMeasureWorkshop(workshop) &&

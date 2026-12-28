@@ -151,7 +151,7 @@ test('162 Line: actual old shutters-only Rail route and quiet ordinary return, n
   expect(top.visits).toEqual(expect.arrayContaining([LINE,RAIL]));
   await j.capture(info,'162-copper-upper-roof-real-approach');
   const entered=await enterLineFromRail(j);
-  expect(entered).toMatchObject({shape:'111000/111110',abilities:[]});
+  expect(entered).toMatchObject({shape:'101000/111110',abilities:[]});
   expect(entered.visits).toContain(LINE);
   expect((await lineStationRead(page)).trace).toBe(0);
   await j.capture(info,'162-line-receive-from-rail-old-shutters-only');

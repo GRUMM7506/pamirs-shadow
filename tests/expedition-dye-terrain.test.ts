@@ -53,7 +53,7 @@ function fixture(def:RoomDef,x:number,f:number,seal?:Collider){
 test('161 exact Dye ownership, only two physical public exits, and dry real props',()=>{
   const d=makeDye(true,true),closed=makeDye(),{map,ents}=parseRoom(d);
   expect(isAuthoredDye(d)).toBe(true);
-  expect([d.id,d.x,d.y,d.w,d.h,d.footprint]).toEqual([DYE_ROOM,-30,10,2,2,['11','10']]);
+  expect([d.id,d.x,d.y,d.w,d.h,d.footprint]).toEqual([DYE_ROOM,-30,10,2,2,['11','00']]);
   for(const b of boundaries(d))for(let i=0;i<b.length;i++){
     const x=b.x+(b.dy?i:0),y=b.y+(b.dx?i:0);
     const open=y===0&&x>=13&&x<=16||x===59&&y>=6&&y<=10;

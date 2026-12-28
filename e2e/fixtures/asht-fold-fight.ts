@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
 import type {Khurshed} from '../../src/game/entities/bosses3';
+import type {Coin} from '../../src/game/entities/items';
 import type {KhurshedStandSweep} from '../../src/game/entities/khurshed-last-stand';
 import type {KhurshedRam} from '../../src/game/entities/khurshed-rams';
 import {BIT} from '../../src/engine/input';
@@ -41,6 +42,12 @@ export async function playFoldSwordOnly(page:Page){
     };
     const isRam=(e:Play['ents'][number]):e is KhurshedRam=>'mouth' in e&&'owner' in e&&e.owner===b&&'age' in e;
     const isSweep=(e:Play['ents'][number]):e is KhurshedStandSweep=>'lane' in e&&'distance' in e&&'owner' in e&&e.owner===b;
+    // Coin's runtime class name is minified in the shipped preview. Observe its
+    // unique live pickup fields/body instead of a development-only constructor name.
+    const isCoin=(e:Play['ents'][number]):e is Coin=>e.w===6&&e.h===6&&
+      'value'in e&&typeof e.value==='number'&&Number.isInteger(e.value)&&e.value>0&&
+      'back'in e&&typeof e.back==='boolean'&&'life'in e&&typeof e.life==='number'&&
+      'vx'in e&&typeof e.vx==='number'&&'vy'in e&&typeof e.vy==='number';
     const start=b.hp,initialHp=p.hp,initialCoins=p.save.coins,allowed=bit.left|bit.right|bit.jump|bit.attack|bit.heal;
     let n=0,jump=0,lockedDir=0,previous=0,attackAgo=-99,enteredPhase=0,attacks=0;
     let lastMove=-1,flopSide=0,heals=0,healFrames=0,retreat=0,ramAttack=-99;
@@ -248,8 +255,8 @@ export async function playFoldSwordOnly(page:Page){
     return {ticks:n,start,initialHp,bossHp:b.hp,hp:p.hp,coins:p.save.coins,deaths:p.save.deaths,won:p.save.flags[win]??0,
       bosses:p.save.bosses,locked:p.lockedDoors,phases:[...phases],moves:[...moves],faults,wounds,hitCount:hits.length,
       attacks,heals,healFrames,light:p.light,prematureCoins,
-      victoryCash:p.save.coins-initialCoins+p.ents.filter(e=>!e.dead&&e.constructor.name==='Coin'&&'value' in e&&typeof e.value==='number')
-        .reduce((total,e)=>total+Number((e as unknown as {value:number}).value),0),calls:[...calls].map(([phase,details])=>({phase,...details})),
+      victoryCash:p.save.coins-initialCoins+p.ents.filter(isCoin).filter(e=>!e.dead)
+        .reduce((total,e)=>total+e.value,0),calls:[...calls].map(([phase,details])=>({phase,...details})),
       rams:[...rams.values()],standAt,standBeats:[...standBeats.values()],evaded,standOpenHits,bracedHits,bracedDamage,simultaneous,
       remainingSweeps:p.ents.filter(isSweep).filter(z=>!z.dead).length,remainingRams:p.ents.filter(isRam).filter(z=>!z.dead).length,pictures,firstHits:hits.slice(0,5),lastHits:hits.slice(-12),position:sample()};
   },{bit:BIT,win:victory});

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { expect, test, vi } from 'vitest';
 import { TILE } from '../src/config';
 import { T } from '../src/engine/tilemap';
@@ -5,14 +6,36 @@ import { Player } from '../src/game/player';
 import type { Play } from '../src/game/play';
 import { Gate } from '../src/game/entities/mech';
 import { UpperPierCrane } from '../src/game/entities/upper-pier-crane';
-import { UPPER_PIER_LAYOUT as b, UPPER_PIER_NET, makeUpperPierRoom } from '../src/world/expedition-upper-pier';
+import { UPPER_PIER_LAYOUT as b, UPPER_PIER_NET, UPPER_PIER_LEGACY_MASK, UPPER_PIER_MASK, isAuthoredUpperPier, makeUpperPierRoom } from '../src/world/expedition-upper-pier';
 import { WATER_GAUGE_WEST } from '../src/world/expedition-water-gauge';
-import { boundaries, parseRoom } from '../src/world/room';
+import { boundaries, parseRoom, ownsCell, checkRoomShape } from '../src/world/room';
 import { mask,run,TestHost } from './helpers';
 
 vi.mock('../src/audio/sound',()=>({sound:{sfx:vi.fn()}}));
 vi.mock('../src/ui/labels',()=>({promptLabel:vi.fn()}));
 vi.mock('../src/ui/dialog',()=>({DialogModal:class {}}));
+
+test('all 32 authored Crown variants retain exact a207e5e geometry, mounts and details outside the footprint',()=>{
+  const variants=[];
+  for(let bits=0;bits<32;bits++){
+    const room=makeUpperPierRoom(!!(bits&16),!!(bits&8),!!(bits&4),!!(bits&2),!!(bits&1));
+    expect(room.footprint).toEqual(UPPER_PIER_MASK);
+    expect(checkRoomShape(room)).toEqual([]);
+    const {map}=parseRoom(room);
+    for(const [i,j] of [[0,2],[0,3],[3,2],[7,2]]){
+      expect(ownsCell(room,i,j)).toBe(false);
+      for(let y=j*17;y<(j+1)*17;y++)for(let x=i*30;x<(i+1)*30;x++)expect(map.get(x,y)).toBe(T.SOLID);
+    }
+    expect(isAuthoredUpperPier(room)).toBe(true);
+    expect(isAuthoredUpperPier({...room,footprint:[...UPPER_PIER_LEGACY_MASK]})).toBe(true);
+    expect(isAuthoredUpperPier({...room,x:room.x+1})).toBe(false);
+    expect(isAuthoredUpperPier({...room,zone:'city'})).toBe(false);
+    expect(isAuthoredUpperPier({...room,footprint:['11100000','11111110','10000010','00000010']})).toBe(false);
+    // Hash every actual field except the deliberately corrected ownership.
+    const record={...room};delete record.footprint;variants.push(record);
+  }
+  expect(createHash('sha256').update(JSON.stringify(variants)).digest('hex')).toBe('593b73a63aecfcac55c9cd65bf82879c767cb4904d0afead5496d121d06c910f');
+});
 
 test('only the paired west threshold opens and it needs the real saved gauge flag',()=>{
   for(const pair of [false,true]){
@@ -145,8 +168,19 @@ test('installed Nets and Pier have only the matching five-tile physical threshol
   const bird=EXPEDITION.find(r=>r.id==='l_bird')!;
   expect(previewOpenings(pier,bird,5,0)).toHaveLength(3);
   expect(previewOpenings(pier,bird,5,0).every(o=>o.verticalTravel&&o.gates.join()===UPPER_PIER_NET)).toBe(true);
-  expect(EXPEDITION.some(r=>r.id==='l_chime')).toBe(false);
   const horn=EXPEDITION.find(r=>r.id==='l_horn')!;
+  // Chime was installed after the original Crown test was written. Require
+  // the existing reciprocal gated faces, rather than its obsolete absence.
+  const chime=EXPEDITION.find(r=>r.id==='l_chime')!;
+  const {LAKE_CHIME_GATE}=await import('../src/world/lake-chime-route');
+  for(const [from,to,i,j,x,y] of [
+    [bird,chime,1,-1,43,-1],[chime,bird,3,3,103,50],
+    [horn,chime,0,0,13,16],[chime,horn,5,3,163,50],
+  ] as const){
+    expect(previewOpenings(from,to,i,j)).toEqual([0,1,2].map(k=>({
+      x:x+k,y,w:2,h:2,verticalTravel:true,gates:[LAKE_CHIME_GATE],
+    })));
+  }
   for(const p of [previewOpenings(bird,horn,3,0),previewOpenings(horn,bird,-1,1)]){
     expect(p).toHaveLength(4);
     expect(p.every(o=>!o.verticalTravel&&o.gates.join()===UPPER_PIER_NET)).toBe(true);

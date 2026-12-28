@@ -8,7 +8,7 @@ import type {Play} from '../src/game/play';
 import {hopToward} from './fixtures/road-native';
 import {stepDown,straightUp} from './fixtures/measure-native';
 import {D,J,L,R,V} from './fixtures/well-native';
-import {approachDrop,downToRed,enterDrop,mapEvidence,untilTell,walkDropEast} from './fixtures/under-drop-native';
+import {approachDrop,downToRed,enterDrop,expectUnderMap,untilTell,walkDropEast} from './fixtures/under-drop-native';
 import {awaitNewRed,discovery,drop,hall,frame,hallBoot,hallMapStroke,hallRead,hallWalkWest,keep,latch,mouth,nativeUntil,purse,
   restAtBed,roots,safe,stage,standFromBed,travelList,travelTo,walkingCross,type HallNative} from './fixtures/under-hall-native';
 
@@ -31,7 +31,7 @@ async function towardHall(j:HallNative){
   expect(reached.hp).toBe(5);
   await j.drive([],18);
   await walkingCross(j,R,hall,220);
-  expect(await hallRead(j.page,true)).toMatchObject({room:hall,feet:11,...safe,roomShape:'1111/1001'});
+  expect(await hallRead(j.page,true)).toMatchObject({room:hall,feet:11,...safe,roomShape:'1111/1000'});
 }
 async function exitHall(j:HallNative){
   await walkingCross(j,L,drop,190);
@@ -51,7 +51,7 @@ test('139: настоящий скрытый вход в Зал, карта то
   const before=await hallRead(page,true);
   expect(before).toMatchObject({room:drop,feet:23,...safe,adjacent:null,dropEast:open,coins:41,abilities:[]});
   expect(before.visits).not.toContain(hall);
-  expect((await mapEvidence(page,j,true)).underCells).toBe(7);
+  await expectUnderMap(page,j,'drop',true);
   expect(await hallMapStroke(j)).toEqual([]);
   await j.capture(info,'139-Drop-before-Hall-no-preview-or-breadcrumb');
   await j.walk(48.4,.21);await j.drive([],100);
@@ -67,10 +67,11 @@ test('139: настоящий скрытый вход в Зал, карта то
   await j.capture(info,'139-at-the-real-Drop-collar-no-Hall-preview-and-ceiling-fossil');
   await walkingCross(j,R,hall,220);
   const arrived=await hallRead(page,true);
-  expect(arrived).toMatchObject({room:hall,feet:11,...safe,roomShape:'1111/1001',hallWest:open,
+  expect(arrived).toMatchObject({room:hall,feet:11,...safe,roomShape:'1111/1000',hallWest:open,
     hidden:true,coins:41,abilities:[],got:false,collected:[keep],flashes:false,canvasW:480,adjacent:null});
   expect(arrived.visits).toContain(hall);
-  expect((await mapEvidence(page,j,true)).underCells).toBe(13);
+  const opened=await expectUnderMap(page,j,'hall',true);
+  await info.attach('139-new-exact-map-cells',{body:JSON.stringify(opened),contentType:'application/json'});
   expect(await hallMapStroke(j)).toContain('#fff3c4');
   await j.capture(info,'139-native-d394-safe-arrival-after-physical-discovery');
   await j.walk(20.5,.22);

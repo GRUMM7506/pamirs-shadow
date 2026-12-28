@@ -4,7 +4,8 @@ import { HISOR_WATCH_CHANGE_KEPT } from './expedition-hisor-watch-change';
 import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
 
 export const HISOR_DUNGEON_ROOM='h_dungeon';
-export const HISOR_DUNGEON_MASK=['1111','1001'] as const;
+export const HISOR_DUNGEON_LEGACY_MASK=['1111','1001'] as const;
+export const HISOR_DUNGEON_MASK=['1111','1000'] as const;
 export const HISOR_DUNGEON_VESSEL='vessel:h_dungeon:15,9';
 export const HISOR_DUNGEON_FRESCO='hisor_dungeon';
 export const HISOR_DUNGEON_THRONE_GATE=HISOR_WATCH_CHANGE_KEPT;
@@ -13,8 +14,10 @@ export const HISOR_DUNGEON_LAYOUT={
   intake:[11,23,4],vessel:[25,24],fresco:[99,10],fish:[12,28],jelly:[22,28],
 } as const;
 
-export function isAuthoredHisorDungeon(r:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|'footprint'>):boolean {
-  return r.id===HISOR_DUNGEON_ROOM&&r.x===-8&&r.y===9&&r.w===4&&r.h===2&&r.footprint?.join('/')===HISOR_DUNGEON_MASK.join('/');
+export function isAuthoredHisorDungeon(r:Pick<RoomDef,'id'|'zone'|'x'|'y'|'w'|'h'|'footprint'>):boolean {
+  const mask=r.footprint?.join('/');
+  return r.id==='h_dungeon'&&r.zone==='hisor'&&r.x===-8&&r.y===9&&r.w===4&&r.h===2&&
+    (mask===HISOR_DUNGEON_MASK.join('/')||mask===HISOR_DUNGEON_LEGACY_MASK.join('/'));
 }
 
 type Box=[number,number,number,number];
