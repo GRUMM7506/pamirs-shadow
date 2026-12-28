@@ -2,7 +2,7 @@ import {expect,test} from '@playwright/test';
 import type {SaveData} from '../src/game/save';
 import {auditTouches,acceptedTouch,dry,D,J,U} from './fixtures/well-native';
 import {pool} from './fixtures/pool-native';
-import {ascendOrdinary,climbMiddle,climbToHatch,closedDepotSide,dark,depot,depotFromMine,dropIntoMine,enterMineFromPool,hatch,letter,metro,mine,mineAxis,mineBoot,purse,rating,readMine,returnToPool,secret,yard,yardSide} from './fixtures/mine-native';
+import {ascendOrdinary,climbMiddle,climbToHatch,closedDepotSide,dark,depot,depotFromMine,dropIntoMine,enterMineFromPool,hatch,letter,metro,mine,mineAxis,mineBoot,purse,rating,readMine,readMineCounterweight,returnToPool,secret,yard,yardSide} from './fixtures/mine-native';
 
 test.use({serviceWorkers:'block'});
 
@@ -133,6 +133,7 @@ test('Old Mine • only actual grounded Up after real Double opens lasting Depot
   await climbToHatch(page,j);
   const before=await readMine(page);
   expect(before).toMatchObject({room:mine,feet:6,double:true,flags:{[hatch]:0},hasReward:false,found:false});
+  expect(await readMineCounterweight(page)).toMatchObject({active:false,py:49,target:49});
   await j.capture(info,'mine-double-lands-by-closed-hatch');
   await j.drive(['KeyX'],4);
   await j.drive([],32);
@@ -151,6 +152,7 @@ test('Old Mine • only actual grounded Up after real Double opens lasting Depot
   await j.drive([],16);
   const opened=await readMine(page);
   expect(opened).toMatchObject({room:mine,feet:6,flags:{[hatch]:1},writes:before.writes+1,hasReward:false,found:false});
+  expect(await readMineCounterweight(page)).toMatchObject({active:true,py:49,target:49});
   expect(opened.hint).toMatch(/hatch to the Depot is open/iu);
   expect(await j.save()).toMatchObject({flags:{[hatch]:1},coins:41});
   await j.capture(info,'mine-actual-grounded-up-latched');

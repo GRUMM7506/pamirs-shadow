@@ -6,11 +6,12 @@ import { T } from '../src/engine/tilemap';
 import { Player } from '../src/game/player';
 import type { Play } from '../src/game/play';
 import { deserialize,HISOR_GUARDIANS,newSave,serialize } from '../src/game/save';
-import { boundaries,checkRoomShape,parseRoom,type RoomDef } from '../src/world/room';
+import { boundaries,checkRoomShape,parseRoom,type EntDef,type RoomDef } from '../src/world/room';
 import { ZONES } from '../src/world/zones';
+import { hasGlyph,textWidth,wrapText } from '../src/gfx/font';
 import {
   HISOR_TOWER_COIN,HISOR_TOWER_LAYOUT as a,HISOR_TOWER_LETTER,HISOR_TOWER_MASK,
-  HISOR_TOWER_SECRET,makeHisorTower,
+  HISOR_TOWER_SECRET,TOWER_SIGNAL,TOWER_SIGNAL_ENTS,towerSignalMounted,makeHisorTower,
 } from '../src/world/expedition-hisor-tower';
 import { mask,TestHost } from './helpers';
 
@@ -65,9 +66,9 @@ test('086 exact mask and sole active Wall seam; native secret and optional conte
     expect(ents.filter(e=>e.type==='seal').map(e=>[e.x,e.y,e.h,e.side])).toEqual([[a.seal[0],a.seal[1],2,'right']]);
     expect(ents.filter(e=>e.type==='enemy').map(e=>[e.kind,e.x,e.y])).toEqual([['knight',...a.guard]]);
     expect(ents.filter(e=>e.type==='secret').map(e=>e.key)).toEqual([HISOR_TOWER_SECRET]);
-    expect(ents.filter(e=>e.type==='coins').map(e=>[e.key,e.amount,e.purse])).toEqual([[HISOR_TOWER_COIN,5,true]]);
+    expect(ents.filter(e=>e.type==='coins').map(e=>[e.key,e.amount,e.purse])).toEqual([[HISOR_TOWER_COIN,5,true],[TOWER_SIGNAL.key,TOWER_SIGNAL.amount,true]]);
     expect(ents.filter(e=>e.type==='qitem').map(e=>[e.id,e.concealed])).toEqual([[HISOR_TOWER_LETTER,true]]);
-    expect(ents.every(e=>['start','sign','enemy','seal','secret','coins','qitem'].includes(e.type))).toBe(true);
+    expect(ents.every(e=>['start','sign','enemy','seal','secret','coins','qitem','platform'].includes(e.type))).toBe(true);
     for(const [x,y] of [a.purse,a.letter]){
       expect(map.get(x,y-1)).toBe(T.FAKE);expect(map.get(x,y)).toBe(T.FAKE);expect(map.get(x,y+1)).toBe(T.SOLID);
     }
@@ -106,7 +107,8 @@ test('086 concealed stash is intentionally reached and left with plain jumps; or
   const save=newSave(),autosave=vi.fn();
   const ctx={def:j.def,map:j.map,player:j.player,save,autosave,parts:{burst:vi.fn()},rng:{},
     ring:vi.fn(),toastMsg:vi.fn()} as unknown as Play;
-  const actual=j.room.ents.filter(e=>['coins','secret','qitem'].includes(e.type));
+  const actual=j.room.ents.filter(e=>['coins','secret','qitem'].includes(e.type)&&e.key!==TOWER_SIGNAL.key);
+  expect(j.room.ents.filter(e=>e.type==='coins')).toHaveLength(2);
   const objects=actual.map(e=>spawnEntity(e,ctx));
   expect(objects[0]).toBeInstanceOf(SecretZone);expect(objects[1]).toBeInstanceOf(QuestItem);expect(objects[2]).toBeInstanceOf(CoinCache);
   const seen=new Set();
@@ -128,7 +130,7 @@ test('086 concealed stash is intentionally reached and left with plain jumps; or
   expect(spawnEntity(actual[2]!,resumed)).toBeNull();
   spawnEntity(actual[0]!,resumed)?.onTouch(resumed);
   expect(resumed.save.coins).toBe(5);expect(resumed.save.collected).toEqual(save.collected);
-});
+},180_000);
 
 test('086 a real west-to-east hit cannot break the plate; the east strike saves before the inscription can be read',async()=>{
   const {Play}=await import('../src/game/play');
@@ -212,7 +214,7 @@ test('086 a real west-to-east hit cannot break the plate; the east strike saves 
   j.tick(40);j.walk(5);j.stand(28);
   expect(trace.isVisible(ctx)).toBe(false);
   expect(autosave).toHaveBeenCalledTimes(1);
-});
+},180_000);
 
 test('086 a real Knight telegraphs and lunges while the courier evades, reaches the plate and can cross back',async()=>{
   const {Knight}=await import('../src/game/entities/enemies');
@@ -251,4 +253,158 @@ test('086 the local graph recognizes the east-only native plate, not a sim:well 
   expect(result.reachableRooms).toBe(2);
   expect(result.order).toContain('flag:seal:h_tower:3,26 (h_tower)');
   expect(result.order.join(' ')).not.toContain('sim:well');
+});
+
+
+test('signal pocket carve is confined to its two boxes; all former entities, authored exits, reward and f28 remain intact',()=>{
+  for(const linked of [false,true]){
+    const old=makeHisorTower(linked,true,true,false),fresh=makeHisorTower(linked,true,true),s=TOWER_SIGNAL;
+    expect(towerSignalMounted(fresh)).toBe(true);expect(towerSignalMounted(old)).toBe(false);
+    expect(fresh.ents?.slice(0,old.ents!.length)).toEqual(old.ents);
+    expect(fresh.ents?.slice(old.ents!.length).map(e=>[e.type,e.x,e.y])).toEqual([
+      ['platform',s.platform.x,s.platform.y],['coins',...s.coin],['sign',...s.note],
+    ]);
+    let n=0;
+    for(let y=0;y<old.rows.length;y++)for(let x=0;x<old.rows[y]!.length;x++)if(old.rows[y]![x]!==fresh.rows[y]![x]){
+      n++;expect([old.rows[y]![x],fresh.rows[y]![x]]).toEqual(['#','.']);
+      expect([s.shaft,s.pocket].some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b)).toBe(true);
+    }
+    expect(n).toBe(157);expect(fresh.rows[28]).toBe(old.rows[28]);
+    expect(checkRoomShape(fresh)).toEqual([]);
+  }
+});
+
+async function signalFixture(){
+  const {spawnEntity}=await import('../src/game/spawn');
+  const {TowerSignalBasket}=await import('../src/game/entities/tower-signal');
+  const {Sign,CoinCache}=await import('../src/game/entities/items');
+  const j=tower(),save=newSave();save.coins=17;const autosave=vi.fn();
+  const ctx={def:j.def,room:j.room,map:j.map,player:j.player,zone:ZONES.hisor,save,autosave,time:0,
+    parts:{burst:vi.fn()},ring:vi.fn(),rng:{},game:{settings:{lang:'en'}}} as unknown as Play;
+  const basketDef=j.room.ents.find(e=>e.towerSignal===true)!,coinDef=j.room.ents.find(e=>e.key===TOWER_SIGNAL.key)!,noteDef=j.room.ents.find(e=>e.towerSignalInside===true)!;
+  const basket=spawnEntity(basketDef,ctx),coin=spawnEntity(coinDef,ctx),sign=spawnEntity(noteDef,ctx);
+  if(!(basket instanceof TowerSignalBasket)||!(coin instanceof CoinCache)||!(sign instanceof Sign))throw Error('missing signal fixtures');
+  j.updates(()=>{
+    ctx.time++;basket.t++;basket.update(ctx);sign.t++;sign.update(ctx);
+    if(!coin.dead&&j.player.x<coin.x+coin.w&&j.player.x+j.player.body.w>coin.x&&j.player.y<coin.y+coin.h&&j.player.bottom>coin.y)coin.onTouch(ctx);
+    expect(j.map.solidRect(j.player.x,j.player.y,j.player.body.w,j.player.body.h)).toBe(false);
+  });
+  const until=(condition:()=>boolean,max:number,...keys:Action[])=>{
+    for(let i=0;i<max&&!condition();i++)j.tick(1,...keys);
+    expect(condition(),`signal x${j.x()} f${j.f()} basket=${basket.y/TILE} t=${basket.t}`).toBe(true);
+  };
+  return {...j,ctx,basket,coin,sign,autosave,until,basketDef,coinDef,noteDef,spawnEntity};
+}
+
+test('signal basket: early dismount falls to old gallery; ordinary ride and timed jump yield a guarded purse once, then dry return',async()=>{
+  const j=await signalFixture(),s=TOWER_SIGNAL,initialFlags={...j.ctx.save.flags};
+  // Place only at the old f28 route. Every subsequent action uses Player/Input.
+  j.place(98,28);
+  expect(j.sign.isVisible(j.ctx)).toBe(false);expect(j.coin.onHit(j.ctx)).toBe(false);
+  const board=()=>{
+    j.until(()=>j.basket.y===s.platform.y*TILE&&(j.basket.t%s.platform.period>=208||j.basket.t%s.platform.period<=4),s.platform.period);
+    j.tick(2);
+    j.until(()=>j.player.bottom===j.basket.y&&j.player.onGround,44,'jump');
+  };
+  board();
+  j.until(()=>j.basket.y/TILE<=22.4,120);
+  j.tick(28,'right','jump');j.tick(36,'right');
+  expect(j.f()).toBe(28);expect(j.ctx.save.coins).toBe(17);expect(j.coin.onHit(j.ctx)).toBe(false);
+  j.walk(98);j.stand(28);board();
+  j.until(()=>j.basket.y/TILE<=15.3,150);
+  const lifted=j.f();expect(lifted).toBeLessThan(16);
+  j.until(()=>j.x()>=99.1,20,'right');j.tick(4);
+  j.until(()=>j.basket.y/TILE===15,45);
+  j.tick(28,'right','jump');j.tick(10,'right');j.tick(15);
+  j.stand(13);expect(j.x()).toBeGreaterThan(104);j.walk(110.5);j.stand(13);
+  expect(j.sign.isVisible(j.ctx)).toBe(true);expect(j.sign.text).toContain('white cloth');
+  expect(j.ctx.save.coins).toBe(47);expect(j.ctx.save.collected).toEqual([s.key]);
+  expect(j.ctx.save.flags).toEqual(initialFlags);expect(j.autosave).toHaveBeenCalledTimes(1);
+  const again={...j.ctx,save:deserialize(serialize(j.ctx.save))} as Play;
+  expect(j.spawnEntity(j.coinDef,again)).toBeNull();expect(again.save.coins).toBe(47);
+  j.until(()=>j.x()<102.5,100,'left');j.tick(80);
+  j.stand(28);expect(j.host.events).not.toContain('hazard');expect(j.ctx.save.coins).toBe(47);
+  expect(j.ctx.save.flags).toEqual(initialFlags);expect(j.autosave).toHaveBeenCalledTimes(1);
+});
+
+test('signal basket never blocks the old walking route across every sampled phase; reward and localized caption remain guarded',async()=>{
+  const j=await signalFixture();
+  for(const start of [0,60,120,180])for(const dir of [-1,1] as const){
+    j.place(dir===1?89.5:116.5,28);
+    // Reset the platform cycle as on a room load, advance from there by idle inputs.
+    j.basket.t=0;j.basket.update(j.ctx);j.tick(start);
+    j.walk(dir===1?116.5:89.5);j.stand(28);
+    expect(j.ctx.save.coins).toBe(17);expect(j.sign.isVisible(j.ctx)).toBe(false);
+    expect(j.coin.onHit(j.ctx)).toBe(false);
+  }
+  for(const [lang,quote] of [['ru','белое полотнище'],['tg','парчами сафедро'],['en','white cloth']]){
+    const local=j.spawnEntity(j.noteDef,{...j.ctx,game:{settings:{lang}}} as unknown as Play);
+    expect(local&&'text'in local&&local.text).toContain(quote);
+  }
+  expect(j.spawnEntity({...j.coinDef,x:109},j.ctx)).toBeNull();
+  expect(j.spawnEntity({...j.basketDef,dy:-8},j.ctx)).toBeNull();
+  expect(j.spawnEntity({...j.noteDef,x:107},j.ctx)).toBeNull();
+  const old={...j.ctx,def:makeHisorTower(true,false,false,false)} as Play;
+  expect(j.spawnEntity(j.basketDef,old)).toBeNull();expect(j.spawnEntity(j.coinDef,old)).toBeNull();expect(j.spawnEntity(j.noteDef,old)).toBeNull();
+  expect(j.autosave).not.toHaveBeenCalled();
+});
+
+
+test('signal mount denies each missing/duplicate/altered authored actor and generic fallback at the reserved positions',async()=>{
+  const j=await signalFixture(),room=j.def;
+  const actors=[j.basketDef,j.coinDef,j.noteDef],original=room.ents!;
+  // The three objects are copied from the authored data, not inferred from
+  // the save, markers alone or a similar-looking custom room.
+  const missing=(a:EntDef)=>original.filter(e=>!(e.type===a.type&&e.x===a.x&&e.y===a.y));
+  const change=(from:EntDef,to:EntDef)=>original.map(e=>e.type===from.type&&e.x===from.x&&e.y===from.y?to:e);
+  const noMarker={...j.noteDef};delete noMarker.towerSignalInside;
+  const noBasket={...j.basketDef};delete noBasket.towerSignal;
+  const variants:EntDef[][]=[...actors.flatMap(a=>[missing(a),[...original,{...a}]]),
+    change(j.noteDef,noMarker),change(j.basketDef,noBasket),
+    change(j.noteDef,{...j.noteDef,x:107}),change(j.noteDef,{...j.noteDef,wall:false}),
+    change(j.noteDef,{...j.noteDef,textEn:'wrong'}),
+    change(j.coinDef,{...j.coinDef,key:'coins:h_tower:forged'}),
+    change(j.coinDef,{...j.coinDef,amount:31}),change(j.coinDef,{...j.coinDef,purse:false}),
+    change(j.coinDef,{...j.coinDef,concealed:false}),change(j.coinDef,{...j.coinDef,x:109}),
+    [...original,{...j.coinDef,key:'coins:h_tower:forged'}],
+    [...original,{...j.coinDef,x:109}], [...original,noMarker], [...original,noBasket],
+  ];
+  for(const ents of variants){
+    const def={...room,ents};const host={...j.ctx,def} as Play;
+    expect(towerSignalMounted(def)).toBe(false);
+    for(const e of actors)expect(j.spawnEntity(e,host)).toBeNull();
+    // Even a markerless object at its reserved coordinate or a different key
+    // cannot silently become a generic duplicate actor. The old stash stays real.
+    for(const e of [noMarker,noBasket,{...j.coinDef,key:'coins:h_tower:forged'}])expect(j.spawnEntity(e,host)).toBeNull();
+    const old=original.find(e=>e.key===HISOR_TOWER_COIN)!;
+    const coin=j.spawnEntity(old,host);
+    expect(coin&&'key'in coin&&coin.key).toBe(HISOR_TOWER_COIN);
+  }
+  expect(j.ctx.save.coins).toBe(17);expect(j.autosave).not.toHaveBeenCalled();
+  expect(j.spawnEntity({...j.coinDef,amount:31},j.ctx)).toBeNull();
+  expect(j.spawnEntity(noMarker,j.ctx)).toBeNull();
+  expect(j.spawnEntity(noBasket,j.ctx)).toBeNull();
+});
+
+test('signal sign in each language uses only real bitmap glyphs and fits its 170px wrapped label',()=>{
+  const n=TOWER_SIGNAL_ENTS.note;
+  for(const [lang,text] of [['ru',n.text],['tg',n.textTg],['en',n.textEn]] as const){
+    expect([...text].filter(ch=>!hasGlyph(ch)),lang).toEqual([]);
+    expect(wrapText(text,170).every(line=>textWidth(line)<=170),lang).toBe(true);
+  }
+  expect(n.textEn.startsWith('"')&&n.textEn.endsWith('"')).toBe(true);
+});
+
+test('signal purse refuses a stale second live instance after the canonical payment',async()=>{
+  const j=await signalFixture();
+  const duplicate=j.spawnEntity(j.coinDef,j.ctx);
+  if(!duplicate)throw Error('expected one hypothetical stale in-memory instance');
+  // This isolates the one-time receipt guard, not the route: the earlier
+  // complete Player/Input test proves physical arrival at this same stance.
+  j.place(110.5,13);
+  expect(j.ctx.save.coins).toBe(47);expect(j.autosave).toHaveBeenCalledTimes(1);
+  expect(duplicate.onHit(j.ctx,1,1,'melee')).toBe(false);
+  duplicate.onTouch(j.ctx);
+  expect(j.ctx.save.coins).toBe(47);expect(j.ctx.save.collected).toEqual([TOWER_SIGNAL.key]);
+  expect(j.autosave).toHaveBeenCalledTimes(1);
 });

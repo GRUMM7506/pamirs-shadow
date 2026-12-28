@@ -16,6 +16,9 @@ import type { BossShot, GiantHand, Phantom, Shadow } from '../src/game/entities/
 import type { Sign } from '../src/game/entities/items';
 import { T } from '../src/engine/tilemap';
 import type { TouchControls } from '../src/ui/touch';
+import { auditTouches,FannTouch,type FannWindow } from './fann-input';
+import type { TowerSignalBasket } from '../src/game/entities/tower-signal';
+import { TOWER_SIGNAL } from '../src/world/expedition-hisor-tower';
 
 test.use({serviceWorkers:'block',viewport:{width:960,height:540}});
 type W=Window & {__game:Game;__loop:Loop;__BossBot:typeof BossBot};
@@ -1492,4 +1495,121 @@ test('090 Throne: Normal input-only Shadow victory leaves the real finale choice
   await h.key(['Enter'],1,3);
   expect(await h.raw()).toMatchObject({coins:payload.coins+40,ending:'duty',flags:{[SHADOW]:1,[READY]:1,[HATCH]:1}});
   expect((await h.raw()).flags.p_return_report_sent).toBeUndefined();
+});
+
+
+// Real saved start, old Wall→Tower ingress, ordinary jumps only. The fixture
+// reads the actual carrier and player; never sets time, pose, proof or reward.
+async function signalPocket(page:Page,h:H,info:TestInfo,phone:boolean){
+  const s=TOWER_SIGNAL;
+  await intoTower(h);await towerMain(h);await h.walk(98);await h.standing(tower,28);
+  const before=await h.raw();
+  const touch=phone?new FannTouch(page,await page.context().newCDPSession(page)):null;
+  const audit=()=>page.evaluate(()=>(window as unknown as FannWindow).__fannTouchAudit);
+  const beforeAudit=phone?await audit():null;
+  const read=()=>page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play,q=p.player;
+    const b=p.ents.find(e=>'dxT'in e&&'dyT'in e&&'period'in e&&'solid'in e&&e.x===96*16) as TowerSignalBasket|undefined;
+    if(!b)throw Error('no physical Tower signal basket');
+    return {room:p.def.id,x:q.cx/16,f:q.bottom/16,ground:q.onGround,wet:q.inWater,hp:p.hp,
+      coins:p.save.coins,collected:p.save.collected,flags:p.save.flags,deaths:p.save.deaths,
+      py:b.y/16,t:b.t,solidY:b.solid.y/16,device:(window as unknown as W).__game.input.device,
+      oldKit:p.save.abilities,ending:p.save.ending};
+  });
+  let current=await read(),held:string[]=[];
+  const apply=async(want:string[])=>{
+    if(want.length===held.length&&want.every(k=>held.includes(k)))return;
+    if(touch){
+      if(held.length)await touch.releaseAtNextFrame();
+      await page.waitForFunction(()=>(window as unknown as FannWindow).__game.input.touchMask===0);
+      if(want.includes(left)||want.includes(right))await touch.stick(want.includes(left)?-45:45,0);
+      if(want.includes(jump))await touch.button('jump');
+      if(want.length)await touch.mask((want.includes(left)?BIT.left:0)|(want.includes(right)?BIT.right:0)|(want.includes(jump)?BIT.jump:0));
+    }else{
+      for(const k of held)if(!want.includes(k))await page.keyboard.up(k);
+      for(const k of want)if(!held.includes(k))await page.keyboard.down(k);
+    }
+    held=[...want];
+  };
+  const step=async(want:string[],n=1)=>{
+    await apply(want);await h.tick(n);current=await read();
+    expect(current).toMatchObject({room:tower,wet:false,hp:5,deaths:0,ending:null,oldKit:[]});
+    expect(current.py).toBe(current.solidY);
+    if(phone&&want.length)expect(current.device).toBe('touch');
+  };
+  const until=async(kind:'dock'|'ride'|'early'|'high'|'edge'|'top'|'leave',max:number,keys:string[]=[])=>{
+    await apply(keys);
+    const met=await page.evaluate(({kind,max})=>{
+      const g=(window as unknown as W).__game,p=g.scene as Play,q=p.player;
+      const match=()=>{
+        const b=p.ents.find(e=>'dxT'in e&&'dyT'in e&&'period'in e&&'solid'in e&&e.x===96*16) as TowerSignalBasket|undefined;
+        if(!b)throw Error('signal basket departed');
+        return kind==='dock'?b.y===25*16&&(b.t%240>=208||b.t%240<=4):
+          kind==='ride'?q.onGround&&q.bottom===b.y:kind==='early'?b.y/16<=22.4:
+          kind==='high'?b.y/16<=15.3:kind==='edge'?q.cx/16>=99.1:
+          kind==='top'?b.y===15*16:q.cx/16<102.5;
+      };
+      for(let i=0;i<max&&!match();i++){
+        g.update();if(p.def.id!=='h_tower'||p.hp!==5||q.inWater||p.save.deaths!==0)throw Error('signal movement interrupted');
+      }
+      return match();
+    },{kind,max});
+    current=await read();expect(met,JSON.stringify(current)).toBe(true);
+    expect(current).toMatchObject({room:tower,wet:false,hp:5,deaths:0,ending:null,oldKit:[]});
+    if(phone&&keys.length)expect(current.device).toBe('touch');
+  };
+  const fine=async(x:number)=>{
+    for(let i=0;i<36&&Math.abs(current.x-x)>.22;i++){
+      const d=x-current.x;await step([d>0?right:left],Math.max(1,Math.min(80,Math.floor((Math.abs(d)-.22)*7))));await step([],8);
+    }
+    expect(Math.abs(current.x-x),JSON.stringify(current)).toBeLessThanOrEqual(.22);
+  };
+  const board=async()=>{
+    await until('dock',s.platform.period);
+    await step([],2);await until('ride',44,[jump]);
+  };
+  try{
+    await h.snapshot(info,'signal-unclaimed-gallery');
+    await board();await until('early',120);
+    await step([right,jump],28);await step([right],36);
+    expect(current).toMatchObject({f:28,ground:true,coins:before.coins});
+    expect(current.collected).toEqual(before.collected);expect(await h.raw()).toEqual(before);
+    await h.snapshot(info,'signal-early-miss-dry-retry');
+    await fine(98);await board();await until('high',150);
+    await until('edge',20,[right]);await step([],4);
+    await until('top',45);
+    await h.snapshot(info,'signal-moving-basket-upper-dock');
+    await step([right,jump],28);await step([right],10);await step([],15);
+    expect(current).toMatchObject({f:13,ground:true});
+    await fine(110.5);expect(current.coins).toBe(before.coins+TOWER_SIGNAL.amount);
+    expect(current.collected).toEqual([...before.collected,s.key]);expect(current.flags).toEqual(before.flags);
+    await h.snapshot(info,'signal-pocket-pay-and-note');
+    const after=await h.raw();expect(after.coins).toBe(before.coins+s.amount);
+    await until('leave',100,[left]);await step([],80);
+    expect(current).toMatchObject({f:28,ground:true,coins:after.coins});
+    if(phone){const a=await audit();expect(a.keyboard).toBe(beforeAudit!.keyboard);expect(a.synthetic).toBe(0);expect(a.maxActive).toBe(2);}
+    await h.snapshot(info,'signal-ability-free-return');
+    return after;
+  }finally{await apply([]);}
+}
+
+test('Tower signal pocket: real early miss, moving basket, payoff, old Wall return and persisted single reward',async({page},info)=>{
+  const h=await boot(page,{room:wall,flags:{[READ]:1,[KEPT]:1},withoutLight:true});
+  const after=await signalPocket(page,h,info,false);await h.tick(2);await towerHome(h);await h.reload();
+  // Continue is allowed to restore the normal checkpoint rather than the optional ledge.
+  const restored=await h.read();expect(restored.coins).toBe(after.coins);
+  expect(restored.collected.filter(k=>k===TOWER_SIGNAL.key)).toHaveLength(1);
+  expect(restored.ending).toBeNull();
+});
+
+test.describe('Tower signal trusted portrait touch',()=>{
+  test.use({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1});
+  test('physical dual touch on signal basket jump after old approach, Low quality',async({page},info)=>{
+    await auditTouches(page);
+    const h=await boot(page,{room:wall,flags:{[READ]:1,[KEPT]:1},withoutLight:true,quiet:true});
+    // Keyboard stages old ingress only; every action of the optional challenge
+    // is trusted touch from the low boarding point to the ability-free return.
+    await signalPocket(page,h,info,true);
+    expect(await page.evaluate(()=>(window as unknown as FannWindow).__view().rot)).toBe(true);
+  });
 });

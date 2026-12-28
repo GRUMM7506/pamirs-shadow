@@ -1,3 +1,6 @@
+import {watchRearAscentReserved,watchRearAscentRing} from '../world/expedition-watch-rear';
+import {trackAllows} from '../story/expedition-pamir-track-route';
+import {RoofContact,RoofHardware,RoofMoonPanel,MOON_PURSE,MOON_SECRET,ROOF_FITTINGS,atRoofBench,roofWorkshopMounted,type RoofFitting} from './entities/roof-workshop';
 import {spawnTugaiRework} from './entities/tugai-rework';
 import {NeonEndSavePoint,neonEndMounted} from './entities/rim-neon-end';
 import {NeonEndKeeper,neonEndKeeperMounted} from './entities/rim-neon-end-keeper';
@@ -173,9 +176,11 @@ import { AshSamples,AshWorkbench } from './entities/ash-workbench';
 import { claySkin } from '../story/expedition-clay-route';
 import { CLAY_LAYOUT,isAuthoredClay } from '../world/clay-route';
 import { ClayMatrix } from './entities/clay-matrix';
-import { HISOR_TOWER_LAYOUT,hisorTowerStorySeal } from '../world/expedition-hisor-tower';
+import { HISOR_TOWER_LAYOUT,hisorTowerStorySeal,TOWER_SIGNAL,TOWER_SIGNAL_ENTS,towerSignalMounted,towerSignalRole,towerSignalDescriptor } from '../world/expedition-hisor-tower';
+import { TowerSignalBasket,towerSignalEntered } from './entities/tower-signal';
 import { WAVES_LAYOUT,isAuthoredWaves } from '../world/waves-route';
 import { TugaiWavesTrial } from './entities/tugai-waves';
+import { SHEARS_TALLY,shearsTallyMounted,shearsTallyEntered } from '../world/expedition-shears';
 import { SPOOR_LAYOUT,isAuthoredSpoor } from '../world/spoor-route';
 import { TugaiNestBoar, TugaiNestPerch, TugaiNestTwigs } from './entities/tugai-nest';
 import { EMPTY_NEST_LAYOUT, isAuthoredEmptyNest } from '../world/empty-nest-route';
@@ -232,7 +237,8 @@ import {FannAirBubbles} from './entities/fann-air-bubbles';
 import {CHASM_SENTRY,isAuthoredChasm} from '../world/chasm-route';
 import {GLOW_CACHE,glowCacheEntered,isAuthoredGlow} from '../world/glow-canonical';
 import { BAT_HALL_LAYOUT, BAT_PURSE, isAuthoredBatHall } from '../world/expedition-bat-hall';
-import { isAuthoredMine,mineCacheEntered,MINE_CACHE,MINE_HATCH,MINE_HATCH_FLAG } from '../world/mine-hatch';
+import { isAuthoredMine,mineCacheEntered,MINE_CACHE,MINE_HATCH,MINE_HATCH_FLAG,mineCounterweightRole,mineCounterweightExact,mineCounterweightMounted } from '../world/mine-hatch';
+import { MineCounterweight,MineCounterweightGate } from './entities/mine-counterweight';
 import { MineHatchLever } from './entities/mine-hatch-lever';
 import { isAuthoredPool,POOL_HEART,POOL_HEART_KEY,poolHeartRevealed } from '../world/pool-heart';
 import { isAuthoredPierCaissons } from '../world/expedition-pier-caissons';
@@ -283,7 +289,7 @@ import type { Entity } from './entity';
 import type { Play } from './play';
 import type { Ability } from './player';
 import { Bat, CrystalBug, ENEMY_TYPES, Wisp } from './entities/enemies';
-import { Anchor, CoinCache, Crystal, itemKey, LightBolt, SavePoint, ShadeCoins, Shrine, Sign, Upgrade } from './entities/items';
+import { Anchor, RearAscentAnchor, CoinCache, Crystal, itemKey, LightBolt, SavePoint, ShadeCoins, Shrine, Sign, Upgrade } from './entities/items';
 import { Current, Gate, HintZone, Lamp, Lever, MovingPlatform, NeonSign, RockSpawner, Bubbles, HotSpring, Whisper, SecretZone, type GateStyle } from './entities/mech';
 import { spawnExtra } from './spawnextra';
 import { isSolid, T } from '../engine/tilemap';
@@ -294,10 +300,24 @@ const str = (v: unknown, d: string): string => (typeof v === 'string' ? v : d);
 
 export function spawnEntity(def: EntDef, p: Play): Entity | null {
   const { x, y } = def;
+  if(watchRearAscentReserved(p.def,def))return def.type==='anchor'&&def.watchRearAscent===true&&
+    expedition&&!atlas&&!p.rush&&trackAllows(p.save)&&watchRearAscentRing(p.def,x,y)?new RearAscentAnchor(x,y):null;
   const collected = (kind: string): string | null => {
     const key = str(def.key, itemKey(p, x, y, kind));
     return p.save.collected.includes(key) ? null : key;
   };
+  const signalRole=towerSignalRole(p.def,def);
+  if(signalRole){
+    if(!expedition||atlas||p.rush||!towerSignalMounted(p.def)||!towerSignalDescriptor(def,signalRole))return null;
+    if(signalRole==='basket')return new TowerSignalBasket(p);
+    if(signalRole==='purse'){
+      const key=collected('coins');
+      return key?new CoinCache(x,y,TOWER_SIGNAL.amount,key,true,host=>
+        !host.save.collected.includes(key)&&towerSignalEntered(host)):null;
+    }
+    const n=TOWER_SIGNAL_ENTS.note,lang=p.game?.settings.lang;
+    return new Sign(x,y,lang==='tg'?n.textTg:lang==='en'?n.textEn:n.text,true,null,towerSignalEntered);
+  }
   switch (def.type) {
     case 'tugaiRework': return expedition&&!atlas&&!p.rush?spawnTugaiRework(p,def.part,x,y):null;
     case 'rimShiftCacheSeam':
@@ -858,6 +878,10 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return expedition&&!atlas&&!p.rush&&isAuthoredRestCamp(p.def)&&x===CAMP_REST.cloth.x&&y===CAMP_REST.cloth.y&&def.w===CAMP_REST.cloth.w
         ?new PamirCampCloth():null;
     case 'cloth':
+      if (typeof def.kind==='string' && Object.hasOwn(ROOF_FITTINGS,def.kind)) {
+        const kind=def.kind as RoofFitting,[tx,ty,w]=ROOF_FITTINGS[kind];
+        return expedition&&!p.rush&&roofWorkshopMounted(p.def)&&x===tx&&y===ty&&def.w===w?new RoofHardware(kind):null;
+      }
       return new Cloth(x, y, num(def.w, 6), String(def.kind));
     case 'turnPedal':
       return expedition && !atlas && isAuthoredTurnPlatform(p.def) ? new TurnPedal(x,y,def.boardLink===true) : null;
@@ -879,6 +903,10 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'coins': {
       const key = collected('coins');
       if(!key)return null;
+      if(key===SHEARS_TALLY.key)return expedition&&!atlas&&!p.rush&&shearsTallyMounted(p.def)&&
+        x===SHEARS_TALLY.purse[0]&&y===SHEARS_TALLY.purse[1]&&def.amount===SHEARS_TALLY.amount&&def.purse===true&&def.concealed===true
+        ?new CoinCache(x,y,SHEARS_TALLY.amount,key,true,host=>shearsTallyEntered(host.def,host.map,host.player)):null;
+      if(def.roofWorkshop===true) return expedition&&!atlas&&!p.rush&&roofWorkshopMounted(p.def)&&key===MOON_PURSE&&x===55&&y===28&&def.amount===15&&def.purse===true?new RoofContact():null;
       if(expedition&&!atlas&&isAuthoredSill(p.def)){
         const [tx,ty]=SILL_LAYOUT.cache;
         if(p.rush||key!==WATERMARK_PURSE||x!==tx||y!==ty||def.amount!==WATERMARK_COINS||def.purse!==true||def.concealed!==true)return null;
@@ -988,6 +1016,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       const beaten = (p: Play, boss: string) => !!p.save.flags['boss:' + boss] || p.save.bosses.some((b) => b === boss);
       const { afterFlag, unlessFlag } = def;
       const [sx,sy]=SPOOR_LAYOUT.sketch,[plugX,plugTop,,plugBottom]=SPOOR_LAYOUT.plug;
+      const shearsTallyInside=def.shearsTallyInside===true;
+      if(shearsTallyInside&&(!expedition||atlas||p.rush||!shearsTallyMounted(p.def)||x!==SHEARS_TALLY.note[0]||y!==SHEARS_TALLY.note[1]||def.wall!==true))return null;
       const spoorInside=def.spoorInside===true;
       if(spoorInside&&(!expedition||atlas||p.rush||!isAuthoredSpoor(p.def)||x!==sx||y!==sy))return null;
       const towerInside=def.towerInside===true;
@@ -1001,7 +1031,9 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       const clayInside=def.clayInside===true;
       if(clayInside&&(!expedition||atlas||p.rush||!claySkin(p.def)||x!==CLAY_LAYOUT.trace[0]||y!==CLAY_LAYOUT.trace[1]))return null;
       const [clayX,clayTop,,clayBottom]=CLAY_LAYOUT.plug;
-      const visible = sumpChainInside
+      const visible = def.roofNote===true&&expedition&&!p.rush&&roofWorkshopMounted(p.def)
+        ? (host:Play)=>host.player.cx>=11*TILE&&host.player.cx<15*TILE&&host.player.cy>=20*TILE&&host.player.bottom<=22*TILE
+        : shearsTallyInside ? (host:Play)=>shearsTallyEntered(host.def,host.map,host.player) : sumpChainInside
         ? (host:Play)=>{
           const q=host.player,cx=(x+.5)*TILE,cy=(y+1)*TILE-14;
           if(!q.onGround||q.inWater||q.bottom!==(y+1)*TILE||Math.abs(q.cx-cx)>42)return false;
@@ -1049,9 +1081,13 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return tuneEnemy(kind, enemy);
     }
     case 'neon':
+      if(def.roofFixture==='moon'&&expedition&&!p.rush&&roofWorkshopMounted(p.def)&&x===54&&y===22&&def.w===4)
+        return new RoofMoonPanel(p,x,y,4,'МОҲ','#87e8d5',240,0,true);
       return new NeonSign(p, x, y, num(def.w, 3), str(def.word, 'НОН'), str(def.color, '#ff3d8b'), num(def.period, 240), num(def.offset, 0),
         def.always === true || (typeof def.steadyFlag === 'string' && !!p.save.flags[def.steadyFlag]));
     case 'gate': {
+      if(mineCounterweightRole(p.def,def)==='shutter')
+        return expedition&&!atlas&&!p.rush&&mineCounterweightMounted(p.def)&&mineCounterweightExact(def,'shutter')?new MineCounterweightGate(p):null;
       if(expedition&&!atlas&&!p.rush&&def.flag===UPPER_PIER_NET){
         const face=isAuthoredSpy(p.def)?SPY_LAYOUT.beach.spy:isAuthoredBeachOverlook(p.def)?SPY_LAYOUT.beach.beach:null;
         if(face&&x===face[0]&&y===face[1]&&def.h===face[2]-y+1&&(def.w??1)===1)
@@ -1087,6 +1123,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
     case 'rocks':
       return new RockSpawner(x, y, num(def.w, 6), num(def.every, 90), str(def.stopFlag, '') || null);
     case 'platform': {
+      if(mineCounterweightRole(p.def,def)==='cage')
+        return expedition&&!atlas&&!p.rush&&mineCounterweightMounted(p.def)&&mineCounterweightExact(def,'cage')?new MineCounterweight(p):null;
       if(def.bellowsHaul===true){
         const track=BELLOWS_HAUL.find(a=>a.x===x&&a.y===y&&a.w===def.w&&a.dx===def.dx&&
           a.period===def.period&&(def.dy===undefined||def.dy===0));
@@ -1120,6 +1158,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       return new Whisper(x, y, num(def.w, 1), num(def.h, 2), str(def.key, ''));
     case 'secret': {
       const key=str(def.key,""),w=num(def.w,2),h=num(def.h,2);
+      if(def.roofWorkshop===true)return expedition&&!atlas&&!p.rush&&roofWorkshopMounted(p.def)&&key===MOON_SECRET&&x===54&&y===26&&w===4&&h===3
+        ?new SecretZone(p,x,y,w,h,key,true,host=>atRoofBench(host)&&host.save.collected.includes(MOON_PURSE),host=>host.game.settings.lang==='en'?'The sign painter’s bench.':host.game.settings.lang==='tg'?'Мизи устои лавҳаҳо.':'Верстак мастера вывесок.'):null;
       if(key===ASHT_TRAIL_SECRET&&expedition&&!atlas&&isAuthoredAshtTrail(p.def)){
         const [l,t,r,b]=ASHT_TRAIL_LAYOUT.veil;
         if(p.rush||x!==l||y!==t||w!==r-l+1||h!==b-t+1||def.concealSense!==true)return null;

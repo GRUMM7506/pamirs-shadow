@@ -156,6 +156,36 @@ const raw=(page:Page)=>page.evaluate(slot=>JSON.parse(localStorage.getItem(slot)
   flags:Record<string,number>; abilities:string[]; room:string; saveId:string; coins:number; bosses:string[];
   collected:string[];heartShards:number;
 },slot);
+// Same physical stance in High and Low. Screenshots are visual acceptance
+// artifacts for review, not a substitute for the existing route assertions.
+async function wayfindingPictures(j:Journey,page:Page,info:TestInfo,stem:string,signX:number,copy:string){
+  const sign=await page.evaluate(signX=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return p.ents.flatMap(e=>'show' in e&&'text' in e&&Math.abs(e.x-(signX*16+1))<1&&e.y===10*16
+      ?[{text:e.text,show:e.show}]:[]);
+  },signX);
+  expect(sign).toHaveLength(1);
+  expect(sign[0]?.text).toEqual(expect.stringContaining(copy));
+  expect(Number(sign[0]?.show)).toBeGreaterThan(.05);
+  const previous=await page.evaluate(()=>(window as unknown as W).__game.settings.quality);
+  try{
+    for(const quality of [3,1]){
+      await page.evaluate(quality=>{
+        const g=(window as unknown as W).__game;
+        g.settings.quality=quality;
+        g.onQuality?.();
+      },quality);
+      expect(await page.evaluate(()=>(window as unknown as W).__game.settings.quality)).toBe(quality);
+      await j.picture(info,stem+(quality===3?'-high':'-low'));
+    }
+  }finally{
+    await page.evaluate(quality=>{
+      const g=(window as unknown as W).__game;
+      g.settings.quality=quality;
+      g.onQuality?.();
+    },previous);
+  }
+}
 async function previewOpen(j:Journey,room:string){
   const known=(await j.read()).visited.includes(room);
   const p=await j.preview();
@@ -241,6 +271,11 @@ test('Своды: действительный сухой ход из Палат
   const j=await clothJourney(page,withoutLight,edict,earlier,['nahang','bronze']);
   expect(j.resumed).toMatchObject({room:edict,y:11,flags:{[won]:1},hp:5,grounded:true});
   await enterCloth(j,info);
+  await j.walk(30.5,.22);
+  expect(await feet(j,cloth,11)).toMatchObject({hp:5,coins:41,heartShards:0});
+  await j.updates(8);
+  await wayfindingPictures(j,page,info,'cloth-ordinary-pattern-and-reverse',30,'Изнанку ткани');
+  expect(await clothPanel(page)).toMatchObject({lit:false,owned:false,occluded:true});
   await goBelow(j,info);
   await fromInside(j);
   expect(await clothPanel(page)).toMatchObject({lit:false,owned:false,occluded:false});
@@ -465,6 +500,7 @@ test('Своды: доверенный тач на 667×375, проход из �
     await haltLeft(26.1);
     expect(await pose()).toMatchObject({room:cloth,y:11,ground:true,hp:5,opened:false});
     expect((await pose()).x).toBeGreaterThan(24.6);
+    await page.screenshot({path:info.outputPath('cloth-touch-tajik-descent-landmark.png')});
     for(const f of [14,17,20,23]){
       await t.stick(0,32);await t.mask(BIT.down);
       await expect.poll(pose,{timeout:7000}).toMatchObject({room:cloth,y:f,hp:5,ground:true});

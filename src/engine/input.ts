@@ -1,4 +1,6 @@
 /** Абстракция действий поверх клавиатуры, геймпада и тача + запись/воспроизведение. */
+import { getLang } from '../ui/i18n';
+import { touchLabels } from '../ui/touch-labels';
 
 export const ACTIONS = [
   'left',
@@ -483,19 +485,6 @@ const PAD_LABELS: Record<'xbox' | 'ps', Partial<Record<Action, string>>> = {
   xbox: { jump: 'A', attack: 'X', dash: 'RT', cast: 'Y', light: 'LT', heal: 'LB', map: 'View', pause: 'Menu', confirm: 'A', back: 'B' },
   ps: { jump: '✕', attack: '□', dash: 'R2', cast: '△', light: 'L2', heal: 'L1', map: 'Share', pause: 'Options', confirm: '✕', back: '○' },
 };
-const TOUCH_LABELS: Partial<Record<Action, string>> = {
-  jump: 'Прыжок',
-  attack: 'Удар',
-  dash: 'Рывок',
-  cast: 'Луч',
-  light: 'Свет',
-  heal: 'Вдох',
-  map: 'Карта',
-  pause: 'Пауза',
-  up: '↑',
-  down: '↓',
-};
-
 export function actionLabel(input: Input, a: Action): string {
   if (input.device === 'xbox' || input.device === 'ps') {
     const l = PAD_LABELS[input.device][a];
@@ -503,7 +492,7 @@ export function actionLabel(input: Input, a: Action): string {
     if (a === 'up') return '↑';
     if (a === 'down') return '↓';
   }
-  if (input.device === 'touch') return TOUCH_LABELS[a] ?? a;
+  if (input.device === 'touch') return touchLabels(getLang())[a] ?? a;
   const code = input.shownCode(a);
   return code ? keyLabel(code) : '?';
 }

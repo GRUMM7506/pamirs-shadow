@@ -25,6 +25,8 @@ export function makeShoreStrand(flume=false):RoomDef {
 }, [
   ...(flume?[{type:'gate', x:fl,y:fy,w:fr-fl+1,h:1,flag:FLUME_SHORE_GATE,style:'shutter'}]:[]),
   { type:'enemy', kind:'crawler', x:36,y:10 },
+  // His scheduled lake stop has no samovar; wait on the dry western bank.
+  { type:'npc', id:'rafik', x:8,y:10, expeditionLetterPlacement:true },
   { type:'enemy', kind:'bat', x:76,y:35 },
   { type:'sign', x:30,y:10, text:'Деревня — по сухим камням на запад. К водоводу — вниз по ступеням. Вода под настилом глубже, чем кажется.' },
   { type:'sign', x:80,y:27, text:'Верёвка сгнила. Возвращайся по каменным ступеням.' },
@@ -85,6 +87,9 @@ const village = build('l_village', 'Деревня', -10, -10, ['111','100'], {
   openings: [[0,6,0,10],[89,6,89,10]],
 }, [
   { type:'enemy', kind:'crawler', x:40,y:10 },
+  { type:'npc', id:'kampir', x:62,y:10, expeditionLetterPlacement:true },
+  // An existing false-stone cellar; the old purse and secret stay separate.
+  { type:'qitem', id:'let_sogdian', x:7,y:26, concealed:true, expeditionLetterPlacement:true },
   { type:'gate', x:1,y:6,h:5,flag:'l_lantern_lit',style:'shutter' },
   { type:'save', id:'l_village', x:4,y:10 },
   { type:'lever', x:9,y:10, flag:'l_lantern_lit' },

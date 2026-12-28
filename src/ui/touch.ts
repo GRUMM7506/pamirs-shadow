@@ -9,6 +9,7 @@
 import { FRAME, SAFE_H as VIEW_H, SAFE_W as VIEW_W } from '../config';
 import { BIT, type Action } from '../engine/input';
 import type { Game } from '../game/game';
+import { touchLabels,touchLocale } from './touch-labels';
 import { drawText, textWidth } from '../gfx/font';
 import { makeCanvas } from '../gfx/canvas';
 import { HD } from '../gfx/hd';
@@ -100,7 +101,10 @@ const sprites = new Map<string, HTMLCanvasElement>();
 /** Испечь кнопку: диск, кромка, бусины, значок, ярлык. Размер — в настоящих пикселях экрана. */
 function bakeButton(b: Btn, pressed: boolean): HTMLCanvasElement {
   const s = HD.s;
-  const key = `${b.id}|${pressed ? 1 : 0}|${b.r.toFixed(2)}|${s}|${b.color}`;
+  const rows=ICONS[b.id],inner=INNER_LABEL.has(b.id)&&b.r>=15;
+  // Only captions painted into the baked sprite belong in this cache key.
+  // External labels are drawn from today’s button list each frame.
+  const key = `${b.id}|${pressed ? 1 : 0}|${b.r.toFixed(2)}|${s}|${b.color}|${inner||!rows?b.label:''}`;
   const hit = sprites.get(key);
   if (hit) return hit;
   if (sprites.size > 80) sprites.clear();
@@ -146,9 +150,7 @@ function bakeButton(b: Btn, pressed: boolean): HTMLCanvasElement {
   }
   c.globalAlpha = 1;
   // значок
-  const rows = ICONS[b.id];
   const ink = pressed ? '#0d0716' : b.color;
-  const inner = INNER_LABEL.has(b.id) && b.r >= 15;
   if (rows) {
     const q = Math.max(1, Math.round((b.r / (inner ? 17 : 13)) * s) / s);
     const iw = rows[0]!.length * q;
@@ -352,6 +354,8 @@ export class TouchControls {
 
   buttons(): Btn[] {
     const s = this.game.settings;
+    // Older test fixtures/imported preferences can omit or contain an invalid lang.
+    const lang=touchLocale(s.lang),labels=touchLabels(lang);
     const k = touchScale(s.touchSize);
     const ox = s.touchOffsetX;
     const oy = s.touchOffsetY;
@@ -362,7 +366,7 @@ export class TouchControls {
     const has = (a: string): boolean => !sc.has || sc.has(a);
     const dash = !menu && (has('dash') || has('hook'));
     const light = !menu && (has('light') || !!sc.perk?.('starjump'));
-    const key = `${VIEW_W}|${VIEW_H}|${k}|${ox}|${oy}|${menu ? 1 : 0}|${adv ? 1 : 0}|${dash ? 1 : 0}|${light ? 1 : 0}`;
+    const key = `${VIEW_W}|${VIEW_H}|${k}|${ox}|${oy}|${menu ? 1 : 0}|${adv ? 1 : 0}|${dash ? 1 : 0}|${light ? 1 : 0}|${lang}`;
     if (key === this.cacheKey) return this.cache;
     this.cacheKey = key;
     // Keep the whole cluster inside the safe frame, including at maximum user offsets.
@@ -382,12 +386,12 @@ export class TouchControls {
     else if (adv) this.cache = [];
     else
       this.cache = [
-        b('jump', 'Прыжок', ['jump', 'confirm'], bx, by, 24 * k, '#3fe0d0'),
-        b('attack', 'Удар', ['attack'], bx - 54 * k, by + 4 * k, 22 * k, '#ff7a5a'),
-        ...(dash ? [b('dash', 'Рывок', ['dash'], bx - 35 * k, by - 48 * k, 22 * k, '#c8a0ff')] : []),
-        ...(light ? [b('light', 'Свет', ['light'], bx + 6 * k, by - 52 * k, 18 * k, '#ffd46b')] : []),
-        b('cast', 'Луч', ['cast'], bx - 82 * k, by - 34 * k, 16 * k, '#9ae8ff'),
-        b('heal', 'Вдох', ['heal'], bx - 99 * k, by + 8 * k, 16 * k, '#ffb0c8'),
+        b('jump', labels.jump, ['jump', 'confirm'], bx, by, 24 * k, '#3fe0d0'),
+        b('attack', labels.attack, ['attack'], bx - 54 * k, by + 4 * k, 22 * k, '#ff7a5a'),
+        ...(dash ? [b('dash', labels.dash, ['dash'], bx - 35 * k, by - 48 * k, 22 * k, '#c8a0ff')] : []),
+        ...(light ? [b('light', labels.light, ['light'], bx + 6 * k, by - 52 * k, 18 * k, '#ffd46b')] : []),
+        b('cast', labels.cast, ['cast'], bx - 82 * k, by - 34 * k, 16 * k, '#9ae8ff'),
+        b('heal', labels.heal, ['heal'], bx - 99 * k, by + 8 * k, 16 * k, '#ffb0c8'),
         b('pause', 'II', ['pause', 'back'], VIEW_W - 14, 14, 10, '#a898c8'),
         b('map', '◆', ['map'], VIEW_W - 14, 40, 10, '#a898c8'),
       ];

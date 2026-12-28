@@ -271,7 +271,7 @@ export const EXPEDITION: RoomDef[] = [
     ['010', '111'],
     {
       piers: [
-        [0, 17, 22],
+        [0, 14, 22],
         [22, 24, 24],
         // Learn to walk on the service terrace, then tap Jump for one tile.
         // East of the ridge a low normal roof catches every missed jump.
@@ -282,7 +282,7 @@ export const EXPEDITION: RoomDef[] = [
         [70, 89, 29],
       ],
       pits: [
-        [18, 21, 27],
+        [15, 21, 27],
         [25, 33, 28],
       ],
       blocks: [
@@ -291,37 +291,42 @@ export const EXPEDITION: RoomDef[] = [
         [0, 17, 29, 17],
         [60, 17, 89, 17],
         [0, 18, 10, 22],
-        [11, 18, 15, 19],
+        [11, 18, 13, 19],
+        [18, 27, 19, 27], // grounded maintenance plate interrupts two west spikes; safe one-way escape from the envelope
         [30, 1, 34, 9],
         [30, 10, 31, 12],
         [30, 12, 35, 13],
-        [30, 20, 33, 23],
+        [30, 23, 33, 23], // Cantilever, no fake cabinet above the west spikes.
         [57, 1, 59, 10],
       ],
-      pockets: [
-        [11, 20, 15, 21],
-        [30, 21, 33, 22],
-      ],
+      // A service hatch is a real one-way surface, flush with the main roof.
+      // Walking across is always safe. Inside, the bench sits behind a brick veil.
+      shafts: [[54, 26, 61, 28]],
+      steps: [[27, 28, 25], [58, 61, 25], [60, 61, 27]], // suspended return tread and lower workshop rung
+      pockets: [[11, 20, 14, 21], [54, 26, 57, 28]],
       // Natural descent to Market; leave the reciprocal shaft unchanged.
       openings: [[73, 29, 76, 33]],
     },
     [
       { type: 'start', x: 35, y: 23 },
       { type: 'save', id: 'c_roof', x: 39, y: 23 },
-      { type: 'hint', x: 35, y: 21, w: 5, h: 3, text: 'Иди вправо. Дальше будет низкая ступень.',
-        textTg: 'Ба рост рав. Дар пеш зинаи паст аст.',
-        textEn: 'Walk right. There is a low step ahead.' },
-      { type: 'hint', x: 43, y: 22, w: 4, h: 2, text: 'У ступени коротко нажми {jump}.',
-        textTg: 'Ба зина бо як ҷаҳиши кӯтоҳ баро.',
-        textEn: 'Use a short jump to get onto the step.' },
+      { type: 'hint', x: 45, y: 22, w: 2, h: 2, text: '{jump} — прыжок',
+        textTg: '{jump} — ҷаҳиш', textEn: '{jump} — jump' },
       { type: 'coins', key: 'coins:c_roof:ridge', x: 51, y: 22, amount: 5 },
-      { type: 'secret', key: 'secret:c_roof:letter', x: 11, y: 20, w: 5, h: 2 },
-      sign(48, 18, 4, 'БОМ', cold),
-      sign(40, 14, 3, 'МОҲ', hot, 210),
-      ...cache('c_roof:moon', 30, 22, 4, 15),
+      { type: 'secret', key: 'secret:c_roof:letter', x: 11, y: 20, w: 4, h: 2 },
+      { ...sign(54, 22, 4, 'МОҲ', cold), roofFixture: 'moon' },
+      { type: 'secret', key: 'secret:c_roof:moon', x: 54, y: 26, w: 4, h: 3, roofWorkshop: true },
+      { type: 'coins', key: 'coins:c_roof:moon', purse: true, x: 55, y: 28, amount: 15, roofWorkshop: true },
       { type: 'coins', key: 'coins:c_roof:letter', purse: true, x: 12, y: 21, amount: 25 },
-      { type: 'cloth', x: 16, y: 19, w: 9, kind: 'letter' },
-      { type: 'cloth', x: 72, y: 22, w: 8, kind: 'market' },
+      { type: 'cloth', x: 30, y: 23, w: 4, kind: 'roof-cantilever' },
+      { type: 'cloth', x: 54, y: 26, w: 8, kind: 'roof-workbench' },
+      { type: 'cloth', x: 11, y: 20, w: 4, kind: 'roof-envelope' },
+      { type: 'cloth', x: 27, y: 25, w: 2, kind: 'roof-return-tread' },
+      { type: 'sign', x: 12, y: 21, wall: true, roofNote: true,
+        text: 'Усто, сдачу за стекло оставила здесь. Теперь я вижу с рынка, когда ты ещё на крыше. М.',
+        textTg: 'Усто, бақияи пули шишаро ин ҷо мондам. Ҳоло аз бозор мебинам, ки ту ҳанӯз дар бомӣ. М.',
+        textEn: 'Usto, I left the change for the glass here. Now I can tell from the market when you’re still up on the roof. M.' },
+      { type: 'cloth', x: 71, y: 26, w: 7, kind: 'roof-market' },
     ],
     { platformRating: 2, dark: 0.30 },
   ),
@@ -862,5 +867,5 @@ export const EXPEDITION: RoomDef[] = [
   ...lanterns,
   ...bridge,
   ...lowerVarzob, ...road, ...gorge, ...falls, ...cliff, ...kishlak, pamirRoad, pamirIce, pamirGlacier, pamirCamp, ...ledge, ...devBridge, ...wall, ...pass, makeMillStore(true,true), makeMillSluice(true,true,true), makeMillCounterweight(true), makeMillDrive(true,true), makeMillDrying(true,true), makeVarzobLinen(true,true), makeMillBagChute(), ...spring, ...channel, ...beacon, ...crags, makeEagleNest(true),
-  ...lake, ...expeditionShore(true), ...diver, makeAshtTrail(true,true), makeAshtPasture(true,true,true), makeAshtOrchard(true,true), makeAshtFold(true,true), makeAshtCamp(true,true), makeAshtSalt(true,true,true), makeAshtCloset(true,true), makeWool(true,true,true), ...reeds, ...buoys, ...deep, pierCaissons, pierSpillway, settlingBasin, homeKitchen, makeHomeStairs(true,true,true), makeLakeDoor(true,true), ruinsWell, stair, watch, makeYard(true), hall, makeFrescoHall(true), makeShrine(true), makeRuinsPalm(true,true), court, temple, makeRail(true), makeLine(true,true,true,true), makeVault(true,true), makeRest(true), daylight, measureWorkshop, makeMeasurePivot(true), makeRuinsCoin(true,true), market, crypt, bronze, ruinDrop, edict, cloth, makeWestGate(true), makeClay(true,true,true,true), makeAsh(true), makeDye(true,true), makeGateInside(true), cistern, names, makeCaveMouth(true), makeFannPaper(true,true), batHall, trailMarks, trailFault, makeTrailMirror(true), makeResonanceLift(true,true), makeSharifArch(true,true,true), makeSharifShop(true), makeSill(true,true), trailRope, crystalWalk, drip, makeUndergroundPool(true), oldMine, wingShrine, makeGlowGrotto(true), makeFannGlass(true,true), chasmPass, maze, makeFannRoots(true), makeUnderDrop(true,true), makeUnderHall(true,true,true), makeFrame(true,true,true,true), makeChalk(true,true,true), makeRetake(true,true,true), makeUnderWaves(true,true), makeUnderCut(true,true,true,true), makeRimEchoRoad(true,true,true), makeRimEchoEnd(true), makeRimEchoCache(true), makeUnderLamp(true,true), makeUnderStage(true,true), ascent, makeGallery(true), echo, fannReturn, fannDark, fannDrain, makeFannAir(true), makeUnderNegative(true,true), fannBolt, makeFannSiphon(true), makeFannBellows(true), makeFannSump(true,true,true), makeFannTools(true,true,true), makeRimShiftRoad(true,true,true), makeRimShiftEnd(true), makeRimShiftCache(true), makeFannPipe(true,true), makeFannBucket(true), makeFannChain(true,true), makeFannWaves(true,true), makeFannSaltLift(true,true,true), makeOiler(true), makeFannScale(true), makeWaterGauge(true), makeKiln(true,true), makeRimKilnRoad(true,true,true), makeRimKilnEnd(true), makeRimKilnCache(true), makeWaterlineRock(true,true,true), makeBrokenSpur(true,true), makeSaltStep(true,true,true), makeSatchel(true,true), makeShears(true,true,true), makeAshtWheel(true,true), makeCloudPasture(true,true,true), makeRimCloudRoad(true,true,true), makeRimCloudEnd(true), makeRimCloudCache(true), makeHorn(true,true,true), makeTea(true), makeLakeThreads(true,true,true), makeUpperPierRoom(true,true,true,true,true), makeBird(true,true,true), makeLakeHorn(true,true,true,true), makeLakeChime(true,true,true), makeRimMirrorRoad(true,true,true), makeRimMirrorEnd(true), makeRimMirrorCache(true), makeRigger(true), ordinaryLadder, makeBeachOverlook(true,true,true,true,true), makeSpy(true), makeCloudWheel(true,true,true,true), makeFlume(true,true,true,true), makeMillRoof(true,true,true), makeAvalancheRibs(true,true,true,true,true), makeRimRidgeRoad(true,true,true), makeRimRidgeEnd(true), makeRimRidgeCache(true), makeDryingBrake(true,true,true), makeShepherdVane(true,true), makeNestLedge(true,true,true), makeStoneShelter(true,true), makeFabricSail(true,true), makeWindWhistle(true,true,true), makeOpticsShaft(true,true), makeSnowBowl(true,true), makeWatchRear(true,true,true,true), makePamirTrack(true,true,true), makePamirTrack02(true,true), makePamirTrack03(true,true), makePamirTrack04(true,true), makePamirTrack05(true,true), makePamirTrack06(true,true), makePamirTrack07(true,true,true), makeRimWindRoad(true,true,true), makeRimWindEnd(true), makeRimWindCache(true), makePamirTrack08(true,true), makePamirTrack09(true,true), makePamirTrack10(true,true), makePamirRope(true,true), makeTurnPlatform(true,true,true,true), makeWatchBoard(true,true,true), makePamirMailbag(true,true), makeIceGully(true,true), makeWindLedge(true,true), makeHookShrine(true,true,true), makeReliefLedge(true,true), makeReliefWinch(true,true,true,false), makePamirReturnVane(true,true,true), makeWatchSaddle(true,true), makeReliefShelter(true,true), makePamirChasm(true,true,true), makePamirPeak(true,true,true), makePamirObservatory(true,true,true), makeObservatoryEaves(true,true), makeObservatoryShutter(true,true), makePamirCopper(true,true), makeObservatoryBeacon(true,true), makePamirScree(true,true,true,true), makePostBasket(true,true,true), makeReedBundles(true,true), makeSplitChannels(true,true), makeEmptyNest(true,true), makeWillow(true,true,true), makeTugaiSpoor(true,true,true), makeTugaiWaves(true,true), makeTugaiNet(true,true,true), makeTugaiCotton(true,true,true), makeTugaiMoor(true,true,true), makeRimRiverRoad(true,true,true), makeRimRiverEnd(true), makeRimRiverCache(true), makeSurveyLookout(true,true,true), makeTugaiCamp(true,true,true,true), makeReedSea(true,true,true,true), makeTugaiWhisper(true,true,true), makeTugaiPoplars(true,true,true,true), makeTugaiOxbow(true,true,true), makeTugaiHeart(true), makeTugaiDen(true), makeTugaiSwamp(true,true,true,true), makeTugaiSurveyFork(true,true), makeTugaiEdge(true), makeHisorGate(true,true,true), makeHisorSealTrial(true,true), makeHisorWatchChange(true,true,true), makeRimCourtRoad(true,true,true), makeRimCourtEnd(true), makeRimCourtCache(true), makeHisorWall(true,true), makeHisorTower(true,true,true), makeHisorOpenLedger(true,true,true), makeHisorHall(true,true,true), makeHisorDungeon(true,true), makeHisorThrone(true,true,HISOR_THRONE_POST_ENTS),
+  ...lake, ...expeditionShore(true), ...diver, makeAshtTrail(true,true), makeAshtPasture(true,true,true), makeAshtOrchard(true,true), makeAshtFold(true,true), makeAshtCamp(true,true), makeAshtSalt(true,true,true), makeAshtCloset(true,true), makeWool(true,true,true), ...reeds, ...buoys, ...deep, pierCaissons, pierSpillway, settlingBasin, homeKitchen, makeHomeStairs(true,true,true), makeLakeDoor(true,true), ruinsWell, stair, watch, makeYard(true), hall, makeFrescoHall(true), makeShrine(true), makeRuinsPalm(true,true), court, temple, makeRail(true), makeLine(true,true,true,true), makeVault(true,true), makeRest(true), daylight, measureWorkshop, makeMeasurePivot(true), makeRuinsCoin(true,true), market, crypt, bronze, ruinDrop, edict, cloth, makeWestGate(true), makeClay(true,true,true,true), makeAsh(true), makeDye(true,true), makeGateInside(true), cistern, names, makeCaveMouth(true), makeFannPaper(true,true), batHall, trailMarks, trailFault, makeTrailMirror(true), makeResonanceLift(true,true), makeSharifArch(true,true,true), makeSharifShop(true), makeSill(true,true), trailRope, crystalWalk, drip, makeUndergroundPool(true), oldMine, wingShrine, makeGlowGrotto(true), makeFannGlass(true,true), chasmPass, maze, makeFannRoots(true), makeUnderDrop(true,true), makeUnderHall(true,true,true), makeFrame(true,true,true,true), makeChalk(true,true,true), makeRetake(true,true,true), makeUnderWaves(true,true), makeUnderCut(true,true,true,true), makeRimEchoRoad(true,true,true), makeRimEchoEnd(true), makeRimEchoCache(true), makeUnderLamp(true,true), makeUnderStage(true,true), ascent, makeGallery(true), echo, fannReturn, fannDark, fannDrain, makeFannAir(true), makeUnderNegative(true,true), fannBolt, makeFannSiphon(true), makeFannBellows(true), makeFannSump(true,true,true), makeFannTools(true,true,true), makeRimShiftRoad(true,true,true), makeRimShiftEnd(true), makeRimShiftCache(true), makeFannPipe(true,true), makeFannBucket(true), makeFannChain(true,true), makeFannWaves(true,true), makeFannSaltLift(true,true,true), makeOiler(true), makeFannScale(true), makeWaterGauge(true), makeKiln(true,true), makeRimKilnRoad(true,true,true), makeRimKilnEnd(true), makeRimKilnCache(true), makeWaterlineRock(true,true,true), makeBrokenSpur(true,true), makeSaltStep(true,true,true), makeSatchel(true,true), makeShears(true,true,true), makeAshtWheel(true,true), makeCloudPasture(true,true,true), makeRimCloudRoad(true,true,true), makeRimCloudEnd(true), makeRimCloudCache(true), makeHorn(true,true,true), makeTea(true), makeLakeThreads(true,true,true), makeUpperPierRoom(true,true,true,true,true), makeBird(true,true,true), makeLakeHorn(true,true,true,true), makeLakeChime(true,true,true), makeRimMirrorRoad(true,true,true), makeRimMirrorEnd(true), makeRimMirrorCache(true), makeRigger(true), ordinaryLadder, makeBeachOverlook(true,true,true,true,true), makeSpy(true), makeCloudWheel(true,true,true,true), makeFlume(true,true,true,true), makeMillRoof(true,true,true), makeAvalancheRibs(true,true,true,true,true), makeRimRidgeRoad(true,true,true), makeRimRidgeEnd(true), makeRimRidgeCache(true), makeDryingBrake(true,true,true), makeShepherdVane(true,true), makeNestLedge(true,true,true), makeStoneShelter(true,true), makeFabricSail(true,true), makeWindWhistle(true,true,true), makeOpticsShaft(true,true), makeSnowBowl(true,true), makeWatchRear(true,true,true,true,true), makePamirTrack(true,true,true), makePamirTrack02(true,true), makePamirTrack03(true,true), makePamirTrack04(true,true), makePamirTrack05(true,true), makePamirTrack06(true,true), makePamirTrack07(true,true,true), makeRimWindRoad(true,true,true), makeRimWindEnd(true), makeRimWindCache(true), makePamirTrack08(true,true), makePamirTrack09(true,true), makePamirTrack10(true,true), makePamirRope(true,true), makeTurnPlatform(true,true,true,true), makeWatchBoard(true,true,true), makePamirMailbag(true,true), makeIceGully(true,true), makeWindLedge(true,true), makeHookShrine(true,true,true), makeReliefLedge(true,true), makeReliefWinch(true,true,true,false), makePamirReturnVane(true,true,true), makeWatchSaddle(true,true), makeReliefShelter(true,true), makePamirChasm(true,true,true), makePamirPeak(true,true,true), makePamirObservatory(true,true,true), makeObservatoryEaves(true,true), makeObservatoryShutter(true,true), makePamirCopper(true,true), makeObservatoryBeacon(true,true), makePamirScree(true,true,true,true), makePostBasket(true,true,true), makeReedBundles(true,true), makeSplitChannels(true,true), makeEmptyNest(true,true), makeWillow(true,true,true), makeTugaiSpoor(true,true,true), makeTugaiWaves(true,true), makeTugaiNet(true,true,true), makeTugaiCotton(true,true,true), makeTugaiMoor(true,true,true), makeRimRiverRoad(true,true,true), makeRimRiverEnd(true), makeRimRiverCache(true), makeSurveyLookout(true,true,true), makeTugaiCamp(true,true,true,true), makeReedSea(true,true,true,true), makeTugaiWhisper(true,true,true), makeTugaiPoplars(true,true,true,true), makeTugaiOxbow(true,true,true), makeTugaiHeart(true), makeTugaiDen(true), makeTugaiSwamp(true,true,true,true), makeTugaiSurveyFork(true,true), makeTugaiEdge(true), makeHisorGate(true,true,true), makeHisorSealTrial(true,true), makeHisorWatchChange(true,true,true), makeRimCourtRoad(true,true,true), makeRimCourtEnd(true), makeRimCourtCache(true), makeHisorWall(true,true), makeHisorTower(true,true,true), makeHisorOpenLedger(true,true,true), makeHisorHall(true,true,true), makeHisorDungeon(true,true), makeHisorThrone(true,true,HISOR_THRONE_POST_ENTS),
 ];

@@ -858,6 +858,15 @@ export class Anchor extends Entity {
   }
 }
 
+/** A ring bolted upright to the old overlapping Watch Rear brace. */
+export class RearAscentAnchor extends Anchor {
+  override render(ctx:CanvasRenderingContext2D,p:Play,x:number,y:number):void{
+    ctx.fillStyle='#384956';ctx.fillRect(x+3,y+6,3,6);
+    ctx.fillStyle='#82909a';ctx.fillRect(x+4,y+6,1,5);ctx.fillRect(x+1,y+11,7,1);
+    super.render(ctx,p,x,y);
+  }
+}
+
 export class Crystal extends Entity {
   glow = 0;
   constructor(tx: number, ty: number, readonly reflector = false) {

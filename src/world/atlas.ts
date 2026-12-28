@@ -87,6 +87,8 @@ export function buildAtlas(authored: RoomDef[]): RoomDef[] {
       id, name, zone: zone as RoomDef['zone'], x, y, w: shape[0].length, h: shape.length,
       footprint: shape, rows: [], ents: [], note: 'Макет маршрута. Задания и награды ещё не размещены.',
     };
+    // Optional eight-letter restoration belongs only to the playable Expedition.
+    if(r.ents?.some(e=>e.expeditionLetterPlacement===true))r.ents=r.ents.filter(e=>e.expeditionLetterPlacement!==true);
     if (id === 'c_tower') r.ents = r.ents?.map(e => e.type === 'sign' && e.x === 51 ? { ...e, text: 'Макет. На восток ведёт Памирский тракт.' } : e);
     grids.set(id, existing ? existing.rows.map(row => [...row]) : scaffold(r));
     return r;

@@ -1,3 +1,4 @@
+import { isAuthoredExpeditionPier } from '../world/expedition-diver';
 import {cliffGaugeBackOrder} from './entities/riverbank';
 import {expeditionLegacyTravelReady} from '../story/expedition-legacy-travel';
 import {neonEndPair,neonEndTraversal,neonEndCrossing,neonEndTravelReady,neonEndLinked} from '../story/expedition-neon-end-route';
@@ -250,7 +251,8 @@ import { hornAllows,hornPair,hornLinked,hornCrossing,hornCheckpoint,hornCheckpoi
 import { cloudPastureArchitecture } from '../gfx/expedition-cloud-pasture';
 import { CLOUD_PASTURE_ROOM,isAuthoredCloudPasture } from '../world/cloud-pasture-route';
 import { cloudPastureAllows,cloudPasturePair,cloudPastureLinked,cloudPastureCrossing,cloudPastureCheckpoint,cloudPastureCheckpointFallback } from '../story/expedition-cloud-pasture-route';
-import { shearsArchitecture } from '../gfx/expedition-shears';
+import { shearsTallyRestoreAllowed,shearsTallyWall } from '../world/expedition-shears';
+import { shearsArchitecture,drawShearsTallyBack,drawShearsTallyTerrain } from '../gfx/expedition-shears';
 import { ashtWheelArchitecture } from '../gfx/expedition-asht-wheel';
 import { SHEARS_ROOM,isAuthoredShears } from '../world/shears-route';
 import { shearsAllows,shearsPair,shearsLinked,shearsCrossing,shearsCheckpointFallback } from '../story/expedition-shears-route';
@@ -470,7 +472,7 @@ import { watchGullyPasses, watchGullyRule } from '../world/watch-gully-seam';
 import { WATCH_BOARD_ROOM, watchBoardCheckpoint } from '../world/expedition-watch-board';
 import { TURN_PLATFORM_ROOM, turnPlatformCheckpoint } from '../world/expedition-turn-platform';
 import { SNOW_BOWL_ROOM, snowBowlCheckpoint } from '../world/expedition-snow-bowl';
-import { WATCH_REAR_ROOM, watchRearCheckpoint } from '../world/expedition-watch-rear';
+import { WATCH_REAR_ROOM, watchRearCheckpoint, watchRearAscentClear } from '../world/expedition-watch-rear';
 import {observatoryBeaconCheckpoint} from '../world/expedition-observatory-beacon';
 import {OBSERVATORY_BEACON_ROOM,observatoryBackReady,WATCH_REAR_BEACON_ARRIVAL} from '../world/observatory-beacon-route';
 import { isAuthoredWindWhistle, WIND_WHISTLE_ROOM, windWhistleCheckpoint, windWhistleWind } from '../world/expedition-wind-whistle';
@@ -606,6 +608,7 @@ import { bakeScale, HD, snap } from '../gfx/hd';
 import { graphics } from '../gfx/graphics';
 import { Ribbon } from '../gfx/cloth';
 import { placeProps } from './entities/props';
+import { ensureMineCounterweightGate } from './entities/mine-counterweight';
 import { GhostView, HeroView } from '../gfx/heroanim';
 import { drawSlash } from '../gfx/slash';
 import { Liquids } from '../gfx/water';
@@ -641,7 +644,7 @@ import { HUNT_GOAL } from './quests';
 import { Npc } from './entities/npcs';
 import { ExitMark, gateOpen, HintZone, Lever, Current } from './entities/mech';
 import { Lamb } from './entities/flock';
-import { SavePoint } from './entities/items';
+import { RearAscentAnchor, SavePoint } from './entities/items';
 import { FinaleKeeper } from './entities/finale-keeper';
 import { passKey, roomInfos } from '../ui/worldmap';
 import { amuletOn,QUIET_WATER_ID,WARM_CLAY_ID,COPPER_GLINT_ID,isExpeditionAmuletId,expeditionAmuletMode } from './amulets';
@@ -932,7 +935,15 @@ export class Play implements Scene, PlayerHost {
     const windRoad=expedition&&!atlas&&!this.rush&&!!this.def&&isAuthoredRimWindRoad(this.def);
     const courtRoad=expedition&&!atlas&&!this.rush&&!!this.def&&isAuthoredRimCourtRoad(this.def);
     const echoRoad=expedition&&!atlas&&!this.rush&&!!this.def&&isAuthoredRimEchoRoad(this.def);
-    for (const e of this.ents) if ((e as unknown as { anchor?: boolean }).anchor) out.push({ x: e.cx, y: e.cy, active: echoRoad?echoRoadRing(e.cx,e.cy)&&this.echoRoadTrial?.ringReady(this)===true:courtRoad?(courtCacheRing(e.cx,e.cy)?this.courtCacheSeam?.ringReady(this)===true:this.courtRoadTrial?.ringReady(this,e.cx,e.cy)===true):!windRoad||(windCacheRing(e.cx,e.cy)?this.windCacheSeam?.ringReady(this)===true:!!this.windRoadTrial&&windRoadMounted(this,getRoom(RIM_WIND_CACHE_ROOM))&&windRoadRingAvailable(e.cx,e.cy,this.time)) });
+    for (const e of this.ents) if ((e as unknown as { anchor?: boolean }).anchor) {
+      if(e instanceof RearAscentAnchor){
+        // Don't steal an ordinary horizontal dash or the old Beacon return.
+        out.push({x:e.cx,y:e.cy,active:this.input.axisY()===-1&&trackAllows(this.save)&&
+          watchRearAscentClear(this.map,this.player.cx,this.player.cy,e.cx,e.cy)});
+        continue;
+      }
+      out.push({ x: e.cx, y: e.cy, active: echoRoad?echoRoadRing(e.cx,e.cy)&&this.echoRoadTrial?.ringReady(this)===true:courtRoad?(courtCacheRing(e.cx,e.cy)?this.courtCacheSeam?.ringReady(this)===true:this.courtRoadTrial?.ringReady(this,e.cx,e.cy)===true):!windRoad||(windCacheRing(e.cx,e.cy)?this.windCacheSeam?.ringReady(this)===true:!!this.windRoadTrial&&windRoadMounted(this,getRoom(RIM_WIND_CACHE_ROOM))&&windRoadRingAvailable(e.cx,e.cy,this.time)) });
+    }
     return out;
   }
   wind(): number {
@@ -1923,7 +1934,7 @@ export class Play implements Scene, PlayerHost {
       // For the new Hall slab, only the three canonical wall identities
       // can restore a broken group. Older unrelated wall keys keep their
       // existing migration behaviour.
-      if(!masonsWallRestoreAllowed(def,k,bx,by))continue;
+      if(!masonsWallRestoreAllowed(def,k,bx,by)||!shearsTallyRestoreAllowed(def,k,bx,by))continue;
       const stack: [number, number][] = [[bx, by]];
       for (let n = 0; stack.length && n < 256; n++) {
         const [x, y] = stack.pop()!;
@@ -1983,6 +1994,10 @@ export class Play implements Scene, PlayerHost {
         this.ents.push(ent);
       }
     }
+    // A missing, malformed or duplicate optional shaft actor may not silently
+    // remove its already-carved upper barrier. Ordinary room/editor actors
+    // outside the reserved face keep their existing paths.
+    ensureMineCounterweightGate(this);
     if(expedition&&!atlas&&!this.rush&&isAuthoredMillDrying(def)&&linenLinked(getRoom(VARZOB_LINEN_ROOM),def,'drying'))this.ents.push(new VarzobLinenSheetCue());
     for (const who of MOVERS) {
       if(restCamp&&who==='bolo'){
@@ -1996,7 +2011,8 @@ export class Play implements Scene, PlayerHost {
         const madina=authoredMover&&who==='alpinist'&&isAuthoredObservatory(def);
         if(madina&&!pamirLeopardWon(this.save))continue;
         const spot=madina?OBSERVATORY_MADINA
-          :authoredMover&&who==='spelunker'&&isAuthoredVadimSomon(def)?VADIM_SOMON:at;
+          :authoredMover&&who==='spelunker'&&isAuthoredVadimSomon(def)?VADIM_SOMON
+          :authoredMover&&who==='baliqchi'&&isAuthoredExpeditionPier(def)?{x:80,y:10}:at;
         this.ents.push(new Npc(this,spot.x,spot.y,who));
       }
     }
@@ -2146,7 +2162,7 @@ export class Play implements Scene, PlayerHost {
               reed?p=>reedBundlesAllowed(p.save):split?p=>splitShoreAllowed(p.save):willow?p=>willowAllowed(p.save):undefined));
       }
     // Рафик бродит по чайханам вслед за героем
-    if (rafikRoom(this.save) === id && id !== 'c_bazaar') {
+    if (rafikRoom(this.save) === id && id !== 'c_bazaar' && !(expedition&&!atlas&&id==='l_shore'&&this.ents.some(e=>e instanceof Npc&&e.id==='rafik'))) {
       const sv = this.room.ents.find((e) => e.type === 'save');
       if (sv) this.ents.push(new Npc(this, Math.max(2, sv.x - 5), sv.y, 'rafik'));
     }
@@ -3482,6 +3498,10 @@ export class Play implements Scene, PlayerHost {
     // open the quarry hatch. Purely optional: no world gate or ability changes.
     if(expedition&&!atlas&&!this.rush&&ty===MASONS_LID.y&&tx>=MASONS_LID.left&&tx<=MASONS_LID.right&&
       hasMasonsRest(this.def)&&!strikesMasonsLid(this.attack?.dir,this.player.onGround,this.player.bottom,ty*TILE))return;
+    const tally=expedition&&!atlas&&!this.rush&&shearsTallyWall(this.def,tx,ty);
+    // The high dowel only protrudes from the rack side. Ordinary walking,
+    // down/up swings and attacks from the lower floor never open it.
+    if(tally&&(this.player.onGround||this.attack?.dir!=='side'||this.attack.facing!==-1||this.player.cx<(tx+1)*TILE))return;
     const seal = this.sealAt(tx, ty);
     const campSeal=expedition&&!atlas&&!this.rush&&isAuthoredPamirCamp(this.def)&&
       seal?.x===CAMP_LEDGE_SEAL.x&&seal.y===CAMP_LEDGE_SEAL.y;
@@ -3521,7 +3541,7 @@ export class Play implements Scene, PlayerHost {
       this.save.flags[CAMP_LEDGE_SEAL_FLAG]=1;
       this.autosave();
     }else if(hallSkin&&n)this.autosave();
-    if((spoorPlug||towerSeal||clayPlug)&&n)this.autosave();
+    if((spoorPlug||towerSeal||clayPlug||tally)&&n)this.autosave();
     this.rebake();
     this.shake(3, 10);
     sound.sfx('break');
@@ -4223,6 +4243,8 @@ export class Play implements Scene, PlayerHost {
     this.adjacent?.clip(ctx, camX, camY);
     blitLayer(ctx, this.layers.back, camX, camY);
     ctx.restore();
+    if(expedition&&!atlas&&!this.rush&&this.def.id===SHEARS_ROOM)
+      drawShearsTallyBack(ctx,this.def,this.map,this.player.body,camX,camY);
     // лучи света — воздух комнаты: за героем, жителями и врагами, чтобы не засвечивать их.
     // Сверху их ещё приглушит темнота зоны, поэтому сила заранее поднята на столько же.
     const dark = this.def.dark ?? this.zone.dark;
@@ -4289,6 +4311,8 @@ export class Play implements Scene, PlayerHost {
     // fog and lighting: its floor can be read without glowing outside.
     if(expedition&&!atlas&&!this.rush&&this.def.id==='r_hall1')
       drawMasonsRestTerrain(ctx,this.def,this.map,this.player.body,this.fakeAlpha,camX,camY);
+    if(expedition&&!atlas&&!this.rush&&this.def.id===SHEARS_ROOM)
+      drawShearsTallyTerrain(ctx,this.def,this.map,this.player.body,camX,camY);
     // Маскировка тайника получает тот же туман, что обычная стена: проём не выдаёт себя пятном.
     if (!fogBack) drawFog(ctx, this.atmos, camX + roomWX, camY, this.floorY, this.time);
     this.parts.render(ctx, camX, camY, false);

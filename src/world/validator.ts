@@ -1,3 +1,4 @@
+import {watchRearAscentReserved} from './expedition-watch-rear';
 import {RIM_NEON_END_LAYOUT as NEON_END_LAYOUT,RIM_NEON_END_ROOM,RIM_NEON_END_RECEIPT,isAuthoredRimNeonEnd} from './neon-rim-end-route';
 import {neonEndPair,neonEndLinked} from '../story/expedition-neon-end-route';
 import {replayNeonEnd,replayNeonEndEntrance,replayNeonEndReturn,replayNeonEndTeaReturn} from './neon-end-replay';
@@ -137,7 +138,7 @@ import { isAuthoredTrailMirror } from './expedition-trail-mirror';
 import { isAuthoredTrailFault } from './expedition-trail-fault';
 import { isAuthoredTrailMarks } from './expedition-trail-marks';
 import { isAuthoredBatHall } from './expedition-bat-hall';
-import { isAuthoredMine, MINE_HATCH, MINE_HATCH_FLAG } from './mine-hatch';
+import { isAuthoredMine, MINE_HATCH, MINE_HATCH_FLAG,MINE_COUNTERWEIGHT,mineCounterweightMounted,mineCounterweightRole,mineCounterweightExact,mineCounterweightUpperMouth } from './mine-hatch';
 import { MEASURE_PIVOT_PIN } from './expedition-measure-pivot';
 import { isAuthoredMeasureRoom } from './expedition-measure-workshop';
 import { isAuthoredRuinsWell,RUINS_WELL_BOWL } from './expedition-ruins-well';
@@ -537,7 +538,20 @@ function buildVRoom(def: RoomDef): VRoom {
   const gates: GateInfo[] = [];
   const extraSupport = new Map<string, Key | null>();
   const anchors: VRoom['anchors'] = [];
+  // The optional ride has no progression role. Its native tests certify the
+  // time saving; the validator must prove the map using the old dry stairs.
+  // For a damaged authored mount model the same fallback closed upper face.
+  const mineMounted=mineCounterweightMounted(def);
+  const mineShutter=MINE_COUNTERWEIGHT.hatch;
+  if(!mineMounted&&mineCounterweightUpperMouth(def))
+    for(let y=mineShutter.y;y<mineShutter.y+mineShutter.h;y++)pr.map.set(mineShutter.x,y,T.SOLID);
   for (const e of pr.ents) {
+    const mineRole=mineCounterweightRole(def,e);
+    if(mineRole!==null){
+      if(mineRole==='shutter'&&mineMounted&&mineCounterweightExact(e,'shutter'))
+        gates.push({x:mineShutter.x,y:mineShutter.y,h:mineShutter.h,w:mineShutter.w,need:['flag:'+MINE_HATCH_FLAG]});
+      continue;
+    }
     if (e.type === 'gate') {
       const flag = String(e.flag ?? '');
       let need: Key[];
@@ -608,6 +622,11 @@ function buildVRoom(def: RoomDef): VRoom {
       const top=isAuthoredHomeStairs(def)?STAIRS_LAYOUT.raft.top:HOME_RAFT_Y;
       for (let i = 0; i < HOME_RAFT_W; i++) extraSupport.set(`${e.x + i},${top}`, 'flag:' + H.raised);
     }
+    // Optional late upward-only Watch Rear rings are deliberately not credited
+    // for progression: the unchanged original middle stairs must pass without
+    // them. Native route tests, rather than generic bidirectional graph edges,
+    // verify the new convenience and its strict real save/input gate.
+    if (watchRearAscentReserved(def,e)) continue;
     if (e.type === 'anchor' || e.type === 'rescueAnchor' || e.type === 'returnVane')
       anchors.push({ x: e.x, y: e.y, ...(e.type==='returnVane'&&isAuthoredReturnVane(def)?{vane:true}: {}) });
     if (e.type === 'reliefReturnAnchor') anchors.push({ x: e.x, y: e.y, requires: 'flag:pamir_relief_done' });

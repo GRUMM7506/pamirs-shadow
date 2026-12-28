@@ -1,4 +1,5 @@
-import {beforeEach,expect,it,vi} from 'vitest';
+import {afterEach,beforeEach,expect,it,vi} from 'vitest';
+import {setLang} from '../src/ui/i18n';
 import type {Play} from '../src/game/play';
 import {Sign} from '../src/game/entities/items';
 import {spawnEntity} from '../src/game/spawn';
@@ -21,6 +22,8 @@ vi.mock('../src/ui/labels',async original=>({...await original<typeof import('..
 const ctx={fillStyle:'',fillRect(){}} as unknown as CanvasRenderingContext2D;
 const actual=makeHisorWatchChange(true,true).ents!.find(e=>e.type==='sign'&&typeof e.text==='string'&&e.text.includes('{down}'))!;
 function make(lang:'ru'|'tg'|'en'='en',rush=false,input=new Input()){
+ // Real Game initialization synchronizes the locale with the settings.
+ setLang(lang);
  const p={game:{settings:{lang}},input,rush,time:0} as unknown as Play;
  const sign=spawnEntity(actual,p);
  expect(sign).toBeInstanceOf(Sign);
@@ -35,6 +38,7 @@ function draw(sign:Sign,p:Play):readonly string[]{
  return lines as string[];
 }
 beforeEach(()=>{mode.expedition=true;mode.atlas=false;label.mockClear();});
+afterEach(()=>setLang('ru'));
 
 it.each(['ru','tg','en'] as const)('actual %s Watch sign wraps resolved current keyboard, then actual touch labels with supported glyphs',(lang)=>{
  const {p,sign,input}=make(lang);
@@ -47,7 +51,7 @@ it.each(['ru','tg','en'] as const)('actual %s Watch sign wraps resolved current 
  input.setDevice('touch');
  const touch=draw(sign,p);
  expect(touch).toEqual(wrapText(fillKeys(sign.text,input),170));
- expect(touch).not.toBe(keyboard);expect(touch.join(' ')).toContain('Прыжок');
+ expect(touch).not.toBe(keyboard);expect(touch.join(' ')).toContain({ru:'Прыжок',tg:'Ҷаҳиш',en:'Jump'}[lang]);
  expect(touch.join(' ')).not.toMatch(/[{}]/);
  expect(touch.every(l=>textWidth(l)<=170)).toBe(true);
  expect([...touch.join(' ')].filter(c=>!hasGlyph(c))).toEqual([]);
@@ -64,7 +68,11 @@ it('actual device and rebind revision refresh layout, unchanged frames retain sa
  const c=draw(sign,p);expect(c).not.toBe(b);expect(c.join(' ')).toContain('B');expect(draw(sign,p)).toBe(c);
  // Device check also works if a host changes the public device independently of revision.
  const rev=input.labelRev;input.device='touch';expect(input.labelRev).toBe(rev);const touch=draw(sign,p);
- expect(touch.join(' ')).toContain('Прыжок');expect(draw(sign,p)).toBe(touch);
+ expect(touch.join(' ')).toContain('Jump');expect(draw(sign,p)).toBe(touch);
+ // Game.saveSettings increments only the label revision for a locale switch.
+ p.game.settings.lang='tg';setLang('tg');input.labelRev++;
+ const tj=draw(sign,p);expect(tj).not.toBe(touch);expect(tj.join(' ')).toContain('Ҷаҳиш');
+ expect(draw(sign,p)).toBe(tj);
  input.setDevice('kb');expect(draw(sign,p)).toEqual(c);
 });
 

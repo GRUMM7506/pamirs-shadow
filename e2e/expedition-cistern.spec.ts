@@ -134,6 +134,36 @@ const raw=(page:Page)=>page.evaluate(slot=>JSON.parse(localStorage.getItem(slot)
   flags:Record<string,number>; abilities:string[]; room:string; saveId:string; coins:number; bosses:string[];
   collected:string[];heartShards:number;
 },slot);
+// Same physical stance in High and Low. Screenshots are visual acceptance
+// artifacts for review, not a substitute for the existing route assertions.
+async function wayfindingPictures(j:Journey,page:Page,info:TestInfo,stem:string,signX:number,copy:string){
+  const sign=await page.evaluate(signX=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return p.ents.flatMap(e=>'show' in e&&'text' in e&&Math.abs(e.x-(signX*16+1))<1&&e.y===10*16
+      ?[{text:e.text,show:e.show}]:[]);
+  },signX);
+  expect(sign).toHaveLength(1);
+  expect(sign[0]?.text).toEqual(expect.stringContaining(copy));
+  expect(Number(sign[0]?.show)).toBeGreaterThan(.05);
+  const previous=await page.evaluate(()=>(window as unknown as W).__game.settings.quality);
+  try{
+    for(const quality of [3,1]){
+      await page.evaluate(quality=>{
+        const g=(window as unknown as W).__game;
+        g.settings.quality=quality;
+        g.onQuality?.();
+      },quality);
+      expect(await page.evaluate(()=>(window as unknown as W).__game.settings.quality)).toBe(quality);
+      await j.picture(info,stem+(quality===3?'-high':'-low'));
+    }
+  }finally{
+    await page.evaluate(quality=>{
+      const g=(window as unknown as W).__game;
+      g.settings.quality=quality;
+      g.onQuality?.();
+    },previous);
+  }
+}
 async function previewOpen(j:Journey,room:string){
   const known=(await j.read()).visited.includes(room);
   const p=await j.preview();
@@ -187,6 +217,10 @@ test('Двор: настоящий сухой проход под Воротам
   await j.walk(38.45,.24);
   expect(await feet(j,cistern,11)).toMatchObject({hp:5,oxygen:600,heartShards:0});
   await j.picture(info,'cistern-dry-board-over-old-basin');
+  await j.walk(44.5,.22);
+  expect(await feet(j,cistern,11)).toMatchObject({hp:5,oxygen:600,heartShards:0});
+  await j.updates(8);
+  await wayfindingPictures(j,page,info,'cistern-dry-deposits-and-board',44,'водосбор сухой');
   const end=await leaveCistern(j,info);
   expect(end).toMatchObject({hp:5,heartShards:0,coins:41,collected:[],abilities:withoutLight});
   for(const flag of [clothProof,edictProof,publicProof])expect(end.flags[flag]).toBeFalsy();

@@ -82,6 +82,33 @@ export const ENT_TYPES = new Set([
   'dryerBelt', 'dryerGear', 'dryerLadder', 'vaneMeasure', 'vaneWeight', 'vaneCounterweight', 'nestLedgeLantern',
   'fifthRating', 'potterBowls', 'waterlineMark', 'tugaiRework',
   'spring', 'bubbles', 'seal', 'whisper', 'secret', 'hint', 'lightbolt', 'shade', 'boss', 'npc', 'fresco', 'merchant', 'sheep', 'lamb', 'qitem', 'flagspot', 'pen',
+  // Authored Expedition actors imported through packs: recognised type does
+  // not imply an arbitrary placement is legal (spawn guards still decide).
+  // This registry drives diagnostics only, not the editor's palette.
+  'ashSamples', 'ashWorkbench', 'ashtClosetTrial', 'ashtWheelTrial', 'beachSafety', 'beachShoreWindow',
+  'bellowsHaulRail', 'birdLookout', 'chalkEcho', 'clayMatrix', 'cloudLookout', 'cottonBaleTrial',
+  'dyeRoute', 'dyeTable', 'fabricSail', 'fannAirBubbles', 'fannBellows', 'fannChainTrial',
+  'fannGlassTrial', 'fannOiler', 'fannOilerBell', 'fannPaperTrial', 'fannPipeTrial', 'fannSaltCage',
+  'fannSaltCall', 'fannToolsSort', 'fannWavesTrial', 'flumeDrive', 'flumeLowerShaft', 'frameView',
+  'galleryEcho', 'gullyReliefVent', 'hisorThroneHatchLever', 'hisorThroneKeeper', 'hornCall', 'kilnTrial',
+  'lakeChimeTrial', 'lakeDoorHook', 'lakeDoorTrial', 'lakeHornEcho', 'lensShaftShutter', 'lensShaftSignal',
+  'lensShutterControl', 'lineSighting', 'millRoofRig', 'moorFare', 'pamirCampCloth', 'pamirCopperTrial',
+  'pamirMailbagTrial', 'pamirRoadTruck', 'pamirTrackContinuous', 'pamirTrackGlove', 'pamirTrackGust', 'pamirTrackIceRebound',
+  'pamirTrackLee', 'pamirTrackOverhang', 'pamirTrackRings', 'pamirTrackShadow', 'pamirTrackSnow', 'pamirTrackTrial',
+  'postBasket', 'postBasketLever', 'potterRest', 'reedHeavyBundle', 'reedLightBundle', 'reedRustle',
+  'retakeTrace', 'riggerFloatPost', 'riggerKnot', 'rimCloudCacheSeam', 'rimCloudCacheTrial', 'rimCloudEndKeeper',
+  'rimCloudRoadTrial', 'rimCourtCacheClaim', 'rimCourtCacheSeam', 'rimCourtEndTrial', 'rimCourtRoadTrial', 'rimEchoCacheSeam',
+  'rimEchoCacheTrial', 'rimEchoEndTrial', 'rimEchoRoadTrial', 'rimKilnCacheTrial', 'rimKilnEndTrial', 'rimKilnRoadTrial',
+  'rimMirrorCacheTrial', 'rimMirrorEndTrial', 'rimMirrorRoadTrial', 'rimNeonCacheClaim', 'rimNeonCacheSeam', 'rimNeonEndKeeper',
+  'rimNeonRoadTrial', 'rimRidgeBoss', 'rimRidgeCacheClaim', 'rimRidgeCacheSeam', 'rimRidgeTrial', 'rimRiverCacheClaim',
+  'rimRiverCacheSeam', 'rimRiverEndFerryman', 'rimRiverRoadTrial', 'rimShiftCacheClaim', 'rimShiftCacheSeam', 'rimShiftGul',
+  'rimShiftRoadTrial', 'rimWindCacheClaim', 'rimWindCacheSeam', 'rimWindEndTrial', 'rimWindRoadTrial', 'ruinsCoinTrial',
+  'ruinsPalmTrial', 'saltStudy', 'sharifWorkshop', 'shearsYard', 'shelterRibbons', 'shepherdSatchel',
+  'sillEchoes', 'splitRootCurrent', 'splitShoreMark', 'spyLens', 'teaRest', 'tugaiMoorTrial',
+  'tugaiNestBoar', 'tugaiNestPerch', 'tugaiNestTwigs', 'tugaiNetTrial', 'tugaiSpoorBoar', 'tugaiWaves',
+  'tugaiWhisperTrial', 'turnDeck', 'turnPedal', 'underCutRecords', 'underLampTrial', 'underNegativeTrial',
+  'underWavesTrial', 'upperPierCrane', 'upperPierWinch', 'varzobLinenTrial', 'vaultWorkshop', 'watchGullyFlap',
+  'watchSaddleBasket', 'waterGaugeRope', 'windWhistlePost', 'windWhistleVeil', 'woolYarn',
 ]);
 /** Самая большая комната — столько клеток карты в ширину и высоту. */
 export const ROOM_MAX = 6;

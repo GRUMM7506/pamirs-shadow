@@ -183,16 +183,194 @@ test('A copied old save can walk safely, then retry after deliberately entering 
   await step(page,8,[L,J]);await step(page,20,[L]);
   const moon=await step(page,10);
   expect(moon).toMatchObject({room:'c_roof',feet:23,...dry});
-  expect(moon.picked).toContain('secret:c_roof:moon');
+  expect(moon.picked).not.toContain('secret:c_roof:moon'); // West is no longer a proximity payoff.
+  expect(moon.picked).not.toContain('coins:c_roof:moon');
+  const column=async()=>{
+    await step(page,12,[L]);
+    expect(await step(page,40)).toMatchObject({room:'c_roof',feet:25,...dry});
+    await capture(page,info,'real-rescue-tread');
+    await step(page,30,[L,J]);
+    const s=await step(page,45);
+    expect(s).toMatchObject({room:'c_roof',feet:24,...dry});
+    expect(s.x).toBeGreaterThan(22);expect(s.x).toBeLessThan(25);
+    expect(s.picked).not.toContain('coins:c_roof:letter');
+    return s;
+  };
+  const before=await column();
+  await step(page,30,[R,J]);
+  const tread=await step(page,40);
+  expect(tread).toMatchObject({room:'c_roof',feet:25,...dry});
+  expect(tread.x).toBeGreaterThan(27);expect(tread.x).toBeLessThan(29);
+  await step(page,33,[R,J]);
+  expect(await step(page,50)).toMatchObject({room:'c_roof',feet:23,...dry});
+  await step(page,40,[R]);
+  expect(await step(page,10)).toMatchObject({room:'c_roof',feet:24,coins:before.coins,picked:before.picked,...dry});
+  await capture(page,info,'novice-back-at-samovar');
+  // Deliberate fall beyond the column still tests the old hazard and save.
+  await step(page,180,[L]);expect(await step(page,10)).toMatchObject({x:34.3125,feet:24,...dry});
+  await step(page,8,[L,J]);await step(page,20,[L]);expect(await step(page,10)).toMatchObject({feet:23,...dry});
+  await column();
   for(let hp=5;hp>0;hp--){
-    const hurt=await step(page,100,[L],hp);
+    let brink=await roofState(page);
+    for(let i=0;i<40&&brink.x!>21.8;i++)brink=await step(page,1,[L]);
+    expect(brink.x).toBeLessThanOrEqual(21.8);expect(brink.hp).toBe(hp);
+    // Release over the actual x20..21 spikes, not the lower safe plate.
+    const hurt=await step(page,45,[],hp);
     expect(hurt).toMatchObject({room:'c_roof',hp:hp-1,mode:hp>1?'frozen':'dead'});
-    expect(hurt.feet).toBeGreaterThan(28);
-    if(hp>1)expect(await step(page,90)).toMatchObject({room:'c_roof',hp:hp-1,feet:23,mode:'normal',deaths:0});
+    expect(hurt.x).toBeLessThan(22);expect(hurt.feet).toBeGreaterThan(27);
+    expect(hurt.picked).not.toContain('coins:c_roof:letter');
+    if(hp>1)expect(await step(page,90)).toMatchObject({room:'c_roof',hp:hp-1,feet:24,mode:'normal',deaths:0});
   }
   await step(page,150);
   expect(await roofState(page)).toMatchObject({...dry,deaths:1,room:'c_roof',x:39.5,feet:24,checkpoint:'c_roof'});
   await capture(page,info,'copied-save-retries-at-the-old-samovar');
+});
+
+test('Old completed workshop: genuine descent, idle and hit cannot pay a second fee or duplicate the receipt',async({page},info)=>{
+  const keys=['secret:c_roof:moon','coins:c_roof:moon','coins:c_roof:ridge'];
+  await title(page,{...newSave(),saveId:'c_roof',visited:['c_roof'],coins:73,collected:keys});
+  const entry=await press(page,'Enter');
+  if(entry.menu==='news')await press(page,'Enter');
+  expect(await press(page,'Enter',65)).toMatchObject({room:'c_roof',coins:73,...dry});
+  await step(page,100,[R]);await step(page,1,[R,J]);await step(page,95,[R]);await step(page,10);
+  expect(await roofState(page)).toMatchObject({feet:25,...dry});
+  await step(page,1,['ArrowDown',J]);await step(page,40);await step(page,24,[L]);await step(page,6);
+  expect(await roofState(page)).toMatchObject({feet:29,coins:73,picked:keys,...dry});
+  await step(page,1,['KeyX']);await step(page,30);
+  expect(await roofState(page)).toMatchObject({feet:29,coins:73,picked:keys,...dry});
+  await capture(page,info,'old-workbench-repair-retained');
+  await step(page,37,[R]);await step(page,6);await step(page,42,[J]);await step(page,10);
+  expect(await roofState(page)).toMatchObject({feet:27,...dry});
+  await step(page,42,[J]);await step(page,10);await actualMarket(page);
+  expect(await roofState(page)).toMatchObject({coins:73,picked:keys,...dry});
+});
+
+// Historical saves may have incomplete independent receipts. Exercise actual
+// title Continue, physical hatch, deliberate melee and persisted result.
+for(const [name,legacy] of [
+  ['discovery only',['secret:c_roof:moon']],
+  ['western letter only',['secret:c_roof:letter','coins:c_roof:letter']],
+] as const){
+  test('Old workshop '+name+': no automatic repair, legitimate repair pays precisely once',async({page},info)=>{
+    const keys=[...legacy,'coins:c_roof:ridge'];
+    await title(page,{...newSave(),saveId:'c_roof',visited:['c_roof'],coins:73,collected:keys});
+    const entry=await press(page,'Enter');
+    if(entry.menu==='news')await press(page,'Enter');
+    expect(await press(page,'Enter',65)).toMatchObject({room:'c_roof',coins:73,picked:keys,...dry});
+    await step(page,100,[R]);await step(page,1,[R,J]);await step(page,95,[R]);await step(page,10);
+    expect(await roofState(page)).toMatchObject({feet:25,coins:73,picked:keys,...dry});
+    await step(page,1,['ArrowDown',J]);await step(page,40);await step(page,24,[L]);await step(page,6);
+    expect(await roofState(page)).toMatchObject({feet:29,coins:73,picked:keys,...dry});
+    await capture(page,info,'old-workbench-before-intentional-repair');
+    await step(page,1,['KeyX']);await step(page,30);
+    const repaired=await roofState(page);
+    expect(repaired).toMatchObject({feet:29,coins:88,...dry});
+    const all=[...new Set([...keys,'secret:c_roof:moon','coins:c_roof:moon'])];
+    expect(repaired.picked).toEqual(expect.arrayContaining(all));
+    expect(repaired.picked).toHaveLength(all.length);
+    const persisted=await page.evaluate(slot=>JSON.parse(localStorage.getItem(slot)!),SAVE);
+    expect(persisted.coins).toBe(88);
+    expect(persisted.collected).toEqual(repaired.picked);
+    await step(page,1,['KeyX']);await step(page,30);
+    expect(await roofState(page)).toMatchObject({coins:88,picked:repaired.picked,...dry});
+    await capture(page,info,'old-workbench-after-intentional-repair');
+    await step(page,37,[R]);await step(page,6);await step(page,42,[J]);await step(page,10);
+    expect(await roofState(page)).toMatchObject({feet:27,...dry});
+    await step(page,42,[J]);await step(page,10);await actualMarket(page);
+    expect(await roofState(page)).toMatchObject({coins:88,picked:repaired.picked,...dry});
+  });
+}
+
+test('Dash-only return from Market: western letter does not need the workshop receipt',async({page},info)=>{
+  const absent=['secret:c_roof:moon','coins:c_roof:moon'];
+  const kit={hp:5,deaths:0,ground:true,abilities:['dash'],wet:false};
+  // Legitimate early-city archive: Shrine Dash earned, no other ability, no
+  // optional rooftop repair ever made. Continue through the actual title.
+  await title(page,{...newSave(),saveId:'c_roof',visited:['c_roof','c_market','c_bazaar','c_shrine'],abilities:['dash'],coins:73});
+  let entry=await press(page,'Enter');
+  if(entry.menu==='news')await press(page,'Enter');
+  expect(await press(page,'Enter',65)).toMatchObject({room:'c_roof',x:39.5,feet:24,...kit});
+  const noRepair=async()=>{
+    const s=await roofState(page);
+    expect(s.abilities).toEqual(['dash']);
+    for(const key of absent)expect(s.picked).not.toContain(key);
+    return s;
+  };
+  await noRepair();
+  const move=async(...parts:[number,string[]?][])=>{
+    for(const [frames,buttons] of parts)await step(page,frames,buttons??[]);
+    return roofState(page);
+  };
+  await move([100,[R]],[1,[R,J]],[95,[R]],[10]);
+  // Actual eastward room transition, not a teleport or debug place.
+  let s=await roofState(page);
+  for(let i=0;i<100&&s.room==='c_roof';i++)s=await step(page,3,[R]);
+  expect(s.room).toBe('c_market');
+  await step(page,20);
+  let market=await noRepair();
+  expect(market).toMatchObject({room:'c_market',feet:3,...kit});
+  // The reciprocal seam chooses the safe left or right rooftop lip. Walk on
+  // the top Market landing to its western half before jumping upward, rather
+  // than blindly reusing the left-lip script after a right-lip arrival.
+  for(let i=0;i<40&&Math.abs(market.x!-14.8)>.3;i++){
+    market=await step(page,2,[market.x!>14.8?L:R]);
+    expect(market).toMatchObject({room:'c_market',feet:3,...kit});
+  }
+  market=await step(page,10);
+  expect(market.x).toBeGreaterThan(13.8);expect(market.x).toBeLessThan(15.8);
+  const lip=await move([40,[J]],[18]);
+  expect(lip).toMatchObject({room:'c_roof',x:72.5,feet:29,...kit});
+  // Legitimate old return to samovar, never entering the workshop.
+  await move([17,[L,J]],[35],[17,[L]],[43,[L,J]],[18,[L]],[43,[L,J]],[27,[L]],[48,[L,J]],[10],[14,[L]],[10]);
+  await step(page,1,['ArrowUp']);await step(page,26);
+  await press(page,'Escape',12);
+  expect(await noRepair()).toMatchObject({room:'c_roof',checkpoint:'c_roof',...kit});
+  const before=await roofState(page);
+  const saved=await page.evaluate(slot=>JSON.parse(localStorage.getItem(slot)!),SAVE);
+  expect(saved.abilities).toEqual(['dash']);
+  for(const key of absent)expect(saved.collected).not.toContain(key);
+  await page.reload();await page.waitForFunction(()=>!!(window as unknown as Browser).__loop);await step(page,40);
+  entry=await press(page,'Enter');if(entry.menu==='news')await press(page,'Enter');
+  expect(await press(page,'Enter',65)).toMatchObject({room:'c_roof',x:39.5,feet:24,coins:before.coins,...kit});
+  const getLetter=async(shot:string)=>{
+    const shoulder=await move([36,[L]],[8,[L,J]],[20,[L]],[10]);
+    expect(shoulder).toMatchObject({room:'c_roof',feet:23,...kit});
+    expect(shoulder.x).toBeGreaterThan(30);expect(shoulder.x).toBeLessThan(34);
+    const pillar=await move([18,[L,J]],[11,[L,'KeyC']],[6,[L]],[40]);
+    expect(pillar).toMatchObject({room:'c_roof',feet:24,...kit});
+    expect(pillar.x).toBeGreaterThan(22);expect(pillar.x).toBeLessThan(25);
+    const letter=await move([18,[L,J]],[11,[L,'KeyC']],[24,[L]],[40],[20,[L]],[20]);
+    expect(letter).toMatchObject({room:'c_roof',feet:22,...kit});
+    expect(letter.x).toBeLessThan(13);
+    expect(letter.picked).toContain('secret:c_roof:letter');
+    expect(letter.picked?.filter(k=>k==='coins:c_roof:letter')).toHaveLength(1);
+    await noRepair();await capture(page,info,shot);
+    return letter;
+  };
+  const letter=await getLetter('dash-only-west-letter');
+  expect(letter.coins).toBe(before.coins!+25);
+  const returnPillar=await move([24,[R]],[18,[R,J]],[11,[R,'KeyC']],[13,[R]],[40]);
+  expect(returnPillar).toMatchObject({room:'c_roof',feet:24,...kit});
+  expect(returnPillar.x).toBeGreaterThan(22);expect(returnPillar.x).toBeLessThan(25);
+  expect(await move([18,[R,J]],[11,[R,'KeyC']],[22,[R]],[40])).toMatchObject({room:'c_roof',feet:23,...kit});
+  expect(await move([36,[R]],[10])).toMatchObject({room:'c_roof',feet:24,...kit});
+  await page.reload();await page.waitForFunction(()=>!!(window as unknown as Browser).__loop);await step(page,40);
+  entry=await press(page,'Enter');if(entry.menu==='news')await press(page,'Enter');
+  expect(await press(page,'Enter',65)).toMatchObject({room:'c_roof',x:39.5,feet:24,coins:letter.coins,...kit});
+  const again=await getLetter('dash-only-west-letter-already-paid');
+  expect(again.coins).toBe(letter.coins);
+  // A second, easy escape needs only ordinary movement: the exposed gap has
+  // a real two-tile plate deep below the cache, not a new way into the purse.
+  await move([8],[48,[R]],[40]);
+  const plate=await roofState(page);
+  expect(plate).toMatchObject({room:'c_roof',feet:27,coins:letter.coins,...kit});
+  expect(plate.x).toBeGreaterThan(18);expect(plate.x).toBeLessThan(20);
+  await capture(page,info,'real-low-return-plate');
+  expect(await move([31,[R,J]],[45])).toMatchObject({room:'c_roof',feet:24,...kit});
+  expect(await move([29,[R,J]],[40])).toMatchObject({room:'c_roof',feet:25,...kit});
+  expect(await move([33,[R,J]],[50])).toMatchObject({room:'c_roof',feet:23,...kit});
+  expect(await move([40,[R]],[10])).toMatchObject({room:'c_roof',feet:24,coins:letter.coins,picked:again.picked,...kit});
+  await capture(page,info,'low-return-back-at-roof');
 });
 
 // Canvas hit zones from Title/Prologue's actual 480×270 menu layout.

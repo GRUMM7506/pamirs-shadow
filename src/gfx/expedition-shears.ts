@@ -1,3 +1,5 @@
+import {hasShearsTally,SHEARS_TALLY as A} from '../world/expedition-shears';
+import {T,type Tilemap} from '../engine/tilemap';
 import {TILE} from '../config';
 import {hash2} from '../engine/rng';
 import {shearsLinked} from '../story/expedition-shears-route';
@@ -132,4 +134,47 @@ export function shearsArchitecture(room:RoomDef,satchelRoom:RoomDef|undefined,sh
     }
     c.restore();
   };
+}
+
+
+type TallyBody={x:number;y:number;w:number;h:number};
+function tallyEntered(r:RoomDef,map:Tilemap,body:TallyBody):boolean{
+  if(!hasShearsTally(r))return false;
+  for(let y=A.top;y<=A.bottom;y++)if(map.raw(A.wall,y)!==T.EMPTY)return false;
+  return body.x<(A.right+1)*TILE&&body.x+body.w>A.left*TILE&&body.y<(A.bottom+1)*TILE&&body.y+body.h>A.top*TILE;
+}
+/** Backdrop only when the real body has entered past the broken seal. The
+ * normal fake layer controls the fade, and actors draw in front of the back. */
+export function drawShearsTallyBack(c:CanvasRenderingContext2D,r:RoomDef,map:Tilemap,body:TallyBody,cx:number,cy:number):void{
+  if(!tallyEntered(r,map,body))return;
+  const x=A.left*TILE-cx,y=A.top*TILE-cy,w=(A.wall-A.left)*TILE,h=(A.bottom-A.top+1)*TILE;
+  ink(c,'#625044',x,y,w,h);
+  for(let t=8;t<w;t+=16)ink(c,'#514236',x+t,y+4,1,h-8);
+  ink(c,'#937858',x+7,y+9,w-14,2);
+  // Five groups of old tally marks: no numeric puzzle code and no glow.
+  for(let g=0;g<4;g++){
+    for(let j=0;j<4;j++)ink(c,'#ae9672',x+10+g*20+j*3,y+15,1,7);
+    stroke(c,'#ae9672',x+8+g*20,y+21,x+21+g*20,y+14);
+  }
+}
+/** Closed seam shows only worn pole ends beside the high joint; no reveal
+ * from another room. After authentic entry outline the actual solid shelf. */
+export function drawShearsTallyTerrain(c:CanvasRenderingContext2D,r:RoomDef,map:Tilemap,body:TallyBody,cx:number,cy:number):void{
+  if(!hasShearsTally(r))return;
+  const u=(A.wall+1)*TILE-cx,v=A.floor*TILE-cy;
+  if(map.raw(A.wall,A.bottom)===T.BREAK){
+    // One short frayed dowel crosses the edge of the crack high above the lower floor.
+    stroke(c,DARK,u-2,v-18,u+12,v-20,3);
+    stroke(c,WOOD,u-1,v-19,u+11,v-21,2);
+    ink(c,HEMP,u+10,v-21,2,2);
+    return;
+  }
+  if(!tallyEntered(r,map,body))return;
+  const x=A.left*TILE-cx,y=A.top*TILE-cy;
+  for(let tx=A.left;tx<=A.wall;tx++)if(map.raw(tx,A.floor)===T.SOLID){
+    ink(c,'#806348',tx*TILE-cx,v,TILE,7);ink(c,'#c0a17d',tx*TILE-cx,v,TILE,2);
+    ink(c,'#4d3e35',tx*TILE-cx,v+6,TILE,1);
+  }
+  // The strip is on actual solid tiles, never over the character or reward.
+  if(map.raw(A.left-1,A.top)===T.SOLID)ink(c,'#9f8567',x-2,y,2,(A.bottom-A.top+1)*TILE);
 }

@@ -1,3 +1,4 @@
+import {isRestoredLetterRecipient,legacyLetterProof,letterReceipt} from '../story/expedition-rafik-letters';
 import {ASHT_FOLD_LAMB,ASHT_FOLD_LAYOUT,ashtFoldKhurshedWon,isAuthoredAshtFold} from '../world/asht-fold-route';
 import {ASHT_ORCHARD_LAMB,ASHT_ORCHARD_LAYOUT,isAuthoredAshtOrchard} from '../world/asht-orchard-route';
 import {ASHT_SALT_LAMB,ASHT_SALT_LAYOUT,isAuthoredAshtSalt} from '../world/asht-salt-route';
@@ -86,6 +87,7 @@ import { FloodRecord } from './entities/flood-record';
 import { FloodMachinery } from './entities/flood-machinery';
 
 export function spawnExtra(def: EntDef, p: Play): Entity | null {
+  if(def.expeditionLetterPlacement===true&&(!expedition||atlas||p.rush))return null;
   switch (def.type) {
     case 'boss':
       return spawnBoss(p, String(def.boss), def.x, def.y);
@@ -144,6 +146,10 @@ export function spawnExtra(def: EntDef, p: Play): Entity | null {
       }
       if(expedition&&!atlas&&!p.rush&&id===MINE_CACHE.letter.id&&isAuthoredMine(p.def)&&
         (def.concealed!==true||def.x!==MINE_CACHE.letter.x||def.y!==MINE_CACHE.letter.y))return null;
+      if(expedition&&!atlas&&!p.rush&&id.startsWith('let_')&&isRestoredLetterRecipient(id.slice(4))&&legacyLetterProof(p.save.flags[letterReceipt(id.slice(4))]))return null;
+      if(expedition&&!atlas&&id==='let_sogdian'&&p.def.id==='l_village'){
+        if(p.rush||def.x!==7||def.y!==26||def.concealed!==true||p.save.flags['talk:q_let_sogdian']===1)return null;
+      }
       const courtLetter = expedition && !atlas && p.def.id === 'r_court' && id === ZUHRA_LETTER;
       const found = courtLetter ? courtLetterResolved(p.save) : p.save.flags['qi:' + id];
       return found ? null : new QuestItem(def.x, def.y, id, def.concealed === true);

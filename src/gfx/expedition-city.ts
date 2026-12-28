@@ -1,6 +1,7 @@
 import { TILE } from '../config';
 import type { RoomDef } from '../world/room';
 import type { SceneGlow } from './scenery';
+import { drawNeonFittings, neonFit } from './expedition-neon-fit';
 
 // Painted once into the room cache. Keep horizontal strokes below the brightness
 // of the turquoise collision lip. Lamp centres are the only light sources.
@@ -574,6 +575,8 @@ export function neonStreet(room: RoomDef) {
     // Suspension points connect signs and one-way ledges to their own ceiling.
     for (const e of room.ents ?? []) {
       if (e.type === 'cloth' || e.type === 'neon') {
+        const fit = e.type === 'neon' && neonFit(room,e.x,e.y,Number(e.w),String(e.word));
+        if (fit === 'alleyPlaque' || fit === 'fruitSign') continue;
         const width = Number(e.w)*T;
         const slant = e.kind === 'letter' ? .09 : 0;
         for(const side of [-1,1]) {
@@ -616,5 +619,6 @@ export function neonStreet(room: RoomDef) {
         box(u - 1, y * T - 4, 4, 4, copper);
       }
     }
+    drawNeonFittings(c,room);
   };
 }

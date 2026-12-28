@@ -3,6 +3,7 @@ import { CLOTH_LAYOUT } from '../world/expedition-cloth';
 import type { RoomDef } from '../world/room';
 import { isAuthoredCloth } from '../world/sogd-cloth';
 import type { SceneGlow } from './scenery';
+import { clothDescentWayfinding } from './sogd-workshop-wayfinding';
 
 const ink='#2e2530', earth='#58434a', adobe='#775950', sandstone='#a78266';
 const oak='#604841', cleanStone='#65707a', rim='#8c887b', bronze='#987252';
@@ -85,7 +86,8 @@ export function clothVaultArchitecture(room:RoomDef) {
     // or mimicked text preempts the story cloth below.
     for(const [l,r,cool] of [[3,18,false],[30,42,false],[46,58,true],
       [62,73,true],[76,87,false]] as const)arch(l*t,r*t,floor,cool);
-    dyeRail(31.2*t,39.8*t,5.6*t,floor,['#875652','#75545f','#aa765e','#8b6752']);
+    const descent=clothDescentWayfinding(room);
+    if(!descent)dyeRail(31.2*t,39.8*t,5.6*t,floor,['#875652','#75545f','#aa765e','#8b6752']);
     dyeRail(6.9*t,15.8*t,5.6*t,floor,['#6f6666','#7a625c','#8d745e','#8b5350']);
     for(const [x,w,d] of [[47.8,27,'#755359'],[52,31,'#536470'],[56.6,20,'#746b72'],
         [66.6,30,'#83645b']] as const)vat(x*t,floor,w,d);
@@ -120,6 +122,7 @@ export function clothVaultArchitecture(room:RoomDef) {
     box(26.65*t,17*t+2,31,6,ink);
     box(26.7*t,17*t+3,29,2,cleanStone);
     sconce(28.6*t,17.5*t,42,.19);
+    descent?.(ctx);
 
     // Private dry bay behind the stone spine. The real textile entity
     // hangs between these supports; blank sections do not fake a doorway.

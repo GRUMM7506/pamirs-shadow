@@ -1,3 +1,6 @@
+import { isAuthoredMeasureMarket } from '../../world/market-measure';
+import { LETTERS_OFFER, LETTERS_REPORT, freshLetterDelivery, freshLettersOffer, freshLettersReport,
+  isRestoredLetterRecipient, letterReceipt, legacyLetterProof, lettersQuestName, restoredBibiLines, restoredLetterLines, restoredLetterSpeaker } from '../../story/expedition-rafik-letters';
 import {clearErrandProof} from '../../story/expedition-errand-state';
 import {GIFT_WORDS,millSpeaker,millTalk} from '../../story/expedition-mill-return';
 import {WATERLINE,WATERLINE_DONE,WATERLINE_START,waterlineSpeaker,waterlineTalk} from '../../story/expedition-waterline';
@@ -40,7 +43,7 @@ import { drawText, wrapText } from '../../gfx/font';
 import { sound } from '../../audio/sound';
 import { Entity } from '../entity';
 import type { Play } from '../play';
-import { FRESCOES, LAMB_IDS, NPCS, SONG, songCount, type FrescoDef, type Gift, type NpcDef, type Talk } from '../lore';
+import { FRESCOES, LAMB_IDS, NPCS, SONG, songCount, rafikRoom, type FrescoDef, type Gift, type NpcDef, type Talk } from '../lore';
 import { applyQuestGift, ITEM_NAMES, questTalk, questTitle, QUEST_TALKS } from '../quests';
 import { prompt } from './items';
 import { markLabel } from '../../ui/labels';
@@ -134,9 +137,62 @@ const vadimTracks= new Map([
 ] as const);
 type VadimTalkKey = 'q_let_spelunker'|'q_fann_trail_done'|'q_fann_trail_start';
 
+/** Exact canonical recipient sites, including the original moving cast. */
+function restoredLetterSite(p:Play,id:string):readonly [number,number]|null {
+  const r=p.def,s=p.save;
+  if(!expedition||atlas||p.rush||!r)return null;
+  const staticAt=(x:number,y:number):readonly [number,number]|null=>
+    r.ents?.some(e=>e.type==='npc'&&e.id===id&&e.x===x&&e.y===y)?[x,y]:null;
+  switch(id){
+    case 'kampir':return r.id==='l_village'&&r.x===-10&&r.y===-10&&r.footprint?.join('/')==='111/100'?staticAt(62,10):null;
+    case 'sogdian':return isAuthoredMeasureMarket(r)?staticAt(9,27):null;
+    case 'baliqchi':
+      if(legacyLetterProof(s.flags['boss:nahang'])||s.bosses.includes('nahang'))return isAuthoredExpeditionPier(r)?[80,10]:null;
+      return r.id==='v_camp'&&r.x===5&&r.y===2&&r.footprint?.join('/')==='1/1'?staticAt(20,29):null;
+    case 'bolo':return authoredCampNarrator(p,id)?[26,37]:null;
+    case 'astronom':return authoredObservatory(p)?staticAt(56,41):null;
+    case 'rafik':{
+      if(rafikRoom(s)!==r.id)return null;
+      if(r.id==='c_bazaar')return r.x===3&&r.y===5&&r.footprint?.join('/')==='1'?staticAt(8,10):null;
+      if(r.id==='l_shore')return r.x===-4&&r.y===-10&&r.footprint?.join('/')==='110/011/001'?staticAt(8,10):null;
+      const layout:Record<string,readonly [number,number]>={v_camp:[17,29],k_entry:[24,10],p_kishlak:[17,7],h_gate:[32,14]};
+      const at=layout[r.id];
+      return at&&r.ents?.some(e=>e.type==='save'&&e.x===at[0]&&e.y===at[1])?[at[0]-5,at[1]]:null;
+    }
+    default:return null;
+  }
+}
+function restoredLetterTalk(p:Play,id:string,lang:'ru'|'tg'|'en'):ReturnType<typeof pickTalk>|undefined{
+  if(!restoredLetterSite(p,id))return undefined;
+  const s=p.save;
+  if(id==='rafik'){
+    const report=freshLettersReport(s);
+    if(!report&&!freshLettersOffer(s))return undefined;
+    const key=report?LETTERS_REPORT:LETTERS_OFFER;
+    const q=QUEST_TALKS.rafik!.find(t=>'talk:'+t.id===key)!;
+    return {lines:report?restoredLetterLines('report',lang,q.lines):expeditionQuestLines(q.id,lang)??q.lines,
+      gift:q.gift,key,commitOnFinish:true};
+  }
+  if(!isRestoredLetterRecipient(id)||!freshLetterDelivery(s,id))return undefined;
+  const key=letterReceipt(id),q=QUEST_TALKS[id]!.find(t=>'talk:'+t.id===key)!;
+  return {lines:restoredLetterLines(id,lang,q.lines),gift:q.gift,key,commitOnFinish:true};
+}
+function isRestoredLetterCommit(id:string,key:string|null):boolean{
+  return id==='rafik'&&(key===LETTERS_OFFER||key===LETTERS_REPORT)||isRestoredLetterRecipient(id)&&key===letterReceipt(id);
+}
+function restoredLetterCommit(p:Play,npc:Npc,key:string|null):boolean{
+  if(!isRestoredLetterCommit(npc.id,key))return false;
+  const at=restoredLetterSite(p,npc.id);
+  return !!at&&npc.cx===(at[0]+.5)*TILE&&npc.y+npc.h===(at[1]+1)*TILE&&
+    p.ents.includes(npc)&&npc.near(p);
+}
+
 function currentQuest(p: Play, id: string) {
   const s=p.save;
   if (!expedition) return questTalk(s, id);
+  // Actual Expedition offers/reports need the canonical Rafik and strict final receipt.
+  // Atlas, Rush and the Bobo city delivery keep their original selector.
+  if(id==='rafik'&&!atlas&&!p.rush)return undefined;
   if (id === 'sitora') {
     if (!authoredSitora(p, id)) return undefined;
     // Opening a modal records its talk key; only the final line hands over the book.
@@ -347,7 +403,7 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
     const next=d.talks.find(t=>(t.id==='z4'?pamirLeopardWon(s):test(t.when,s))&&
       (s.flags['talk:'+t.id]??0)<=0);
     if(next)return {lines:campZuhraTalk(next.id,lang)??next.lines,gift:next.gift,key:'talk:'+next.id,commitOnFinish:true};
-    return {lines:campZuhraTalk('idle',lang)!,key:null};
+    return restoredLetterTalk(p,id,lang)??{lines:campZuhraTalk('idle',lang)!,key:null};
   }
   const adapted = expedition ? expeditionConversation(s, id, lang, p.def?.id) : null;
   if (adapted && id === 'chashma') {
@@ -373,18 +429,19 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
   const essential =
     expedition &&
     original.find((t) => (t.gift || t.id === 'b_past') && test(t.when, s) && !s.flags['talk:' + t.id]);
-  if (essential) return { lines: essential.lines, gift: essential.gift, key: 'talk:' + essential.id };
+  if (essential) return { lines: id==='kampir'&&restoredLetterSite(p,id)?restoredBibiLines(essential.id,lang,essential.lines):essential.lines, gift: essential.gift, key: 'talk:' + essential.id };
   if (adapted && id === 'baliqchi' && s.flags.v_float_line && !s.flags.v_float_delivered) {
     return { ...adapted, gift: { flag: 'v_float_delivered', shard: true } };
   }
-  if (adapted) return { ...adapted, gift: d.idleGift?.(s), ...(davlat&&adapted.key==='talk:h1'?{commitOnFinish:true}:{}) };
+  if (adapted) return (!adapted.key?restoredLetterTalk(p,id,lang):undefined)??{ ...adapted, gift: d.idleGift?.(s), ...(davlat&&adapted.key==='talk:h1'?{commitOnFinish:true}:{}) };
   const ok = original.filter((t) => test(t.when, s));
   const fresh = ok.find((t) => !s.flags['talk:' + t.id]);
-  if (fresh) return { lines: fresh.lines, gift: fresh.gift, key: 'talk:' + fresh.id, ...(davlat&&fresh.id==='h1'?{commitOnFinish:true}:{}) };
+  if (fresh) return { lines: id==='kampir'&&restoredLetterSite(p,id)?restoredBibiLines(fresh.id,lang,fresh.lines):fresh.lines, gift: fresh.gift, key: 'talk:' + fresh.id, ...(davlat&&fresh.id==='h1'?{commitOnFinish:true}:{}) };
+  const letter=restoredLetterTalk(p,id,lang);if(letter)return letter;
   const n = (s.flags['idle:' + id] ?? 0) + 1;
   s.flags['idle:' + id] = n;
   const line = d.idle[n % Math.max(1, d.idle.length)] ?? '...';
-  return { lines: [[id, line]], gift: d.idleGift?.(s), key: null };
+  return { lines: id==='kampir'&&restoredLetterSite(p,id)?restoredBibiLines('idle',lang,[[id,line]],n%Math.max(1,d.idle.length)):[[id, line]], gift: d.idleGift?.(s), key: null };
 }
 
 export function applyGift(p: Play, g: Gift | undefined, x: number, y: number): void {
@@ -416,7 +473,7 @@ export function applyGift(p: Play, g: Gift | undefined, x: number, y: number): v
   if (g.heart) {
     p.save.maxHp += 1;
     p.heal(99);
-    p.toastMsg(asht&&g.flag==='lambs:reward'?asht.heart:'+1 сердце', '#ff9ab8');
+    p.toastMsg(g.done==='letters'&&expedition&&!atlas&&!p.rush?{ru:'+1 сердце',tg:'+1 дил',en:'+1 heart'}[p.game.settings.lang]:asht&&g.flag==='lambs:reward'?asht.heart:'+1 сердце', '#ff9ab8');
     p.ring(x, y, 40, '#ff9ab8', 26);
     sound.sfx('upgrade');
   }
@@ -452,7 +509,7 @@ export function applyGift(p: Play, g: Gift | undefined, x: number, y: number): v
     p.questNote = {
       head: g.quest===ASHT_WATER_ID&&asht?asht.accepted:g.quest==='fann_trail'&&authoredVadim(p,'spelunker') ? VADIM_WORDS[p.game.settings.lang].newQuest : words.taken,
       name: g.quest===ASHT_WATER_ID&&asht?asht.quest:g.quest==='fann_trail'&&authoredVadim(p,'spelunker') ? VADIM_WORDS[p.game.settings.lang].quest
-        : expedition && g.quest === 'letters' ? 'Письмо из Депо' : questTitle(g.quest),
+        : expedition && g.quest === 'letters' ? (!atlas&&!p.rush?lettersQuestName(p.game.settings.lang):'Письмо из Депо') : questTitle(g.quest),
       t: 0,
       color: '#9ae8ff',
     };
@@ -461,7 +518,8 @@ export function applyGift(p: Play, g: Gift | undefined, x: number, y: number): v
   if (g.done) {
     p.questNote = {
       head: g.done===ASHT_WATER_ID&&asht?asht.done:g.done==='fann_trail'&&authoredVadim(p,'spelunker') ? VADIM_WORDS[p.game.settings.lang].doneQuest : words.done,
-      name: g.done===ASHT_WATER_ID&&asht?asht.quest:g.done==='fann_trail'&&authoredVadim(p,'spelunker') ? VADIM_WORDS[p.game.settings.lang].quest : questTitle(g.done),
+      name: g.done===ASHT_WATER_ID&&asht?asht.quest:g.done==='fann_trail'&&authoredVadim(p,'spelunker') ? VADIM_WORDS[p.game.settings.lang].quest
+        :g.done==='letters'&&expedition&&!atlas&&!p.rush?lettersQuestName(p.game.settings.lang):questTitle(g.done),
       t: 0,
       color: '#ffd46b',
     };
@@ -557,6 +615,7 @@ export class Npc extends Entity {
       }
       const davlat=authoredDavlat(p,this.id);
       if(davlat&&ashtDavlatReplyReady(p)){this.news=1;return;}
+      if(restoredLetterTalk(p,this.id,p.game.settings.lang)){this.news=2;return;}
       const talks=davlat?this.d.talks.filter(t=>t.id!=='davlat_open_door'):this.d.talks;
       const adapted = expedition ? expeditionConversation(p.save, this.id, undefined, p.def.id) : null;
       this.news = currentQuest(p, this.id)
@@ -658,17 +717,19 @@ export class Npc extends Entity {
       : t.lines.map(([who, text]) => ({ who, text, speakerName:words?(who==='hero'?words.hero:words.name)
         :camp?(who==='hero'?camp.hero:who==='alpinist'?camp.madina:camp.bolo):umed?(who==='hero'?umed.hero:umed.name):fold?(who==='hero'?fold.hero:who==='chopon'?fold.davlat:fold.khurshed)
         :authoredHalim(p,this.id)?millSpeaker(who,p.game.settings.lang)
-        :waterlineCommit(p,this.id,t.key)?waterlineSpeaker(who,p.game.settings.lang):undefined }));
+        :waterlineCommit(p,this.id,t.key)?waterlineSpeaker(who,p.game.settings.lang)
+        :(t.commitOnFinish&&isRestoredLetterCommit(this.id,t.key)||this.id==='kampir'&&restoredLetterSite(p,this.id))?restoredLetterSpeaker(who,p.game.settings.lang):undefined }));
     this.openLazy(
       p,
       Promise.all([registerCast(), import('../../ui/dialog')]).then(
         ([, m]) =>
           new m.DialogModal(lines, (pl) => {
             if(t.commitOnFinish&&t.key){
+              if(isRestoredLetterCommit(this.id,t.key)&&!restoredLetterCommit(pl,this,t.key))return;
               const farhod=this.id==='astronom'&&authoredObservatory(pl)&&
                 (t.key==='talk:q_observatory_start'||t.key==='talk:q_observatory_done'&&observatoryHasLiveBeacon());
               const ashtFold=authoredFoldTea(pl,this.id)||authoredDavlat(pl,this.id)&&(t.key===ASHT_BROTHER_REPLY_TALK||t.key==='talk:h1');
-              if(!(farhod||ashtFold||authoredVadim(pl,this.id)||authoredMadinaLetter(pl,this.id)||authoredCampNarrator(pl,this.id)||authoredAshtUmed(pl,this.id)||waterlineCommit(pl,this.id,t.key))||
+              if(!(farhod||ashtFold||authoredVadim(pl,this.id)||authoredMadinaLetter(pl,this.id)||authoredCampNarrator(pl,this.id)||authoredAshtUmed(pl,this.id)||waterlineCommit(pl,this.id,t.key)||restoredLetterCommit(pl,this,t.key))||
                 pickTalk(pl,this.id).key!==t.key)return;
               if(t.key===WATERLINE_START)clearErrandProof(pl.save,WATERLINE.west,WATERLINE.east);
               pl.save.flags[t.key]=1;
@@ -790,7 +851,8 @@ export class Npc extends Entity {
         :authoredMadinaLetter(p,this.id)&&currentQuest(p,this.id)?.id===MADINA_LETTER_TALK
           ?MADINA_LETTER_WORDS[p.game.settings.lang].give
           :authoredCampNarrator(p,this.id)?CAMP_REST_WORDS[p.game.settings.lang].talk
-          :authoredAshtUmed(p,this.id)?ASHT_CAMP_WORDS[p.game.settings.lang].talk:this.label;
+          :authoredAshtUmed(p,this.id)?ASHT_CAMP_WORDS[p.game.settings.lang].talk
+          :restoredLetterSite(p,this.id)?{ru:'Поговорить',tg:'Суҳбат',en:'Talk'}[p.game.settings.lang]:this.label;
       prompt(p,x+8,top-14,label);
     }
     // «есть что сказать» — метка-пузырь из слоя подписей: уступает место HUD и соседним подписям

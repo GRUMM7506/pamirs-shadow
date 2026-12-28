@@ -1,3 +1,4 @@
+import {deliveredEnvelopeCount,foundEnvelopeCount} from '../story/expedition-rafik-letters';
 import {ASHT_SALT_JOURNAL} from '../story/expedition-asht-salt';
 import {ASHT_CAMP_JOURNAL,ASHT_CAMP_WORDS,ashtSaltLinked} from '../story/expedition-asht-camp';
 import {ASHT_CAMP_ROOM,isAuthoredAshtCamp} from '../world/asht-camp-route';
@@ -67,10 +68,10 @@ export const LETTERS: { to: string; who: string; from: string }[] = [
 ];
 export const letterItem = (to: string): string => 'let_' + to;
 export function lettersFound(s: SaveData): number {
-  return LETTERS.filter((l) => item(s, letterItem(l.to))).length;
+  return expedition&&!atlas?foundEnvelopeCount(s):LETTERS.filter((l) => item(s, letterItem(l.to))).length;
 }
 export function lettersDelivered(s: SaveData): number {
-  return LETTERS.filter((l) => read(s, 'q_let_' + l.to)).length;
+  return expedition&&!atlas?deliveredEnvelopeCount(s):LETTERS.filter((l) => read(s, 'q_let_' + l.to)).length;
 }
 
 // ─────────── Горячие лепёшки ───────────

@@ -157,7 +157,7 @@ export const LAKE_REFIT = {
       jet([65, 28, 70, 30], 2.6, VENT_PHASE),
       { type: 'enemy', kind: 'jelly', x: 65, y: 20 },
       plaque(75, 26,
-        'Кладовая. Полки целы. За правой стена отвечает пусто.',
+        'Кладовая. Полки целы. За правой полкой стена гулко отзывается.',
         'Анбор. Рафҳо бутунанд. Девори паси рафи рост холӣ садо медиҳад.',
         'The pantry. The shelves are whole. Behind the right one the wall sounds hollow.'),
       purse('l_home_kitchen:pantry', 80, 26, 45),

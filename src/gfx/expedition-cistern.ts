@@ -1,6 +1,7 @@
 import { TILE } from '../config';
 import type { RoomDef } from '../world/room';
 import type { SceneGlow } from './scenery';
+import { cisternDryWayfinding } from './sogd-workshop-wayfinding';
 
 type C = CanvasRenderingContext2D;
 type P = readonly [number, number];
@@ -219,6 +220,7 @@ export function cisternArchitecture(room:RoomDef) {
     glazedCrate(c,48.4*t,terrace);
     for(const x of [52.2,53.0])jug(c,x*t,terrace,5,'#625d59');
     lantern(c,lights,52.4*t,7.85*t,34,.15);
+    cisternDryWayfinding(room)?.(c);
 
     for(const [l,r,top] of [[56,63.8,4.25],[65.5,70.5,4.5]] as const){
       courses(c,l*t,r*t,3*t,terrace,true);

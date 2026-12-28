@@ -7,6 +7,51 @@ export const HISOR_TOWER_MASK=['1111100','1111111','1010000','1100000'] as const
 export const HISOR_TOWER_SECRET='secret:h_tower:24,9';
 export const HISOR_TOWER_COIN='coins:h_tower:24,6';
 export const HISOR_TOWER_LETTER='let_astronom';
+export const TOWER_SIGNAL={
+  platform:{x:96,y:25,w:4,dx:0,dy:-10,period:240,suspended:true,towerSignal:true},
+  shaft:[93,8,103,18],pocket:[104,9,112,12],floor:13,
+  coin:[110,12],key:'coins:h_tower:signal_pocket',amount:30,note:[108,12],
+} as const;
+/** All three descriptors are authored once, together. Keep their identities
+ * separate from the old Tower stash and reject missing or duplicate actors. */
+export const TOWER_SIGNAL_ENTS={
+  basket:{type:'platform',...TOWER_SIGNAL.platform},
+  purse:{type:'coins',x:TOWER_SIGNAL.coin[0],y:TOWER_SIGNAL.coin[1],key:TOWER_SIGNAL.key,amount:TOWER_SIGNAL.amount,purse:true,concealed:true},
+  note:{type:'sign',x:TOWER_SIGNAL.note[0],y:TOWER_SIGNAL.note[1],wall:true,towerSignalInside:true,
+    text:'«Если на стене поднимут белое полотнище, дай ответ отсюда. Жалованье оставил тебе под чашей».',
+    textTg:'«Агар дар девор парчами сафедро боло баранд, аз ин ҷо ҷавоб деҳ. Муздатро зери коса гузоштам».',
+    textEn:'"If they raise the white cloth on the wall, answer from here. I left your pay beneath the bowl."'},
+} as const;
+export type TowerSignalRole=keyof typeof TOWER_SIGNAL_ENTS;
+/** Recognize malformed descriptors too, so stripping a marker or changing a
+ * key at a reserved position cannot fall through to ordinary entity spawning. */
+export function towerSignalRole(r:RoomDef|undefined,e:EntDef):TowerSignalRole|null{
+  const authored=!!r&&r.id===HISOR_TOWER_ROOM&&isAuthoredHisorTower(r),at=(d:{type:string;x:number;y:number})=>authored&&e.type===d.type&&e.x===d.x&&e.y===d.y;
+  if(e.towerSignal===true||at(TOWER_SIGNAL_ENTS.basket))return 'basket';
+  if(e.key===TOWER_SIGNAL.key||at(TOWER_SIGNAL_ENTS.purse))return 'purse';
+  if(e.towerSignalInside===true||at(TOWER_SIGNAL_ENTS.note))return 'note';
+  return null;
+}
+export function towerSignalDescriptor(e:EntDef,role:TowerSignalRole):boolean{
+  const expected=TOWER_SIGNAL_ENTS[role];
+  return Object.keys(e).length===Object.keys(expected).length&&Object.entries(expected).every(([k,v])=>e[k]===v);
+}
+/** New optional entities must never appear on a Classic/editor-custom Tower skin. */
+export function towerSignalMounted(r:RoomDef):boolean {
+  if(!isAuthoredHisorTower(r))return false;
+  const [l,t,rr,b]=TOWER_SIGNAL.shaft,[pl,pt,pr,pb]=TOWER_SIGNAL.pocket;
+  for(const [a,u,z,v] of [[l,t,rr,b],[pl,pt,pr,pb]])
+    for(let y=u;y<=v;y++)for(let x=a;x<=z;x++)if(r.rows[y]?.[x]!=='.')return false;
+  for(let x=pl;x<=pr;x++)if(r.rows[TOWER_SIGNAL.floor]?.[x]!=='#')return false;
+  for(let x=TOWER_SIGNAL.platform.x;x<TOWER_SIGNAL.platform.x+TOWER_SIGNAL.platform.w;x++)
+    for(let y=TOWER_SIGNAL.platform.y+TOWER_SIGNAL.platform.dy-2;y<=27;y++)if(r.rows[y]?.[x]!=='.')return false;
+  const roles=['basket','purse','note'] as const;
+  return roles.every(role=>{
+    const matches=r.ents?.filter(e=>towerSignalRole(r,e)===role)??[];
+    return matches.length===1&&towerSignalDescriptor(matches[0]!,role);
+  });
+}
+
 export const HISOR_TOWER_LAYOUT={
   wall:[209,23,27],well:[0,23,27],hall:[73,76,50],basin:[43,46,0],ledger:[13,16,67],
   start:[205,27],guard:[24,27],seal:[3,26,27],sealTrace:[1,27],letter:[67,45],purse:[70,45],
@@ -42,8 +87,8 @@ const lintels:readonly Box[]=[
   [184,21,187,21],[202,21,206,22],
   [126,12,127,13],[146,12,148,15],[147,16,148,17],[77,28,78,28],[85,28,86,28],
 ];
-function masonry(ledgerLink:boolean,hallLink:boolean):Box[] {
-  const out:Box[]=[],voids=[...chambers,...(ledgerLink?[[13,28,17,66] as Box]:[]),...(hallLink?[[79,44,85,49] as Box,[73,46,78,49] as Box]:[])];
+function masonry(ledgerLink:boolean,hallLink:boolean,signalPocket:boolean):Box[] {
+  const out:Box[]=[],voids=[...chambers,...(signalPocket?[[...TOWER_SIGNAL.shaft],[...TOWER_SIGNAL.pocket]] as Box[]:[]),...(ledgerLink?[[13,28,17,66] as Box]:[]),...(hallLink?[[79,44,85,49] as Box,[73,46,78,49] as Box]:[])];
   for(let y=1;y<4*CELL_H-1;y++){
     const row=HISOR_TOWER_MASK[Math.floor(y/CELL_H)]!;
     const hard=(x:number)=>row[Math.floor(x/CELL_W)]==='1'&&!voids.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
@@ -57,7 +102,7 @@ function masonry(ledgerLink:boolean,hallLink:boolean):Box[] {
   return out;
 }
 
-export function makeHisorTower(wallLink=false,ledgerLink=false,hallLink=false):RoomDef {
+export function makeHisorTower(wallLink=false,ledgerLink=false,hallLink=false,signalPocket=true):RoomDef {
   const a=HISOR_TOWER_LAYOUT,[x,t,b]=a.wall;
   const openings:Box[]=wallLink?[[x,t,x,b]]:[];
   const ents:EntDef[]=[
@@ -107,9 +152,10 @@ export function makeHisorTower(wallLink=false,ledgerLink=false,hallLink=false):R
       textTg:'Толори торик поён аст: аз зинаи поёнӣ ва баъд аз панҷараи чап фуро. Аз ин ҷо ба Бойгонӣ намефуроянд.',
       textEn:'Dark Hall is below. Drop from the lowest tread, then through the grate on the left. This is not the Archive hatch.'});
   }
+  if(signalPocket)ents.push({...TOWER_SIGNAL_ENTS.basket},{...TOWER_SIGNAL_ENTS.purse},{...TOWER_SIGNAL_ENTS.note});
   const def=build(HISOR_TOWER_ROOM,'Башня',-14,4,[...HISOR_TOWER_MASK],{
     piers:[],sealBoundaries:true,openings,
-    blocks:[...masonry(ledgerLink,hallLink),...lintels],
+    blocks:[...masonry(ledgerLink,hallLink,signalPocket),...lintels],
     steps:[...a.upperBraces,...a.lowerBraces,...(ledgerLink?a.ledgerBraces:[]),...(hallLink?[[73,84,46],[73,80,49]] as const:[])].map(t=>[...t] as Tread),
     pockets:[[77,43,78,45],[74,44,76,45],[66,43,73,45],[64,44,65,45]],
   },ents,{

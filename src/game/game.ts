@@ -6,7 +6,8 @@ import { Rng } from '../engine/rng';
 import { drawText } from '../gfx/font';
 import { sound } from '../audio/sound';
 import { loadSettings, saveSettings, type Settings } from './settings';
-import { setLang } from '../ui/i18n';
+import { getLang,setLang } from '../ui/i18n';
+import { touchLocale } from '../ui/touch-labels';
 import { HD } from '../gfx/hd';
 import { configureGraphics } from '../gfx/graphics';
 import { fpsSpot } from '../ui/layout';
@@ -66,6 +67,9 @@ export class Game {
     this.input.bindings = this.settings.bindings;
     this.applyKeyHints();
     saveSettings(this.settings);
+    // Existing cached signs and raw toasts track the input's display revision.
+    // Bump it once when the effective caption locale changes, not on every save.
+    if(touchLocale(getLang())!==touchLocale(this.settings.lang))this.input.labelRev++;
     setLang(this.settings.lang);
     sound.setVolumes(this.settings.music, this.settings.sfx);
   }

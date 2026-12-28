@@ -162,8 +162,14 @@ export class QuestItem extends Entity {
     else if(mine)p.toastMsg(MINE_HATCH_COPY[p.game.settings.lang].letter,'#fff4d8');
     else if (expedition && !atlas && p.def.id === 'v_pass' && this.id === 'let_baliqchi') {
       p.toastMsg(local('Письмо для рыбака Ҳамида.', 'Мактуб барои моҳигир Ҳамид.', 'A letter for Hamid the fisherman.'), '#fff4d8');
+    } else if (expedition && !atlas && p.def.id === 'l_village' && this.id === 'let_sogdian') {
+      p.toastMsg(local('Старое письмо для Нанай-вандака.','Мактуби кӯҳна барои Нанай-вандак.','An old letter for Nanai-Vandak.'),'#fff4d8');
     } else if (expedition && !atlas && p.def.id === 'r_court' && this.id === ZUHRA_LETTER) {
       p.toastMsg(courtLetterToast(), '#fff4d8');
+    } else if (expedition&&!atlas&&!p.rush&&this.id==='let_kampir') {
+      p.toastMsg(local('Открытка из Варзоба для Бибигул.','Открытка аз Варзоб барои Бибигул.','A postcard from Varzob for Bibigul.'),'#fff4d8');
+    } else if (expedition&&!atlas&&!p.rush&&this.id==='let_astronom') {
+      p.toastMsg(local('Письмо из академии для Фархода.','Мактуб аз академия барои Фарҳод.','A letter from the academy for Farhod.'),'#fff4d8');
     } else if (this.kind === 'letter') {
       const l = LETTERS.find((x) => 'let_' + x.to === this.id);
       p.toastMsg(

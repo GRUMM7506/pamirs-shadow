@@ -85,6 +85,7 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
         x: pl?.cx / 16,
         y: pl?.bottom / 16,
         state: pl?.state,
+        ground: pl?.onGround,
         hp: z.hp,
         modal: !!z.modal,
         coins: z.save?.coins,
@@ -143,11 +144,31 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
   // Touch skips the keyboard-layout question.
   const first = await run('60 e 5 e 5 e 5 e 5 e ' + (useTouch ? '' : '5 e ') + '100 e 130 @01-roof');
   expect(first).toMatchObject({ room: 'c_roof', x: 35.5, y: 24, abilities: [], coins: 0 });
-  const moon = await run('lj8 l32 8 @33-moon');
+  // The west shoulder no longer hands out a secret immediately after spawn.
+  const shoulder = await run('lj8 l32 8');
+  expect(shoulder.items).not.toContain('secret:c_roof:moon');
+  // Return to the low training step. Right alone always stops at x46.6875.
+  const grate = await run('r140 rj1 r95 10');
+  expect(grate).toMatchObject({room:'c_roof',y:25,hp:5});
+  expect(grate.items).not.toContain('secret:c_roof:moon');
+  const discovered=await run('dj1 40 l24 6');
+  expect(discovered.items).not.toContain('secret:c_roof:moon');
+  expect(discovered.items).not.toContain('coins:c_roof:moon');
+  const moon = await run('a1 30 @33-moon');
   expect(moon).toMatchObject({ room: 'c_roof', hp: 5, abilities: [] });
   expect(moon.items).toContain('secret:c_roof:moon');
-  const route = await run('r77 rj43 r27 rj49 r14 rj49 r39 48 @02-market');
-  expect(route.room).toBe('c_market');
+  expect(moon.items).toContain('coins:c_roof:moon');
+  expect(moon.coins).toBe(discovered.coins+15);
+  const rung=await run('r37 6 j42 10');
+  expect(rung).toMatchObject({room:'c_roof',y:27});
+  expect(await run('j42 10')).toMatchObject({room:'c_roof',y:25});
+  // Stop moving on the actual room change, not 20–40 frames later on the
+  // Market descent: the next unchanged assertion jumps BACK through its hatch.
+  let arrival=await run('r82');
+  for(let i=0;i<18&&arrival.room==='c_roof';i++)arrival=await run('r3');
+  expect(arrival.room).toBe('c_market');
+  const route=await run('48 @02-market');
+  expect(route).toMatchObject({room:'c_market',y:3,hp:5});
 
   expect(await run('j38 18 @03-back')).toMatchObject({ room: 'c_roof', y: 29, hp: 5 });
   const spice = await run('l14 55 l21 30 l9 12 lj60 8 @34-spice');
@@ -265,12 +286,42 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
     await run('l9 lj44 l26 lj44 l16 lj44 l28 10 @14-awning j42 8 lj17 35 lj22 35 j40 20 @15-return'),
   ).toMatchObject({ room: 'c_roof', y: 29, hp: 5 });
   const before = await run('lj17 35 l17 lj43 l18 lj43 l27 lj48 10 @16-roof l14 10 u modal 26 b 12');
-  const pocket = 'lj8 l20 10 lj20 lc11 l18 10 lj44 l28 45';
-  const bonus = await run('l36 ' + pocket + ' @17-pocket');
+  expect(before).toMatchObject({room:'c_roof',save:'c_roof',hp:5});
+  // The rebuilt western shoulder has a real cantilever, not the former cash
+  // ledge. Start the optional challenge at the saved samovar and land on each
+  // support before the next jump/dash; over-running the central pillar is a miss.
+  await boot();
+  expect(await run('60 e 5 e 120')).toMatchObject({
+    room:'c_roof',save:'c_roof',x:39.5,y:24,hp:5,coins:before.coins,
+  });
+  const pocket=async(shot:string)=>{
+    const shoulder=await run('l36 lj8 l20 10');
+    expect(shoulder).toMatchObject({room:'c_roof',y:23,hp:5,ground:true});
+    expect(shoulder.x).toBeGreaterThan(30);
+    expect(shoulder.x).toBeLessThan(33);
+    const pillar=await run('lj18 lc11 l6 40');
+    expect(pillar).toMatchObject({room:'c_roof',y:24,hp:5,ground:true});
+    expect(pillar.x).toBeGreaterThan(22);
+    expect(pillar.x).toBeLessThan(25);
+    const ledge=await run('lj18 lc11 l24 40 l20 20 '+shot);
+    expect(ledge).toMatchObject({room:'c_roof',y:22,hp:5,ground:true});
+    expect(ledge.x).toBeGreaterThan(11);
+    expect(ledge.x).toBeLessThan(13);
+    return ledge;
+  };
+  const bonus = await pocket('@17-pocket');
   expect(bonus.coins).toBe(before.coins + 25);
   expect(bonus.items).toContain('secret:c_roof:letter');
   expect(new Set(bonus.items.filter(k => k.startsWith('secret:'))).size).toBe(6);
-  expect(await run('r43 rj42 r8 rj26 rc11 r48 10')).toMatchObject({ room: 'c_roof', y: 24, hp: 5 });
+  const returnPillar=await run('r24 rj18 rc11 r13 40');
+  expect(returnPillar).toMatchObject({room:'c_roof',y:24,hp:5,ground:true});
+  expect(returnPillar.x).toBeGreaterThan(22);
+  expect(returnPillar.x).toBeLessThan(25);
+  const returnShoulder=await run('rj18 rc11 r22 40');
+  expect(returnShoulder).toMatchObject({room:'c_roof',y:23,hp:5,ground:true});
+  expect(returnShoulder.x).toBeGreaterThan(30);
+  expect(returnShoulder.x).toBeLessThan(34);
+  expect(await run('r36 10')).toMatchObject({ room: 'c_roof', y: 24, hp: 5,ground:true });
   await boot();
   expect(await run('60 e 5 e 120')).toMatchObject({
     room: 'c_roof',
@@ -287,7 +338,7 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
     'secret:c_roof:letter',
     'secret:c_roof:moon',
   ]);
-  const again = await run('l40 ' + pocket + ' @18-empty');
+  const again = await pocket('@18-empty');
   expect(again.x).toBeLessThan(13);
   expect(again.coins).toBe(bonus.coins);
   expect(again.items.filter((k) => k === 'coins:c_roof:letter')).toHaveLength(1);
@@ -309,17 +360,35 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
   // tapping Jump from its foot is now safe on the copied legacy checkpoint.
   expect(await run('r110 60')).toMatchObject({ room: 'c_roof', x: 46.6875, y: 24, hp: 5, deaths: 0 });
   expect(await run('rj1 r24 20 @20-short-hop')).toMatchObject({ room: 'c_roof', y: 23, hp: 5, deaths: 0 });
-  // Holding Left stops harmlessly at the west wall. Deliberately take the
-  // hidden Moon ledge, then walk off its outer edge into the old spikes.
+  // The novice can deliberately go west and escape the intermediate column
+  // by ordinary jumps; this is the same physical route for keys and touch.
   expect(await run('l180 10')).toMatchObject({ room: 'c_roof', x: 34.3125, y: 24, hp: 5 });
   expect(await run('lj8 l20 10')).toMatchObject({ room: 'c_roof', y: 23, hp: 5 });
-  const wound = await run('l100', 5);
+  const noKitBefore=await tick(0);
+  expect(await run('l12 40 @20-rescue-tread')).toMatchObject({room:'c_roof',y:25,hp:5,ground:true,abilities:[]});
+  const noviceColumn=await run('lj30 45');
+  expect(noviceColumn).toMatchObject({room:'c_roof',y:24,hp:5,ground:true,abilities:[]});
+  expect(noviceColumn.x).toBeGreaterThan(22);expect(noviceColumn.x).toBeLessThan(25);
+  expect(noviceColumn.items).not.toContain('coins:c_roof:letter');
+  expect(await run('rj30 40')).toMatchObject({room:'c_roof',y:25,hp:5,ground:true,abilities:[]});
+  expect(await run('rj33 50')).toMatchObject({room:'c_roof',y:23,hp:5,ground:true,abilities:[]});
+  expect(await run('r40 10 @20-safe-return')).toMatchObject({room:'c_roof',y:24,hp:5,ground:true,coins:noKitBefore.coins,items:noKitBefore.items,abilities:[]});
+  // A deliberate step off the other side of the column still hits the exposed pit.
+  expect(await run('l180 10 lj8 l20 10 l12 40 lj30 45')).toMatchObject({room:'c_roof',y:24,hp:5,ground:true});
+  const exposedFall=async(hp:number)=>{
+    let brink=await tick(0);
+    for(let i=0;i<40&&brink.x>21.8;i++)brink=await run('l1');
+    expect(brink.x).toBeLessThanOrEqual(21.8);expect(brink.hp).toBe(hp);
+    return run('45',hp);
+  };
+  const wound = await exposedFall(5);
   expect(wound).toMatchObject({ room: 'c_roof', hp: 4, deaths: 0, state: 'frozen' });
-  expect(wound.x).toBeLessThan(34);
-  expect(wound.y).toBeGreaterThan(28);
-  expect(await run('90 @20-retry')).toMatchObject({ room: 'c_roof', y: 23, hp: 4, state: 'normal' });
+  expect(wound.x).toBeLessThan(22);
+  expect(wound.y).toBeGreaterThan(27);
+  expect(wound.items).not.toContain('coins:c_roof:letter');
+  expect(await run('90 @20-retry')).toMatchObject({ room: 'c_roof', y: 24, hp: 4, state: 'normal' });
   for (let hp = 4; hp > 0; hp--) {
-    expect(await run('l100', hp)).toMatchObject({ room: 'c_roof', hp: hp - 1 });
+    expect(await exposedFall(hp)).toMatchObject({ room: 'c_roof', hp: hp - 1 });
     if (hp > 1) await run('90');
   }
   expect(await run('150 @21-respawn')).toMatchObject({ room: 'c_roof', x: 39.5, y: 24, deaths: 1, hp: 5 });

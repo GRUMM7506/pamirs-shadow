@@ -16,8 +16,8 @@ vi.mock('../src/world/expedition-mode',()=>({expedition:true,atlas:false}));
 
 afterEach(()=>setLang('ru'));
 
-test('the four new authored entity types survive game/editor JSON round-trips and validate without false unknown warnings',()=>{
-  const target=new Set(['fifthRating','potterBowls','waterlineMark','tugaiRework']);
+test('new and previously unregistered authored types survive game/editor JSON round-trips without false unknown warnings',()=>{
+  const target=new Set(['fifthRating','potterBowls','waterlineMark','tugaiRework','bellowsHaulRail','gullyReliefVent','underCutRecords','upperPierWinch','sharifWorkshop','lakeChimeTrial','rimCourtCacheClaim']);
   const rooms=EXPEDITION.filter(r=>r.ents?.some(e=>target.has(e.type)));
   const types=new Set(rooms.flatMap(r=>r.ents!.filter(e=>target.has(e.type)).map(e=>e.type)));
   expect([...types].sort()).toEqual([...target].sort());
@@ -46,6 +46,12 @@ test('the four new authored entity types survive game/editor JSON round-trips an
   const first=reread.rooms[rooms[0]!.id]!;
   first.ents!.push({type:'editorCustomUnknownProbe',x:2,y:2,part:'preserve'});
   expect(unknown(reread).some(i=>i.text.startsWith('editorCustomUnknownProbe ('))).toBe(true);
+});
+
+test('all authored Expedition entities, including the tile legends, are recognised by the pack registry',()=>{
+  const missing=new Set<string>();
+  for(const room of EXPEDITION)for(const ent of parseRoom(room).ents)if(!ENT_TYPES.has(ent.type))missing.add(ent.type);
+  expect([...missing].sort()).toEqual([]);
 });
 
 test('Zarrina advertises a conversation only while Up really selects the maker errand',()=>{

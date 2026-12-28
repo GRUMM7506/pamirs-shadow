@@ -1,5 +1,5 @@
 import { build } from './expedition-build';
-import { MINE_CACHE, MINE_HATCH, MINE_HATCH_FLAG, MINE_YARD_RULE } from './mine-hatch';
+import { MINE_CACHE, MINE_HATCH, MINE_HATCH_FLAG, MINE_YARD_RULE, MINE_COUNTERWEIGHT as W } from './mine-hatch';
 
 export const OLD_MINE='k_exit';
 export const MINE_LAYOUT={
@@ -20,11 +20,11 @@ const hollow:Box[]=[
   // rather than promising another exit; there is floor under the old recess.
   [1,74,39,78],[33,72,50,75],[36,76,51,80],[51,78,57,80],
 ];
-function bedrock():Box[] {
-  const stone:Box[]=[];
+function bedrock(counterweight:boolean):Box[] {
+  const stone:Box[]=[],voids=[...hollow,...(counterweight?[[...W.shaft],[...W.upperMouth],[...W.lowerMouth]] as Box[]:[])];
   for(let y=1;y<84;y++){
     const seal=(x:number)=>MINE_LAYOUT.mask[Math.floor(y/17)]?.[Math.floor(x/30)]==='1'&&
-      !hollow.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
+      !voids.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b);
     for(let x=1;x<59;){
       if(!seal(x)){x++;continue;}
       const left=x++;
@@ -44,8 +44,8 @@ const treads:Span[]=[
   [35,50,76],
 ];
 
-export const oldMine=build(OLD_MINE,'Старая шахта',0,7,[...MINE_LAYOUT.mask],{
-  piers:[],sealBoundaries:true,blocks:bedrock(),steps:treads,
+export function makeOldMine(counterweight=true){return build(OLD_MINE,'Старая шахта',0,7,[...MINE_LAYOUT.mask],{
+  piers:[],sealBoundaries:true,blocks:bedrock(counterweight),steps:[...treads,...(counterweight?[[...W.upperDock],[...W.lowerDock]] as Span[]:[])],
   pockets:[[52,79,57,80]],
   openings:[[43,0,46,0],[59,23,59,27],[0,74,0,78]],
 },[
@@ -60,6 +60,7 @@ export const oldMine=build(OLD_MINE,'Старая шахта',0,7,[...MINE_LAYOU
   {type:'secret',...MINE_CACHE.zone,concealSense:true},
   {type:'qitem',...MINE_CACHE.letter,concealed:true},
   {type:'coins',...MINE_CACHE.purse,purse:true},
+  ...(counterweight?[{...W.hatch},{...W.hoist}]:[]),
 ],{
   zone:'caves',indoor:true,dark:.43,sceneryDensity:.014,platformRating:6,puzzleRating:2,
   decorations:[
@@ -67,4 +68,5 @@ export const oldMine=build(OLD_MINE,'Старая шахта',0,7,[...MINE_LAYOU
     {kind:'lantern',x:44,y:37},{kind:'lantern',x:55,y:28},{kind:'lantern',x:42,y:12},{kind:'lantern',x:47,y:6},
   ],
   note:'Старый рудник: по раскосам к голове шахты и к тёплой боковой решётке. Низ ведёт обратно к Подземному озеру.',
-});
+});}
+export const oldMine=makeOldMine();

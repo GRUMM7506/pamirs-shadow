@@ -246,6 +246,7 @@ import { drawStoryProp } from '../../gfx/story-props';
 import { platformVariant, platformTile } from '../../gfx/platform-art';
 import { mix, rgba } from '../../gfx/canvas';
 import { drawText, textWidth } from '../../gfx/font';
+import { drawFittedNeonFace, neonFit } from '../../gfx/expedition-neon-fit';
 import { PK } from '../../gfx/particles';
 import { fillKeys } from '../../engine/input';
 import { sound } from '../../audio/sound';
@@ -314,6 +315,8 @@ export class NeonSign extends Entity {
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
     const lit = this.on && !this.flicker();
+    const fit=expedition ? neonFit(_p.def,this.x/TILE,this.y/TILE,this.w/TILE,this.word) : undefined;
+    if (drawFittedNeonFace(ctx,fit,x,y,this.w,this.word,this.color,lit)) return;
     // каркас
     ctx.fillStyle = '#0a0618';
     ctx.fillRect(x, y, this.w, this.h);
@@ -333,6 +336,7 @@ export class NeonSign extends Entity {
     }
   }
   override lights(p: Play): void {
+    if (expedition && neonFit(p.def,this.x/TILE,this.y/TILE,this.w/TILE,this.word)==='alleyPlaque') return;
     if (this.on && !this.flicker()) p.lightLayer.add(this.cx, this.cy, Math.max(40, this.w * 0.8), this.color, 0.55, 0.05);
   }
 }

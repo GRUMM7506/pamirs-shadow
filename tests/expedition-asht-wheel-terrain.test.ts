@@ -5,7 +5,7 @@ import {ledgeOnMap} from '../src/world/ledge';
 import {MovingPlatform} from '../src/game/entities/mech';
 import type {Play} from '../src/game/play';
 import {Player} from '../src/game/player';
-import {makeShears} from '../src/world/expedition-shears';
+import {makeShears,SHEARS_TALLY as TALLY} from '../src/world/expedition-shears';
 import {makeBrokenSpur} from '../src/world/expedition-broken-spur';
 import {makeAshtWheel} from '../src/world/expedition-asht-wheel';
 import {ASHT_WHEEL_LAYOUT as W,ASHT_WHEEL_MASK,ASHT_WHEEL_ROOM,ASHT_WHEEL_GATE,isAuthoredAshtWheel} from '../src/world/asht-wheel-route';
@@ -143,8 +143,16 @@ test('Historic Shears flock, station, strict Wall and Cloud, old Spur wind/steps
  const oldS=makeShears(true,true),oldP=makeBrokenSpur(true);
  expect(shears.ents?.slice(0,oldS.ents?.length)).toEqual(oldS.ents);
  expect(spur.ents?.filter(e=>!(e.type==='gate'&&e.y===0&&e.x===73))).toEqual(oldP.ents);
- for(let y=0;y<shears.rows.length;y++)for(let x=0;x<shears.rows[y]!.length;x++)
-   if(shears.rows[y]![x]!==oldS.rows[y]![x])expect(x>=100&&x<=111&&y>=11&&y<=49||x>=103&&x<=106&&y===50||x>=82&&x<=99&&y>=38&&y<=43,`Shears ${x}/${y}`).toBe(true);
+ let tallyTiles=0;
+ for(let y=0;y<shears.rows.length;y++)for(let x=0;x<shears.rows[y]!.length;x++){
+   const inTally=x>=TALLY.left&&x<=TALLY.wall&&y>=TALLY.top&&y<=TALLY.bottom;
+   if(inTally){
+     expect(oldS.rows[y]![x],`old tally rock ${x}/${y}`).toBe('#');
+     expect(shears.rows[y]![x],`new tally cut ${x}/${y}`).toBe(x===TALLY.wall?'%':'?');
+     tallyTiles++;
+   }else if(shears.rows[y]![x]!==oldS.rows[y]![x])expect(x>=100&&x<=111&&y>=11&&y<=49||x>=103&&x<=106&&y===50||x>=82&&x<=99&&y>=38&&y<=43,`Shears ${x}/${y}`).toBe(true);
+ }
+ expect(tallyTiles).toBe(21);
  for(let y=0;y<spur.rows.length;y++)for(let x=0;x<spur.rows[y]!.length;x++)
    if(spur.rows[y]![x]!==oldP.rows[y]![x])expect(x>=73&&x<=76&&(y<=3||y===6||y===9),`Spur ${x}/${y}`).toBe(true);
 });

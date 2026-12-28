@@ -1,3 +1,5 @@
+import {MOVE} from '../config';
+import type {Tilemap} from '../engine/tilemap';
 import {PAMIR_TRACK_GATE,PAMIR_TRACK_LAYOUT as T} from './pamir-track-route';
 import {OBSERVATORY_BACK_GATE,observatoryBackReady} from './observatory-beacon-route';
 import { build } from './expedition-build';
@@ -15,8 +17,51 @@ export const WATCH_REAR_LAYOUT={
   south:[132,138,144,150,156,161],base:[79.5,165],
 } as const;
 
+// Each late ring is bolted to the OLD one-way brace on the overlap line.
+export const WATCH_REAR_ASCENT_RINGS=WATCH_REAR_LAYOUT.middle.map(f=>[47,f-1] as const).reverse();
 export function isAuthoredWatchRear(d:Pick<RoomDef,'id'|'w'|'h'|'footprint'>):boolean {
   return d.id===WATCH_REAR_ROOM&&d.w===4&&d.h===10&&d.footprint?.join('/')===WATCH_REAR_MASK.join('/');
+}
+
+const REAR_ANCHOR_TYPES=new Set(['anchor','rescueAnchor','returnVane','reliefReturnAnchor','postBasket']);
+const rearAscentTag=(e:EntDef):boolean=>e.type==='anchor'&&Object.prototype.hasOwnProperty.call(e,'watchRearAscent');
+const rearAscentPosition=(x:number,y:number):boolean=>WATCH_REAR_ASCENT_RINGS.some(([rx,ry])=>rx===x&&ry===y);
+/** Reserve only the p_back namespace and its nine known mount positions.
+ * Elsewhere the extension property is inert; original generic anchors retain
+ * their behavior. A malformed p_back copy must never turn a reserved ring
+ * into an unrestricted ordinary anchor. */
+export function watchRearAscentReserved(r:Pick<RoomDef,'id'>|undefined,e:EntDef):boolean {
+  return r?.id===WATCH_REAR_ROOM&&REAR_ANCHOR_TYPES.has(e.type)&&
+    (rearAscentTag(e)||rearAscentPosition(e.x,e.y));
+}
+
+/** Install the optional assistance only on the exact, unmodified middle shaft.
+ * Incomplete editor copies or displaced rings never expose an unsupported hook. */
+export function watchRearAscentMounted(r:RoomDef):boolean {
+  if(!isAuthoredWatchRear(r)||r.x!==24||r.y!==-16)return false;
+  const rings=r.ents?.filter(rearAscentTag)??[];
+  if(rings.length!==WATCH_REAR_ASCENT_RINGS.length||rings.some(e=>e.watchRearAscent!==true))return false;
+  for(let y=63;y<=124;y++)for(let x=46;x<=48;x++){
+    const tile=r.rows[y]?.[x];
+    if(tile!=='.'&&tile!=='=')return false;
+  }
+  return WATCH_REAR_ASCENT_RINGS.every(([x,y])=>rings.filter(e=>e.x===x&&e.y===y).length===1&&
+    r.ents?.filter(e=>REAR_ANCHOR_TYPES.has(e.type)&&e.x===x&&e.y===y).length===1&&
+    r.rows[y]?.[x]==='.'&&r.rows[y+1]?.[x]==='=');
+}
+export function watchRearAscentRing(r:RoomDef,x:number,y:number):boolean{
+  return rearAscentPosition(x,y)&&watchRearAscentMounted(r);
+}
+
+/** A bounded live clear ray for these upward-only rings, not a generic Hook
+ * change. Tilemap.solidRect includes the live full-solid gate/platform list
+ * and ignores one-way treads (the intended return route). */
+export function watchRearAscentClear(map:Pick<Tilemap,'solidRect'>,x:number,y:number,tx:number,ty:number):boolean {
+  const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);
+  if(!Number.isFinite(d)||d>=MOVE.grappleRange||dy>=-8)return false;
+  const n=Math.ceil(d);
+  for(let i=0;i<=n;i++)if(map.solidRect(x+dx*i/n,y+dy*i/n,1,1))return false;
+  return true;
 }
 
 /** Imports with an impossible historical address recover before the sealed chain. */
@@ -55,7 +100,7 @@ function sides(floors:readonly number[],left:readonly [number,number],right:read
   return floors.map((f,i)=>[...(i%2===0?left:right),f]);
 }
 
-export function makeWatchRear(bowlLink=false,turnLink=false,beaconLink=false,trackLink=false):RoomDef {
+export function makeWatchRear(bowlLink=false,turnLink=false,beaconLink=false,trackLink=false,lateAscent=false):RoomDef {
   const openings:Box[]=[], ents:EntDef[]=[
     {type:'start',x:a.start[0],y:a.start[1]},
     // The two poles meet the upper deck at f11; no free-floating banner.
@@ -65,9 +110,9 @@ export function makeWatchRear(bowlLink=false,turnLink=false,beaconLink=false,tra
       textTg:'Паси байрақчаҳо чангаки аввал аст. Аз рафҳо фуро; ба Коса — ба чап.',
       textEn:'The first brace is past the flags. Drop down the shelves; left returns to the Bowl.'},
     {type:'sign',x:33,y:64,wall:true,
-      text:'Под навесом путь поворачивает вправо. На каждой скобе можно остановиться; наверх нужны два прыжка.',
-      textTg:'Зери соябон роҳ ба рост мегардад. Дар ҳар чанга истодан мумкин; барои боло ду ҷаҳиш лозим аст.',
-      textEn:'Turn right under the overhang. You can stop on each brace; going back up takes two jumps.'},
+      text:'Под навесом путь поворачивает вправо. На каждой скобе можно остановиться; по скобам наверх — два прыжка.',
+      textTg:'Зери соябон роҳ ба рост мегардад. Дар ҳар чанга истодан мумкин; аз онҳо боло ду ҷаҳиш лозим аст.',
+      textEn:'Turn right under the overhang. You can stop on each brace; climbing the braces takes two jumps.'},
     {type:'sign',x:46,y:123,wall:true,
       text:'За углом ещё один спуск. Внизу держись фонаря. Путь назад по тем же скобам.',
       textTg:'Паси кунҷ боз фуромад аст. Дар поён ба чароғ нигар. Бозгашт аз ҳамон чангаҳост.',
@@ -98,6 +143,7 @@ export function makeWatchRear(bowlLink=false,turnLink=false,beaconLink=false,tra
     openings.push([x,t,x,b]);
     ents.push({type:'gate',x,y:t,w:1,h:b-t+1,flag:PAMIR_TRACK_GATE,style:'stone'});
   }
+  if(lateAscent)for(const [x,y] of WATCH_REAR_ASCENT_RINGS)ents.push({type:'anchor',x,y,watchRearAscent:true});
   return build(WATCH_REAR_ROOM,'Тыл дозора',24,-16,[...WATCH_REAR_MASK],{
     piers:[],sealBoundaries:true,
     blocks:[...stoneFor(turnLink,beaconLink,trackLink),[14,11,17,15]],

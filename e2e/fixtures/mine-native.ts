@@ -4,6 +4,7 @@ import {TILE} from '../../src/config';
 import {T} from '../../src/engine/tilemap';
 import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
+import type {MineCounterweight} from '../../src/game/entities/mine-counterweight';
 import type {SaveData} from '../../src/game/save';
 import type {Lang} from '../../src/game/settings';
 import {D,J,L,R,U,dry,type WellNative} from './well-native';
@@ -151,3 +152,12 @@ export async function climbToHatch(page:Page,j:WellNative){
   await j.drive([],36);
   return j.stand(mine,6);
 }
+
+/** Observe only (all travel is through real Player/Input). */
+export function readMineCounterweight(page:Page){return page.evaluate(()=>{
+  const g=(window as unknown as W).__game,p=g.scene as Play,q=p.player;
+  const c=p.ents.find(e=>'solid'in e&&'target'in e&&'riding'in e&&e.x===12*16&&e.w===4*16) as MineCounterweight|undefined;
+  return {room:p.def.id,frame:p.roomTime,x:q.cx/16,f:q.bottom/16,ground:q.onGround,wet:q.inWater,hp:p.hp,deaths:p.save.deaths,
+    active:c?.solid.active??false,py:c?c.y/16:null,solidY:c?c.solid.y/16:null,target:c?c.target/16:null,
+    riding:c?.riding(p)??false,device:g.input.device,kit:p.save.abilities,flags:p.save.flags,coins:p.save.coins,collected:p.save.collected};
+});}

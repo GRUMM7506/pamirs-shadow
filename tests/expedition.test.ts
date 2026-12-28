@@ -748,6 +748,20 @@ test('Hidden rewards sit inside their masked pockets with unique keys', () => {
         expect(reward.y >= zone.y && reward.y < zone.y + Number(zone.h)).toBe(true);
         continue;
       }
+      if (r.id==='c_roof'&&key==='secret:c_roof:moon') {
+        // The old two-row moon cache is now a three-row workshop under a
+        // real service hatch; retain exact key, size, masked tiles and floor.
+        expect(zone).toEqual({type:'secret',key:'secret:c_roof:moon',x:54,y:26,w:4,h:3,roofWorkshop:true});
+        const purse=ents.filter(e=>e.key==='coins:c_roof:moon');
+        expect(purse).toEqual([{type:'coins',key:'coins:c_roof:moon',purse:true,x:55,y:28,amount:15,roofWorkshop:true}]);
+        for(let y=26;y<=28;y++)for(let x=54;x<=57;x++)expect(map.get(x,y)).toBe(T.FAKE);
+        for(let x=54;x<=61;x++)expect(map.get(x,29)).toBe(T.SOLID);
+        for(let x=58;x<=61;x++){
+          expect(map.get(x,25)).toBe(T.ONEWAY);
+          for(let y=26;y<=28;y++)expect(map.get(x,y)).toBe(x>=60&&y===27?T.ONEWAY:T.EMPTY);
+        }
+        continue;
+      }
       if (r.id==='p_road') {
         // Madina's old letter is the reward, not a concealed purse.
         // The real jamb is six fake tiles outside the dry pocket itself.
