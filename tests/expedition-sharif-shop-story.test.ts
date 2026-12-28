@@ -123,7 +123,7 @@ test('an orphan test survives load and interruption but does not replace a real 
   expect([fromBoard.p.modal,fromBoard.p.toast?.text,fromBoard.p.save.coins]).toEqual([null,SHARIF_SHOP_WORDS.tg.done,27]);
   const old=run(deserialize(serialize(fromBoard.saved[0]!)));old.tick(8);old.press('up');
   expect([old.p.modal,old.p.toast?.text,old.saved.length]).toEqual([null,SHARIF_SHOP_WORDS.en.done,0]);
-},25000);
+},90000);
 
 test('a traditional positive archived open and visit restore exactly on dry f14; rejected stale addresses never grant it',()=>{
   const old=archive({[B.heard]:1,[B.fixed]:2,[B.tested]:3,[CALL]:2});

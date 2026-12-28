@@ -227,7 +227,7 @@ test('Observatory roster requires both real Eaves faces, and Atlas and Classic k
   const eaves=getRoom('p_star_eaves')!,gallery=getRoom('p_star_shutter')!;
   const survey=getRoom('t_survey_fork')!,camp=getRoom('a_camp')!,fann=getRoom('k_bats')!,sharif=getRoom('k_sharif_shop')!;
   const base=[...EXPEDITION_QUESTS.map(q=>q.id),'rafik_rating','stone','line'];
-  const chains=['fann_trail','boot'];
+  const chains=['fann_trail','boot','yarn'];
   const independent=['tugai_survey','lambs','asht_water'];
   const ids=()=>questsForJournal().map(q=>q.id);
   try{

@@ -57,6 +57,14 @@ export function registerFace(id: string, f: FaceDef, rim?: string): void {
   cache.delete(id);
 }
 
+/** The restored journal can show Sharif without loading his Workshop. Share
+ * the original portrait definition with the dialogue actor, and leave an
+ * already registered face/cache intact on subsequent journal renders. */
+export function registerSharifPortrait(): void {
+  if (defs.sharif) return;
+  registerFace('sharif', { skin: '#ca946a', hair: '#736660', beard: 'short', beardColor: '#a99b8c', hat: 'tubeteika', hatColor: '#386467', hatColor2: '#e7b879', cloth: '#95613f', cloth2: '#bdb79e', old: true, smile: true }, '#ffbf70');
+}
+
 /** Настроение по тексту реплики (знаки препинания и пара словечек). */
 export function moodOf(text: string): Mood {
   if (text.includes('Шучу') || text.includes('Ха-') || text.includes('хе-хе')) return 'happy';

@@ -1,3 +1,6 @@
+import {T} from '../../engine/tilemap';
+import {YARN_COPY,yarnCanOffer,yarnReady,yarnAccept,yarnFinish} from '../../story/expedition-yarn-quest';
+import {ASHT_CAMP_LAYOUT} from '../../world/asht-camp-route';
 import { isAuthoredMeasureMarket } from '../../world/market-measure';
 import { LETTERS_OFFER, LETTERS_REPORT, freshLetterDelivery, freshLettersOffer, freshLettersReport,
   isRestoredLetterRecipient, letterReceipt, legacyLetterProof, lettersQuestName, restoredBibiLines, restoredLetterLines, restoredLetterSpeaker } from '../../story/expedition-rafik-letters';
@@ -546,6 +549,7 @@ export function applyGift(p: Play, g: Gift | undefined, x: number, y: number): v
 
 export class Npc extends Entity {
   readonly d: NpcDef;
+  private yarnOfferReady=false;
   talking = false;
   label = 'Поговорить';
   constructor(
@@ -568,6 +572,16 @@ export class Npc extends Entity {
     const pl = p.player;
     if(authoredAshtUmed(p,this.id)&&(!pl.onGround||pl.inWater||pl.bottom!==this.y+this.h))return false;
     return Math.abs(pl.cx - this.cx) < 26 && Math.abs(pl.bottom - (this.y + this.h)) < 18;
+  }
+  private yarnHost(p:Play):boolean{
+    const [x,y]=ASHT_CAMP_LAYOUT.umed;
+    return authoredAshtUmed(p,this.id)&&p.def.ents?.filter(e=>e.type==='npc'&&e.id==='umed').length===1&&
+      p.map.get(x,y)===T.EMPTY&&p.map.get(x,y+1)===T.SOLID&&this.cx===(x+.5)*TILE&&this.y+this.h===(y+1)*TILE&&
+      p.ents?.includes(this)&&p.hp>0&&p.deathT<=0&&p.respawnT<=0&&p.player.state==='normal'&&this.near(p);
+  }
+  private yarnAction(p:Play,t=pickTalk(p,this.id)):'offer'|'report'|null{
+    if(t.key||t.gift||!this.yarnHost(p))return null;
+    return yarnReady(p.save)?'report':this.yarnOfferReady&&yarnCanOffer(p.save)?'offer':null;
   }
   // ── оживление (только вид: ни ГСЧ, ни сохранения не трогает) ──
   /** Куда развёрнуто тело: 1 — вправо. */
@@ -610,7 +624,7 @@ export class Npc extends Entity {
       if(authoredSitora(p,this.id)&&waterlineCommit(p,this.id,pickTalk(p,this.id).key)){this.news=2;return;}
       if(authoredAshtUmed(p,this.id)||authoredCampNarrator(p,this.id)){
         const talk=pickTalk(p,this.id);
-        this.news=talk.key?(talk.key.startsWith('talk:q_')?2:1):0;
+        this.news=talk.key?(talk.key.startsWith('talk:q_')?2:1):this.yarnAction(p,talk)?2:0;
         return;
       }
       const davlat=authoredDavlat(p,this.id);
@@ -691,6 +705,19 @@ export class Npc extends Entity {
   talk(p: Play): void {
     if (this.opening || p.modal) return;
     const t = pickTalk(p, this.id);
+    const yarn=authoredAshtUmed(p,this.id)?this.yarnAction(p,t):null;
+    if(yarn){
+      const lang=p.game.settings.lang;
+      this.openLazy(p,Promise.all([registerCast(),import('../../ui/yarn-dialogue')]).then(([,m])=>
+        new m.YarnDialogue(lang,yarn,pl=>{
+          if(this.yarnAction(pl)!==yarn||!(yarn==='offer'?yarnAccept(pl.save):yarnFinish(pl.save)))return;
+          const w=YARN_COPY[pl.game.settings.lang];
+          pl.questNote={head:yarn==='offer'?w.accepted:w.complete,name:w.title,t:0,color:yarn==='offer'?'#9ae8ff':'#ffd46b'};
+          if(!pl.disposablePreview&&pl.slot>=0)pl.autosave();
+          sound.sfx(yarn==='offer'?'blip':'secret');
+        })));
+      return;
+    }
     const words=authoredVadim(p,this.id)?VADIM_WORDS[p.game.settings.lang]
       :t.key===MADINA_LETTER_REPORTED&&authoredMadinaLetter(p,this.id)?MADINA_LETTER_WORDS[p.game.settings.lang]:null;
     const fold=authoredFoldTea(p,this.id)||t.key===ASHT_BROTHER_REPLY_TALK&&authoredDavlat(p,this.id)?ASHT_FOLD_WORDS[p.game.settings.lang]:null;
@@ -735,6 +762,7 @@ export class Npc extends Entity {
               pl.save.flags[t.key]=1;
             }
             applyGift(pl, t.gift, this.cx, this.y);
+            if(umed&&!t.key&&!t.gift&&this.yarnHost(pl))this.yarnOfferReady=true;
             if((camp||umed||fold||authoredDavlat(pl,this.id))&&t.commitOnFinish&&t.key&&!t.gift)pl.autosave();
             if (echo) {
               pl.save.flags[echo === 'isk.apple' ? 'fj_isk_apple' : 'fj_isk_rumor'] = 1;
@@ -847,7 +875,8 @@ export class Npc extends Entity {
     if (expedition && p.def.id === 'p_kishlak' && Math.abs(p.player.bottom - (this.y + this.h)) > TILE * 6) return;
     const top = Math.round(y + this.h) - npcSprite(this.id, this.d.face).headUp - this.lift;
     if (!this.talking && this.near(p)) {
-      const label=authoredVadim(p,this.id)?VADIM_WORDS[p.game.settings.lang].talk
+      const yarn=authoredAshtUmed(p,this.id)?this.yarnAction(p):null;
+      const label=yarn?(yarn==='report'?YARN_COPY[p.game.settings.lang].reportAction:YARN_COPY[p.game.settings.lang].ask):authoredVadim(p,this.id)?VADIM_WORDS[p.game.settings.lang].talk
         :authoredMadinaLetter(p,this.id)&&currentQuest(p,this.id)?.id===MADINA_LETTER_TALK
           ?MADINA_LETTER_WORDS[p.game.settings.lang].give
           :authoredCampNarrator(p,this.id)?CAMP_REST_WORDS[p.game.settings.lang].talk

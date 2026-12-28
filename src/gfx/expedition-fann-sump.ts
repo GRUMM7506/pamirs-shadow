@@ -2,7 +2,7 @@ import {TILE} from '../config';
 import {hash2} from '../engine/rng';
 import {line} from './bossfx';
 import {isAuthoredFannBellows} from '../world/fann-bellows';
-import {FANN_SUMP_LAYOUT as S,isAuthoredFannSump} from '../world/fann-sump';
+import {FANN_SUMP_LAYOUT as S,FANN_SUMP_SERVICE as R,isAuthoredFannSump,fannSumpServiceMounted} from '../world/fann-sump';
 import {sumpLinked} from '../story/expedition-fann-sump-route';
 import type {RoomDef} from '../world/room';
 import type {SceneGlow} from './scenery';
@@ -237,6 +237,31 @@ function rack(c:CanvasRenderingContext2D,r:RoomDef,x:number,f:number):void{
   }
   stroke(c,DARK,a+8,v-5,b-8,v-18,3);stroke(c,IRON,a+8,v-5,b-8,v-18);
 }
+/** The service grate is genuine one-way support; the old maintenance
+ * chain hangs along a real rock cheek, never across the player's shaft.
+ * Missing/edited mounts produce no painted aperture or false sign. */
+function serviceWell(c:CanvasRenderingContext2D,r:RoomDef):void{
+  if(!fannSumpServiceMounted(r))return;
+  const [l,h,f]=R.grate,u=px(h+1),top=px(f),footY=px(R.floor);
+  dryTread(c,r,l,h,f);
+  // Steel sockets fastened onto the solid rims, not across open air.
+  for(const x of [px(l)-3,u-2]){
+    ink(c,DARK,x,top-3,5,8);ink(c,IRON,x+1,top-2,3,6);rivet(c,x+2,top+1);
+  }
+  // The upper foot of the chain and the worn strap beside the right wall.
+  ink(c,DARK,u-7,top+4,9,10);ink(c,IRON,u-6,top+5,7,8);
+  rivet(c,u-3,top+8);
+  for(let y=top+16,i=0;y<footY-12;y+=7,i++){
+    link(c,u-5,y,i%2===1);
+    if(i%4===0)ink(c,EDGE,u-2,y,2,3);
+  }
+  // Last links lie on the solid lower landing. The diagonal cheek ends
+  // before the true lateral opening, never drawing a false gate.
+  link(c,u-6,footY-7,false);link(c,u-12,footY-4,true);
+  const out=px(R.outlet[0]),outTop=px(R.outlet[1]);
+  ink(c,DARK,out,outTop-3,TILE,3);ink(c,IRON,out+1,outTop-2,TILE-2,1);
+  ink(c,DARK,out,footY-2,TILE,2);ink(c,EDGE,out+2,footY-2,TILE-4,1);
+}
 function native(c:CanvasRenderingContext2D,r:RoomDef):void{
   // True underwater ceiling hatch and the nearby dry head-clear refuge.
   // The iron collar follows only exposed raw water against masonry.
@@ -251,6 +276,7 @@ function native(c:CanvasRenderingContext2D,r:RoomDef):void{
   mineral(c,r,47,11);rack(c,r,57,11);mineral(c,r,86,11);
   wear(c,r,34,101,11);
   for(const f of S.shaft.treads)dryTread(c,r,S.shaft.span[0],S.shaft.span[1],f);
+  serviceWell(c,r);
   // Actual deep tank: visible stopper face and the chain on the
   // opposite dry shelf. No static bubbles/pointers on either side.
   const [sl,st,sh,sb]=S.stopper;

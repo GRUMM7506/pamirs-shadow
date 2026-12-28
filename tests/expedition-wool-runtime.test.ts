@@ -1,3 +1,4 @@
+import {YARN_QUEST as Q,YARN_TWIST as Y,YARN_COPY} from '../src/story/expedition-yarn-quest';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';
 import {Input,type Action} from '../src/engine/input';
@@ -308,3 +309,28 @@ test('a missing opposing Wool shutter disables only that picture, not an old gen
   expect(actualAdjacent(old.p).margin(false,visited,open,sx,sy))
     .toMatchObject({x:-64,y:0,selected:{room:{id:'r_line'}}});
 },85000);
+
+test('accepted Yarn matches the visible repaired frame only after a fresh look at it',()=>{
+  const s=slot();s.flags[WOOL_CANOPY]=1;s.flags[Q]=1;const r=run(s);
+  r.at(WOOL_ROOM,[49,10]);r.up();expect(s.flags[Y]).toBeUndefined();expect(r.p.toast?.raw??r.p.toast?.text).toBe(YARN_COPY.en.firstLook);
+  r.place(46.5,11);r.up();expect(r.yard().sampleRead).toBe(true);expect(s.flags[Y]).toBeUndefined();
+  r.place(43.5,11);r.up();expect(s.flags[Y]).toBeUndefined();expect(r.p.toast?.raw??r.p.toast?.text).toBe(YARN_COPY.en.wrong);
+  r.place(49.5,11);r.up();expect(s.flags[Y]).toBe(1);expect(s.flags[Q]).toBe(1);
+  expect(s.flags[WOOL_CANOPY]).toBe(1);expect(s.coins).toBe(65);
+  r.up();expect(s.flags[Y]).toBe(1);
+});
+
+test('Yarn shows why the crooked frame prevents comparison until the existing canopy is repaired',()=>{
+  const s=slot();s.flags[Q]=1;const r=run(s);
+  r.at(WOOL_ROOM,[43,10]);r.up();expect(s.flags[Y]).toBeUndefined();expect(r.p.toast?.raw??r.p.toast?.text).toBe(YARN_COPY.en.folded);
+  r.place(46.5,11);r.up();expect(r.p.toast?.raw??r.p.toast?.text).toBe(YARN_COPY.en.folded);expect(r.yard().sampleRead).toBe(false);
+  expect(s.flags[WOOL_CANOPY]).toBeUndefined();expect(s.coins).toBe(65);
+  // Existing repair receives its normal three real skeins, not fixture flags.
+  r.place(31.5,11);r.up();
+  r.place(61.5,11);r.until(()=>!r.yard().strongGust,144);r.up();
+  r.place(14.5,23);r.up();r.place(46.5,11);r.up();
+  expect(s.flags[WOOL_CANOPY]).toBe(1);expect(s.flags[Y]).toBeUndefined();
+  r.up();expect(r.yard().sampleRead).toBe(true);
+  r.place(43.5,11);r.up();expect(s.flags[Y]).toBeUndefined();expect(r.p.toast?.raw??r.p.toast?.text).toBe(YARN_COPY.en.wrong);
+  r.place(49.5,11);r.up();expect(s.flags[Y]).toBe(1);
+});

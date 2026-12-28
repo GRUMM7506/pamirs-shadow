@@ -1,3 +1,4 @@
+import {EXPEDITION_YARN_JOURNAL,yarnJournalLinked} from '../story/expedition-yarn-quest';
 import {EXPEDITION_FANN_JOURNAL,fannJournalLinked} from '../story/expedition-fann-journal';
 import {EXPEDITION_SHARIF_JOURNAL,sharifJournalLinked} from '../story/expedition-sharif-journal';
 import {deliveredEnvelopeCount,foundEnvelopeCount} from '../story/expedition-rafik-letters';
@@ -709,7 +710,7 @@ export function questsForJournal(): QuestDef[] {
   const camp=getRoom(ASHT_CAMP_ROOM);
   const asht=!!camp&&isAuthoredAshtCamp(camp);
   return [...EXPEDITION_QUESTS,...EXPEDITION_SIDE_JOURNAL,
-    ...(fannJournalLinked()?[EXPEDITION_FANN_JOURNAL]:[]),...(sharifJournalLinked()?[EXPEDITION_SHARIF_JOURNAL]:[]),...(observatory?[EXPEDITION_OBSERVATORY_JOURNAL]:[]),
+    ...(fannJournalLinked()?[EXPEDITION_FANN_JOURNAL]:[]),...(sharifJournalLinked()?[EXPEDITION_SHARIF_JOURNAL]:[]),...(yarnJournalLinked()?[EXPEDITION_YARN_JOURNAL]:[]),...(observatory?[EXPEDITION_OBSERVATORY_JOURNAL]:[]),
     ...(survey?[EXPEDITION_SURVEY_FORK_JOURNAL]:[]),...(asht?EXPEDITION_ASHT_CAMP_JOURNAL:[])];
 }
 

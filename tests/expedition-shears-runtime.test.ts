@@ -1,3 +1,4 @@
+import {YARN_QUEST as Q,YARN_FLOCK as Y,YARN_COPY} from '../src/story/expedition-yarn-quest';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';
 import {Input,type Action} from '../src/engine/input';
@@ -152,3 +153,26 @@ test('reload during unfinished motion does not award anything',()=>{
   r.at(SHEARS_ROOM,S.station);
   expect([yard(r.p).phase,shearsSettled(r.p.save),r.writes.length]).toEqual(['idle',false,0]);
 },85000);
+
+test('Yarn earns passive observation only from a visibly alert and then calm settled flock',()=>{
+  const s=slot();s.flags[SHEARS_SETTLED]=1;s.flags[Q]=1;s.flags['lambs:reward']=1;
+  s.collected.push('coins:a_shears:old-tally');const r=run(s);
+  r.at(SHEARS_ROOM,S.station);const actor=yard(r.p),dest=[75.5,78.5,81.5].map(x=>x*TILE);
+  expect(r.p.cam.x+r.p.cam.viewW).toBeLessThan(dest[0]!);r.up();expect(r.p.toast?.raw??r.p.toast?.text).toBe(YARN_COPY.en.follow);
+  r.until(()=>r.p.player.cx/TILE>=70.5,260,'right');expect(actor.positions.some((x,i)=>x>dest[i]!)).toBe(true);
+  expect(actor.heads.some(h=>h<0)).toBe(true);
+  r.place(72.5,11);r.up();expect(s.flags[Y]).toBeUndefined();expect(r.p.toast?.raw??r.p.toast?.text).toBe(YARN_COPY.en.early);
+  r.until(()=>actor.watchPhase==='settling',80);
+  expect(actor.heads.every(h=>h<0)).toBe(true);expect(actor.positions.every((x,i)=>x>dest[i]!&&x-14>=r.p.cam.x&&x+14<=r.p.cam.x+r.p.cam.viewW)).toBe(true);
+  const raised=[...actor.heads];r.tick(13);expect(s.flags[Y]).toBeUndefined();expect(actor.heads.some((h,i)=>h>raised[i]!)).toBe(true);
+  r.tick(1,'attack');expect(actor.watchPhase).toBe('alert');expect(s.flags[Y]).toBeUndefined();
+  // Leave before the flock settles; waiting away cannot mint the receipt.
+  r.place(62.5,11);r.tick(100);expect(actor.watchPhase).toBe('away');expect(s.flags[Y]).toBeUndefined();
+  r.place(72.5,11);r.until(()=>actor.watchPhase==='settling',100);expect(s.flags[Y]).toBeUndefined();
+  r.until(()=>s.flags[Y]===1,100); // no Up after approaching
+  expect(actor.watchPhase).toBe('seen');expect(actor.positions).toEqual(dest);expect(actor.heads).toEqual([4,4,4]);
+  r.place(62.5,11);r.tick(30);r.at(SHEARS_ROOM,[72,10]);r.tick(100);
+  expect(s.flags[Y]).toBe(1);expect(s.flags[Q]).toBe(1);
+  expect(s.flags[SHEARS_SETTLED]).toBe(1);expect(s.coins).toBe(74);expect(s.flags['lambs:reward']).toBe(1);
+  expect(s.collected.filter(k=>k==='coins:a_shears:old-tally')).toHaveLength(1);
+});

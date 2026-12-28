@@ -1,8 +1,10 @@
+import {YARN_COPY} from '../story/expedition-yarn-quest';
 import {fannJournalLinked} from '../story/expedition-fann-journal';
 import {sharifJournalUi} from '../story/expedition-sharif-journal';
 import {neonCacheJournalEntry,neonCachePlateIcon} from './neon-cache-journal';
 import {echoCacheJournalEntry,echoAlbumPhoto} from './echo-cache-journal';
-import {cloudEndJournalEntry,cloudEndJournalTabs} from './cloud-end-journal';
+import {cloudEndJournalEntry} from './cloud-end-journal';
+import {journalCompleted,journalShell,journalTabs} from './journal-shell';
 import {riverCacheJournalEntry,riverKeepsakeEntries} from './river-cache-journal';
 import {riverCacheBirdIcon} from '../gfx/tugai-river-cache';
 import {COURT_KEEPSAKE_BAND as CKB,courtKeepsakeCards} from './court-cache-journal';
@@ -38,7 +40,7 @@ import { FRESCO_IDS, FRESCOES, NPCS } from '../game/lore';
 import { BOSS_IDS, completion, roomsSeen, formatTime, HIDDEN_BOSSES, OPTIONAL_BOSSES, secretsFound } from '../game/completion';
 import { SONG, songCount } from '../game/lore';
 import { questsForJournal, questsDone, questState, type QuestDef } from '../game/quests';
-import { getPortrait } from '../gfx/portraits';
+import { getPortrait, registerSharifPortrait } from '../gfx/portraits';
 import { navigate, UI } from './frame';
 import type { Modal } from './modal';
 import { SettingsPanel } from './settings';
@@ -456,8 +458,7 @@ export class PauseMenu implements Modal {
     const native=routeGuidanceEnabled(this.rush),lang=getLang();
     const bird=riverCacheJournalEntry(p.save,native,lang),plate=neonCacheJournalEntry(p.save,native,lang),findsEntry=bird||plate,panorama=cloudEndJournalEntry(p.save,native,lang),album=echoCacheJournalEntry(p.save,native,lang),visual=album||panorama,tabs=5+Number(!!findsEntry)+Number(!!visual);
     if(this.tab>=tabs)this.tab=tabs-1;
-    const baseLabels=visual?cloudEndJournalTabs(lang):[t('Фрески'),'Поручения','Люди','Стражи','Итоги'];
-    const labels=[...baseLabels,...(findsEntry?[findsEntry.tab]:[]),...(visual?[visual.tab]:[])];
+    const shell=journalShell(lang),labels=journalTabs(lang,findsEntry?findsEntry.tab:undefined,visual?visual.tab:undefined);
     const tabIcons:IconName[]=['fresco','quest','people','guard','summary',...(findsEntry?['secret' as const]:[]),...(visual?['map' as const]:[])];
     // With the panorama, the extra tab uses the same tap centers and text-only
     // labels, keeping every translated label and selection inside the panel.
@@ -503,44 +504,46 @@ export class PauseMenu implements Modal {
       const list = this.errands(p);
       if (list.length === 0) {
         drawIcon(ctx, 'quest', VIEW_W / 2, 74, DIM);
-        drawText(ctx, 'Пока никто ни о чём не просил.', VIEW_W / 2, 88, { align: 'center', color: UI.dim });
-        drawText(ctx, 'Говори с людьми: у курьера всегда найдётся работа.', VIEW_W / 2, 102, { align: 'center', color: UI.dim });
+        drawText(ctx, shell.emptyQuest, VIEW_W / 2, 88, { align: 'center', color: UI.dim });
+        drawText(ctx, shell.emptyQuestHelp, VIEW_W / 2, 102, { align: 'center', color: UI.dim });
       }
       // Соседняя страница — соседняя строка для тача: касание стрелки
       // переводит выделение через край, не заводя отдельного режима управления.
       const vadimWords=expedition&&!atlas&&!this.rush?VADIM_WORDS[getLang()]:null;
       const qp = questPage(this.sub, list.length);
-      if (qp.start > 0) menuItem(ctx, '↑ Предыдущие', LX, 51, false, { barW: 180, color: UI.dim });
+      if (qp.start > 0) menuItem(ctx, shell.previous, LX, 51, false, { barW: 180, color: UI.dim });
       list.slice(qp.start, qp.end).forEach((q, row) => {
         const selected = qp.start + row === this.sub;
         const done = q.done(s);
         menuItem(ctx, q.id==='fann_trail'&&vadimWords?vadimWords.quest:q.name, LX, 70 + row * 16, selected, { disabled: done && !selected, icon: done ? 'check' : 'quest', barW: 180 });
       });
-      if (qp.end < list.length) menuItem(ctx, '↓ Следующие', LX, 204, false, { barW: 180, color: UI.dim });
+      if (qp.end < list.length) menuItem(ctx, shell.next, LX, 204, false, { barW: 180, color: UI.dim });
       if (qp.count > 1) drawText(ctx, `${qp.number}/${qp.count}`, 207, VIEW_H - 44, { align: 'right', color: UI.dim });
       const q = list[this.sub];
       if (q) {
         const done = q.done(s);
         const x = 230;
         drawPanel(ctx, x - 6, 52, 222, 178, { style: 'glass', accent: done ? K.teal : K.gold, flat: true });
+        const sharif=q.id==='boot'&&expedition&&!atlas&&!this.rush?sharifJournalUi():null;
+        if (sharif) registerSharifPortrait();
         const face = getPortrait(q.giver);
         if (face) drawFramed(ctx, face, x + 2, 60, 48, 48);
         const vadim=q.id==='fann_trail'?vadimWords:null;
         const oldVadim=!!vadim&&!fannJournalLinked();
         const sealed=oldVadim&&!vadimWestLinked();
-        const sharif=q.id==='boot'&&expedition&&!atlas&&!this.rush?sharifJournalUi():null;
+        const yarn=q.id==='yarn'&&expedition&&!atlas&&!this.rush?YARN_COPY[getLang()]:null;
         const vadimStatus=vadim&&getLang()==='tg'?{done:'иҷро шуд',of:'аз',reward:'Мукофот:',active:'дар роҳ'}:vadim&&getLang()==='en'?{done:'complete',of:'of',reward:'Reward:',active:'in progress'}:null;
         const observatory=q.id==='observatory'&&expedition&&!atlas&&!this.rush?STAR_SHUTTER_JOURNAL:null;
-        drawText(ctx, vadim?.quest??q.name, x + 58, 60, { color: UI.sel });
-        drawText(ctx, observatory ? guidanceLocale(getLang(), observatory.giver) : sharif?.giver??vadim?.name??(expedition&&!atlas&&q.giver==='umed'?ASHT_CAMP_WORDS[getLang()].name:NPCS[q.giver]?.name)??'', x + 58, 72, { color: NPCS[q.giver]?.color ?? UI.dim });
+        drawText(ctx, yarn?.title??vadim?.quest??q.name, x + 58, 60, { color: UI.sel });
+        drawText(ctx, observatory ? guidanceLocale(getLang(), observatory.giver) : yarn?.umed??sharif?.giver??vadim?.name??(expedition&&!atlas&&q.giver==='umed'?ASHT_CAMP_WORDS[getLang()].name:NPCS[q.giver]?.name)??'', x + 58, 72, { color: NPCS[q.giver]?.color ?? UI.dim });
         const pr = q.progress?.(s);
         if (done) {
           drawIcon(ctx, 'check', x + 63, 90);
-          drawText(ctx, observatory ? guidanceLocale(getLang(), observatory.done) : sharif?.done??vadimStatus?.done??'выполнено', x + 70, 85, { color: UI.teal });
+          drawText(ctx, observatory ? guidanceLocale(getLang(), observatory.done) : yarn?.done??sharif?.done??vadimStatus?.done??shell.done, x + 70, 85, { color: UI.teal });
         } else if (pr) {
-          drawText(ctx, `${pr[0]} ${observatory ? guidanceLocale(getLang(), observatory.of) : sharif?.of??vadimStatus?.of??'из'} ${pr[1]}`, x + 58, 85, { color: UI.text });
+          drawText(ctx, `${pr[0]} ${observatory ? guidanceLocale(getLang(), observatory.of) : yarn?.of??sharif?.of??vadimStatus?.of??shell.of} ${pr[1]}`, x + 58, 85, { color: UI.text });
           drawBar(ctx, x + 100, 89, 100, pr[0] / Math.max(1, pr[1]));
-        } else drawText(ctx, sharif?.active??vadimStatus?.active??'в пути', x + 58, 85, { color: UI.text });
+        } else drawText(ctx, yarn?.active??sharif?.active??vadimStatus?.active??shell.active, x + 58, 85, { color: UI.text });
         drawDivider(ctx, x, 116, 210);
         const publishedRoute=q.id==='expedition_price_of_light'&&routeGuidanceEnabled(this.rush);
         const marks=oldVadim&&vadim&&!sealed?(trailMarksJournal(s,getLang())??trailFaultJournal(s,getLang())??trailMirrorJournal(s,getLang())??trailRopeJournal(s,getLang())):null;
@@ -550,16 +553,16 @@ export class PauseMenu implements Modal {
         const body=wrapText(text,200).slice(0,7);
         body.forEach((l, k) => drawText(ctx, l, x + 2, 124 + k * 11, { color: UI.text }));
         const ry = 130 + body.length * 11;
-        drawIcon(ctx, sharif?'quest':'coin', x + 7, ry + 5, done ? DIM : undefined);
-        drawText(ctx, `${observatory ? guidanceLocale(getLang(), observatory.reward) : sharif?.rewardLabel??vadimStatus?.reward??'Награда:'} ${(sealed||chalk)&&vadim?vadim.reward:q.reward}`, x + 16, ry, { color: done||sharif ? UI.dim : K.coin });
+        drawIcon(ctx, sharif||yarn?'quest':'coin', x + 7, ry + 5, done ? DIM : undefined);
+        drawText(ctx, `${observatory ? guidanceLocale(getLang(), observatory.reward) : yarn?.rewardLabel??sharif?.rewardLabel??vadimStatus?.reward??shell.reward} ${(sealed||chalk)&&vadim?vadim.reward:q.reward}`, x + 16, ry, { color: done||sharif||yarn ? UI.dim : K.coin });
       }
       const [qd, qn] = questsDone(s);
-      drawText(ctx, `Выполнено ${qd} из ${qn}`, LX - 8, VIEW_H - 44, { color: UI.dim });
+      drawText(ctx, journalCompleted(lang,qd,qn), LX - 8, VIEW_H - 44, { color: UI.dim });
     } else if (this.tab === 2) {
       const ppl = this.people(p);
       if (ppl.length === 0) {
         drawIcon(ctx, 'people', VIEW_W / 2, 74, DIM);
-        drawText(ctx, 'Ты ещё ни с кем не говорил. Нажми вверх рядом с человеком.', VIEW_W / 2, 88, { align: 'center', color: UI.dim });
+        drawText(ctx, shell.emptyPeople, VIEW_W / 2, 88, { align: 'center', color: UI.dim });
       }
       // длинный список сжимается, чтобы не лечь на строку подсказок
       const step = listStep(ppl.length, JOURNAL_SPAN, 14, 11);
@@ -759,8 +762,8 @@ export class PauseMenu implements Modal {
       p.input,
       [
         ['left', ''],
-        ['right', 'вкладки'],
-        ['back', 'назад'],
+        ['right', shell.tabs],
+        ['back', shell.back],
       ],
       VIEW_H - 31,
     );

@@ -1,5 +1,5 @@
 import {build} from './expedition-build';
-import {FANN_SUMP_GATE,FANN_SUMP_LAYOUT as S,FANN_SUMP_MASK,FANN_SUMP_ROOM} from './fann-sump';
+import {FANN_SUMP_GATE,FANN_SUMP_LAYOUT as S,FANN_SUMP_MASK,FANN_SUMP_ROOM,FANN_SUMP_SERVICE as R} from './fann-sump';
 import type {EntDef,RoomDef} from './room';
 import {FANN_TOOLS_GATE,FANN_TOOLS_LAYOUT as U} from './fann-tools';
 import {FANN_WAVES_LAYOUT as W} from './fann-waves';
@@ -7,7 +7,7 @@ type Box=[number,number,number,number];
 
 type Span=[number,number,number];
 
-export function makeFannSump(bellowsLink=false,toolsLink=false,wavesLink=false):RoomDef{
+export function makeFannSump(bellowsLink=false,toolsLink=false,wavesLink=false,serviceWell=false):RoomDef{
   const [l,r,y]=S.roof,[a,b]=S.shaft.span;
   const [cx,cy,cw,ch]=S.current;
   const ents:EntDef[]=[
@@ -27,6 +27,16 @@ export function makeFannSump(bellowsLink=false,toolsLink=false,wavesLink=false):
     ents.push({type:'gate',x:tx,y:tt,w:1,h:tb-tt+1,flag:FANN_TOOLS_GATE,style:'stone'});
   }
   const toolsApron:Box[]=toolsLink?[[114,36,115,42],[116,39,118,44]]:[];
+  if(serviceWell)ents.push(
+    {type:'sign',x:R.mouth[0],y:R.mouth[1],wall:true,sumpService:'mouth',
+      text:'Служебная решётка. Удерживай {down} или нажми {down} + {jump}, чтобы спуститься.',
+      textTg:'Панҷараи хидматӣ. Барои фуромадан {down}-ро нигоҳ дор ё {down} + {jump}-ро зер кун.',
+      textEn:'Service grate. Hold {down}, or press {down} + {jump}, to drop through.'},
+    {type:'sign',x:R.note[0],y:R.note[1],wall:true,sumpService:'note',
+      text:'Последнего не оставляйте одного. Наверху оставил чай.',
+      textTg:'Каси охиринро танҳо нагузоред. Дар боло чой мондам.',
+      textEn:'Do not leave the last one alone. I left tea upstairs.'},
+  );
   const [wx,wt,wb]=W.sump;
   if(wavesLink)openings.push([wx,wt,wx,wb]);
   const wavesApron:Box[]=wavesLink?[[1,5,5,10],[6,5,7,7]]:[];
@@ -37,8 +47,9 @@ export function makeFannSump(bellowsLink=false,toolsLink=false,wavesLink=false):
       [l,1,r,13],[...S.entryPool],[17,1,21,3],
       [22,1,26,3],[27,1,29,6],[30,1,33,9],[34,5,117,10],
       [a,11,b,40],[63,36,113,40],[77,41,101,48],...toolsApron,...wavesApron,
+      ...(serviceWell?[[...R.well],[...R.outlet]] as Box[]:[]),
     ],
-    steps:S.shaft.treads.slice(0,-1).map((f):Span=>[a,b,f]),
+    steps:[...S.shaft.treads.slice(0,-1).map((f):Span=>[a,b,f]),...(serviceWell?[[...R.grate] as Span]:[])],
     blocks:[[...S.stopper]],
     water:[[l,y,r,13],[...S.entryPool],[...S.pool]],
     bells:[[...S.entryAir]],

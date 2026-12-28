@@ -10,7 +10,7 @@ import { drawText } from "../../gfx/font";
 import { sound } from "../../audio/sound";
 import { T } from "../../engine/tilemap";
 import { makeCanvas } from "../../gfx/canvas";
-import { registerFace } from "../../gfx/portraits";
+import { registerSharifPortrait } from "../../gfx/portraits";
 
 const warm = "#ffbf70",
   cold = "#8bddce",
@@ -162,7 +162,7 @@ export function strike(notes: number[], value: number) {
   return ok ? "open" : "retry";
 }
 function registerSharifSpeakers(): void {
-  registerFace("sharif", { skin: "#ca946a", hair: "#736660", beard: "short", beardColor: "#a99b8c", hat: "tubeteika", hatColor: "#386467", hatColor2: "#e7b879", cloth: "#95613f", cloth2: "#bdb79e", old: true, smile: true }, warm);
+  registerSharifPortrait();
   registerSpeaker("sharif", "Шариф", warm, 0.84);
   registerSpeaker("grandchild", "Внучка", cold, 1.3);
 }

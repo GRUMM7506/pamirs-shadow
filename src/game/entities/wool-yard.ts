@@ -1,6 +1,7 @@
 import {sound} from '../../audio/sound';
 import {TILE} from '../../config';
 import {T} from '../../engine/tilemap';
+import {YARN_COMPARE,YARN_COPY,YARN_TWIST,yarnActive,yarnCanCompare,yarnMatch,yarnNeedsTwist} from '../../story/expedition-yarn-quest';
 import {WOOL_CANOPY,WOOL_WORDS,woolCanopyDone} from '../../story/expedition-wool';
 import {WOOL_LAYOUT as L,isAuthoredWool} from '../../world/wool-route';
 import {Entity} from '../entity';
@@ -18,6 +19,9 @@ function rect(c:CanvasRenderingContext2D,color:string,x:number,y:number,w:number
 function base(p:Play,[x,y]:readonly [number,number]):boolean{
   return p.map.get(x,y)===T.EMPTY&&p.map.get(x,y+1)===T.SOLID;
 }
+function sampleMounted(p:Play,[x,y]:readonly [number,number]):boolean{
+  return [-1,0,1].every(dx=>p.map.get(x+dx,y-1)===T.EMPTY&&base(p,[x+dx,y]));
+}
 function reach(p:Play,where:readonly [number,number]):boolean{
   const [x,y]=where,q=p.player;
   return q.state==='normal'&&q.onGround&&!q.inWater&&q.bottom===(y+1)*TILE&&
@@ -27,6 +31,8 @@ function reach(p:Play,where:readonly [number,number]):boolean{
 export class WoolYard extends Entity {
   /** The room, not the save or inventory, holds loose skeins until weaving. */
   picked=0;
+  /** The player must inspect the reference on this visit; a preview cannot carry it into a save. */
+  sampleRead=false;
 
   constructor(){
     super();
@@ -47,23 +53,44 @@ export class WoolYard extends Entity {
 
   override update(p:Play):void{
     if(!isAuthoredWool(p.def)||!base(p,L.loom))return;
-    if(p.hp<=0||p.deathT>0)return;
-    if(p.modal||p.respawnT>0)return;
+    if(p.hp<=0||p.deathT>0||p.respawnT>0){this.sampleRead=false;return;}
+    if(p.modal)return;
     this.wind(p);
     if(!p.input.pressed('up'))return;
     const words=WOOL_WORDS[p.game.settings.lang];
     const done=woolCanopyDone(p.save);
+    const pending=!p.rush&&yarnNeedsTwist(p.save)&&[L.loom,...YARN_COMPARE.samples].every(where=>sampleMounted(p,where)),
+      compare=pending&&yarnCanCompare(p.save),copy=YARN_COPY[p.game.settings.lang];
     if(reach(p,L.loom)){
       p.input.consume();
+      if(compare&&Math.abs(p.player.body.vx)<=.72){
+        this.sampleRead=true;p.toastMsg(copy.reference,cream);return;
+      }
       if(done){p.toastMsg(words.already,cream);return;}
-      if(this.picked!==ALL){p.toastMsg(words.loose,cream);return;}
+      if(this.picked!==ALL){p.toastMsg(pending?copy.folded:words.loose,cream);return;}
+      // A malformed imported receipt must not turn into a match by repairing the older canopy.
+      if(!p.rush&&yarnActive(p.save))Reflect.deleteProperty(p.save.flags,YARN_TWIST);
       p.save.flags[WOOL_CANOPY]=1;
-      p.autosave();sound.sfx('lever',.8,1);
+      p.autosave();
+      sound.sfx('lever',.8,1);
       p.toastMsg(words.done,cream);
       return;
     }
     if(reach(p,L.stake)){
       p.input.consume();p.toastMsg(words.stake,cream);return;
+    }
+    if(pending&&Math.abs(p.player.body.vx)<=.72){
+      const sample=YARN_COMPARE.samples.findIndex(where=>reach(p,where));
+      if(sample>=0){
+        p.input.consume();
+        if(!compare){p.toastMsg(copy.folded,cream);return;}
+        if(!this.sampleRead){p.toastMsg(copy.firstLook,cream);return;}
+        if(!yarnMatch(p.save,sample)){p.toastMsg(copy.wrong,cream);return;}
+        if(!p.disposablePreview&&p.slot>=0)p.autosave();
+        sound.sfx('clink',.75,1);
+        p.toastMsg(copy.matched,cream);
+        return;
+      }
     }
     if(done)return;
     for(const [i,where] of L.yarn.entries()){
@@ -112,7 +139,38 @@ export class WoolYard extends Entity {
       rect(c,cream,sx+5,sy-5,5+drag,1);
       if(reach(p,where))prompt(p,sx,sy-13,i===1&&this.strongGust?words.wait:words.take);
     }
-    if(reach(p,L.loom))prompt(p,loom,y-18,done?words.already:this.picked===ALL?words.weave:words.loom);
+    const pending=!p.rush&&yarnNeedsTwist(p.save)&&[L.loom,...YARN_COMPARE.samples].every(where=>sampleMounted(p,where)),
+      compare=pending&&yarnCanCompare(p.save),copy=YARN_COPY[p.game.settings.lang];
+    if(pending){
+      // All three swatches have identical shape, scale and palette. Only stitch
+      // direction varies; the two pale 9px lines remain legible on Low.
+      const plate=(px:number,dir:1|-1,folded:boolean)=>{
+        rect(c,dark,px-12,y-27,24,19);
+        rect(c,'#997151',px-11,y-26,22,17);
+        rect(c,ochre,px-10,y-24,20,13);
+        if(folded){
+          // Cloth is pinched diagonally by the crooked frame; no readable sample yet.
+          for(let i=0;i<9;i++){
+            const sy=y-25+i;
+            rect(c,'#765342',px-9+i,sy,10,3);
+            rect(c,wool,px-8+i,sy+1,8,1);
+          }
+          rect(c,dark,px-12,y-26,4,18);
+          for(let i=0;i<7;i++)rect(c,dark,px+7+Math.floor(i/3),y-26+i*2,4,2);
+        }else{
+          for(const start of [-8,-2])for(let i=0;i<9;i++){
+            const dx=dir*(start+i);
+            rect(c,cream,px+dx,y-14-i,2,2);
+          }
+        }
+      };
+      plate(loom,1,!done);
+      for(const [i,where] of YARN_COMPARE.samples.entries()){
+        const sx=local(where[0]);plate(sx,i===YARN_COMPARE.match?1:-1,false);
+        if(reach(p,where))prompt(p,sx,y-34,copy.sample);
+      }
+    }
+    if(reach(p,L.loom))prompt(p,loom,pending?y-34:y-18,compare?copy.inspect:done?words.already:this.picked===ALL?words.weave:pending?copy.inspect:words.loom);
     if(reach(p,L.stake))prompt(p,local(L.stake[0]),(L.stake[1]+1)*TILE-top-24,words.stakeAction);
   }
 }

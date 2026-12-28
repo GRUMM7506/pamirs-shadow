@@ -129,7 +129,7 @@ import {FANN_PIPE_LAYOUT,isAuthoredFannPipe} from '../world/fann-pipe';
 import {FannPipeTrial} from './entities/fann-pipe-trial';
 import {FANN_TOOLS_LAYOUT,isAuthoredFannTools} from '../world/fann-tools';
 import {FannToolsSort} from './entities/fann-tools-sort';
-import {isAuthoredFannSump,FANN_SUMP_LAYOUT} from '../world/fann-sump';
+import {isAuthoredFannSump,FANN_SUMP_LAYOUT,FANN_SUMP_SERVICE,fannSumpServiceMounted,fannSumpServiceSignRole} from '../world/fann-sump';
 import {isAuthoredUnderLamp,UNDER_LAMP_LAYOUT} from '../world/under-lamp-route';
 import {UnderLampTrial} from './entities/under-lamp-trial';
 import {isAuthoredUnderCut,UNDER_CUT_LAYOUT} from '../world/under-cut-route';
@@ -1029,6 +1029,9 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       if(towerInside&&(!expedition||atlas||p.rush||!hisorTowerStorySeal(p.def)||
           x!==HISOR_TOWER_LAYOUT.sealTrace[0]||y!==HISOR_TOWER_LAYOUT.sealTrace[1]))return null;
       const [towerX,towerTop,towerBottom]=HISOR_TOWER_LAYOUT.seal;
+      const sumpService=fannSumpServiceSignRole(def.sumpService);
+      if(def.sumpService!==undefined&&(!sumpService||!expedition||atlas||p.rush||!fannSumpServiceMounted(p.def)||
+        x!==FANN_SUMP_SERVICE[sumpService][0]||y!==FANN_SUMP_SERVICE[sumpService][1]||def.wall!==true))return null;
       const sumpChainInside=def.sumpChainInside===true;
       if(sumpChainInside&&(!expedition||atlas||p.rush||!isAuthoredFannSump(p.def)||
         x!==FANN_SUMP_LAYOUT.chain[0]||y!==FANN_SUMP_LAYOUT.chain[1]||
@@ -1038,7 +1041,15 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       const [clayX,clayTop,,clayBottom]=CLAY_LAYOUT.plug;
       const visible = def.roofNote===true&&expedition&&!p.rush&&roofWorkshopMounted(p.def)
         ? (host:Play)=>host.player.cx>=11*TILE&&host.player.cx<15*TILE&&host.player.cy>=20*TILE&&host.player.bottom<=22*TILE
-        : shearsTallyInside ? (host:Play)=>shearsTallyEntered(host.def,host.map,host.player) : sumpChainInside
+        : shearsTallyInside ? (host:Play)=>shearsTallyEntered(host.def,host.map,host.player)
+        : sumpService ? (host:Play)=>{
+          const q=host.player,point=(x+.5)*TILE;
+          if(!q.body.onGround(host.map)||q.body.vy<0||q.inWater||q.bottom!==(y+1)*TILE||
+            Math.abs(q.cx-point)>32||q.x<112*TILE||q.x+q.body.w>118*TILE)return false;
+          const dx=point-q.cx,dy=(y+1)*TILE-14-q.cy,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/2));
+          for(let i=1;i<=n;i++)if(host.map.solidRect(q.cx+dx*i/n,q.cy+dy*i/n,1,1))return false;
+          return true;
+        } : sumpChainInside
         ? (host:Play)=>{
           const q=host.player,cx=(x+.5)*TILE,cy=(y+1)*TILE-14;
           if(!q.onGround||q.inWater||q.bottom!==(y+1)*TILE||Math.abs(q.cx-cx)>42)return false;

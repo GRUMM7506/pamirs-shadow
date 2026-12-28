@@ -21,3 +21,31 @@ export function isAuthoredFannSump(def:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|'footpr
   return def.id===FANN_SUMP_ROOM&&def.x===-29&&def.y===27&&def.w===4&&def.h===3&&
     def.footprint?.join('/')===FANN_SUMP_MASK.join('/');
 }
+
+/** Old emergency well: a dry internal loop, never a new room or gate. */
+export const FANN_SUMP_SERVICE = {
+  grate:[113,116,11], well:[113,12,116,31], outlet:[112,29,112,31], floor:32,
+  mouth:[116,10], note:[113,31], oldShaft:[102,111],
+} as const;
+export type FannSumpServiceSign='mouth'|'note';
+export function fannSumpServiceSignRole(value:unknown):FannSumpServiceSign|null{
+  return value==='mouth'||value==='note'?value:null;
+}
+/** Only the complete, correctly mounted authored well receives its art/signs.
+ * A changed editor room still follows its actual ordinary tile physics. */
+export function fannSumpServiceMounted(r:RoomDef):boolean{
+  if(!isAuthoredFannSump(r))return false;
+  const q=FANN_SUMP_SERVICE,[l,h,f]=q.grate;
+  if(r.rows[f]?.slice(l,h+1)!=='===='||r.rows[f]?.[l-1]!=='#'||
+    r.rows[f]?.slice(h+1,h+4)!=='###'||r.rows[q.floor]?.slice(l-1,h+4)!=='########'||
+    r.rows[f-1]?.slice(l,h+1)!=='....'||r.rows[f-2]?.slice(l,h+1)!=='....')return false;
+  for(let y=q.well[1];y<=q.well[3];y++){
+    if(r.rows[y]?.slice(l,h+1)!=='....'||r.rows[y]?.slice(h+1,h+4)!=='###'||
+      r.rows[y]?.[l-1]!==(y>=q.outlet[1]?'.':'#'))return false;
+  }
+  if(r.rows[q.floor]?.slice(q.oldShaft[0],q.oldShaft[1]+1)!=='==========')return false;
+  const tags=r.ents?.filter(e=>e.sumpService!==undefined)??[];
+  if(tags.length!==2)return false;
+  return (['mouth','note'] as const).every(role=>tags.filter(e=>e.sumpService===role&&
+    e.type==='sign'&&e.x===q[role][0]&&e.y===q[role][1]&&e.wall===true&&e.dir===undefined).length===1);
+}
