@@ -48,7 +48,7 @@ export const LAKE_REFIT = {
       [83, 42, 88, 42, '='], [77, 39, 82, 39, '='], [83, 36, 88, 36, '='],
       [77, 33, 82, 33, '='], [83, 30, 88, 30, '='], [75, 27, 82, 27, '='],
       [66, 26, 69, 26, '='],
-      [43, 25, 50, 25, '='], [39, 27, 41, 27, '='], [25, 28, 27, 28, '='],
+      [43, 25, 50, 25, '='], [43, 35, 50, 35, '='], [39, 27, 41, 27, '='], [25, 28, 27, 28, '='],
     ],
     ents: [
       { type: 'platform', x: 70, y: 24, w: 4, dx: -9, period: 240 },
@@ -86,6 +86,7 @@ export const LAKE_REFIT = {
       [61, 7, 69, 8, '~'],
       [70, 2, 70, 5, '?'],
       [57, 30, 67, 31, '~'],
+      [60, 27, 64, 28, '.'], [60, 29, 61, 29, '~'],
     ],
     ents: [
       jet([62, 7, 69, 8], JET_HOLDS),
@@ -95,7 +96,7 @@ export const LAKE_REFIT = {
         'Паси девори чап холист: чакидани об шунида мешавад. Аз берун танҳо ҷараён меравад.',
         'It is hollow behind the left wall: you can hear dripping. From outside only a jet leads in.'),
       purse('l_tunnel:locker', 68, 5, 45),
-      purse('l_tunnel:flume', 62, 31, 10),
+      purse('l_tunnel:flume', 64, 28, 15),
     ],
   },
 
@@ -136,7 +137,7 @@ export const LAKE_REFIT = {
       { type: 'bubbles', x: 79, y: 43, w: 4 },
       jet([71, 43, 88, 44], 2.2, VENT_PHASE),
       jet([114, 29, 127, 30], -JET_HOLDS),
-      purse('l_reeds:barge', 87, 48, 15),
+      purse('l_reeds:barge', 84, 41, 10),
       purse('l_reeds:quay', 115, 27, 30),
     ],
   },

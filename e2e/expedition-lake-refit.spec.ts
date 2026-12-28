@@ -10,7 +10,7 @@ import { LAKE_JOURNEYS, got, type Journey, type Key, type LakeDriver, type LakeS
 test.use({ serviceWorkers: 'block' });
 type W = Window & { __game: Game; __loop: Loop };
 const slot = 'expedition4:pamir_shadow_slot_0';
-const KEYS: Record<Key, string> = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'Space', dash: 'KeyC', attack: 'KeyX', heal: 'KeyF' };
+const KEYS: Record<Key, string> = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'Space', dash: 'KeyC', attack: 'KeyX', heal: 'KeyR' };
 
 /** The only setup is an ordinary slot at a real checkpoint, resumed from the title. */
 async function boot(page: Page, save: Journey['save'], extra: Record<string, unknown> = {}) {

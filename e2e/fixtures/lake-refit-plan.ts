@@ -264,14 +264,18 @@ export const tunnelJourney: Journey = {
     // Required way, bell by bell.
     await swim(d, [15.5, 11.7], [25.8, 13.1], [26.5, 16.4], [26.5, 25.35], [22, 25.35]); await breathe(d, 22);
     await swim(d, [22, 26.1], [27, 26.1], [27, 24.4], [47.5, 24.1], [53.7, 24.1]); await breathe(d, 53.7);
-    // Optional flume between the two old sumps: the coins hang in the stream.
+    // Optional flume between the two old sumps: rise into the dry niche in passing.
     await swim(d, [53.7, 25], [55.8, 29.8], [56, 30.9]);
     const start = await d.read();
-    let s = await ride(d, 30.9, q => q.x > 67.5, 'the flume carries a resting swimmer east');
+    await ride(d, 30.9, q => q.x > 59.2, 'the flume carries a resting swimmer east');
+    await until(d, ['up', 'left'], q => q.y < 29.4, 'catch the niche in passing', 40, 1);
+    await climbOut(d, 'right', 61.2, 29);
+    await until(d, ['right'], q => got(q, 'l_tunnel:flume'), 'flume niche', 60);
+    await d.shot?.('flume-niche');
+    await until(d, ['left'], q => q.wet, 'back into the flume', 60);
+    await until(d, ['down'], q => q.y > 30.6, 'under the lip', 40);
+    let s = await ride(d, 30.9, q => q.x > 67.5, 'the flume carries on east');
     must(s.x > start.x + 10, 'flume ride', s);
-    await d.hold([], 20);
-    s = await d.read();
-    must(got(s, 'l_tunnel:flume'), 'the flume coins', s);
     await swim(d, [70.5, 27], [70.5, 13.4], [73.8, 9.4], [75.9, 8.7]); await breathe(d, 75.9);
     await d.shot?.('last-bell');
     // A stroke cannot enter the locker channel, a Dash can.
@@ -388,10 +392,11 @@ export const reedsJourney: Journey = {
     // Sunk pool: the bubbles now rise out of a real bell.
     await swim(d, [72.5, 34], [72, 38], [73, 44], [80.8, 44]); await breathe(d, 80.8);
     await d.shot?.('barge-bell');
-    await swim(d, [81, 44], [86.6, 44], [86.6, 47.6, .3]);
-    await until(d, ['down', 'right'], q => got(q, 'l_reeds:barge'), 'barge purse', 40);
-    await swim(d, [86.6, 44], [80.8, 44]); await breathe(d, 80.8);
-    await swim(d, [80.8, 44], [73, 44], [71.5, 38], [71.5, 33], [71.5, 28.6], [74, 27], [82, 26.2], [96, 26.6]);
+    await climbOut(d, 'right', 82, 42);
+    await until(d, ['right'], q => got(q, 'l_reeds:barge'), 'barge purse', 60); await mend(d);
+    await until(d, ['left'], q => q.wet, 'mouth of the barge bell', 90); await breathe(d, 80.8);
+    await swim(d, [80.8, 44], [73, 44], [71.5, 38], [71.5, 33], [71.5, 28.6], [74, 26.4]); await breathe(d, 74.5);
+    await swim(d, [82, 26.2], [96, 26.6]);
     await until(d, ['up'], q => q.air === 600, 'surface under the reed platforms', 200);
     // Quay tunnel eastward: the jet holds a stroke, a lee niche breaks the run in two.
     await swim(d, [108, 28], [112.8, 29.7, .5, .25]);
