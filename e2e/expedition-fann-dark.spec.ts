@@ -22,20 +22,20 @@ const right='ArrowRight',left='ArrowLeft',up='ArrowUp',down='ArrowDown',jump='Sp
 const kit=['dash','pogo','wall','swim','light','double'];
 const oldProgress={coins:72,collected:['vessel:k_root:39,8','coins:k_root:31,14'],heartShards:1};
 
-async function journey(page:Page,{spawn=roots,abilities=kit,proof=1,rewards={},lang='ru',bosses=['dev','nahang','bronze']}:{
-  spawn?:string;abilities?:string[];proof?:number;rewards?:Record<string,number>;lang?:string;bosses?:string[];
+async function journey(page:Page,{spawn=roots,abilities=kit,proof=1,rewards={},lang='ru',bosses=['dev','nahang','bronze'],quality=0}:{
+  spawn?:string;abilities?:string[];proof?:number;rewards?:Record<string,number>;lang?:string;bosses?:string[];quality?:number;
 }={}){
-  await page.addInitScript(({slot,spawn,abilities,proof,rewards,oldProgress,publicProof,lang,bosses})=>{
+  await page.addInitScript(({slot,spawn,abilities,proof,rewards,oldProgress,publicProof,lang,bosses,quality})=>{
     let loop:Loop;
     Object.defineProperty(window,'__loop',{configurable:true,get:()=>loop,set(v:Loop){loop=v;v.stop();}});
     localStorage.setItem('expedition4:pamir_shadow_last','0');
-    if(!localStorage.getItem('expedition4:pamir_shadow_settings'))localStorage.setItem('expedition4:pamir_shadow_settings',JSON.stringify({lang,music:0,sfx:0}));
+    if(!localStorage.getItem('expedition4:pamir_shadow_settings'))localStorage.setItem('expedition4:pamir_shadow_settings',JSON.stringify({lang,music:0,sfx:0,quality}));
     if(!localStorage.getItem(slot))localStorage.setItem(slot,JSON.stringify({
       version:3,room:spawn,saveId:spawn,abilities,...oldProgress,visited:['l_cave','r_sogd_names',spawn],
       bosses,difficulty:'normal',amulets:[],equipped:[],
       flags:{[publicProof]:proof,r_threshold_witnessed:1,'crypt:open':1,r_sogd_shutters:1,...rewards},
     }));
-  },{slot,spawn,abilities,proof,rewards,oldProgress,publicProof,lang,bosses});
+  },{slot,spawn,abilities,proof,rewards,oldProgress,publicProof,lang,bosses,quality});
   const tick=(n:number)=>page.evaluate(n=>{
     const g=(window as unknown as W).__game;
     for(let i=0;i<n;i++)g.update();
@@ -254,7 +254,7 @@ async function wake(page:Page,j:J){
   await j.tick(10);
   const a=await encounter(page);
   expect(a).toMatchObject({boss:{awake:true,phase:1},active:true,locked:true});
-  expect(a.gates).toEqual(expect.arrayContaining([{x:20,y:6,active:true,open:0},{x:61,y:6,active:true,open:0}]));
+  expect(a.gates).toEqual(expect.arrayContaining([{x:20,y:6,active:true,open:0},{x:61,y:6,active:true,open:0},{x:108,y:6,active:true,open:0}]));
 }
 async function noHorizontalExit(page:Page,j:J,info:TestInfo){
   await j.walk(76.55,.24);
@@ -269,9 +269,10 @@ async function noHorizontalExit(page:Page,j:J,info:TestInfo){
   expect(await j.preview()).toBeUndefined();
   const stone=await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return Array.from({length:5},(_,i)=>p.map.get(108,6+i));
+    return Array.from({length:34},(_,i)=>p.map.get(209,i));
   });
-  expect(stone).toEqual([1,1,1,1,1]);
+  expect(stone).toEqual(Array(34).fill(1));
+  expect((await encounter(page)).gates).toContainEqual({x:108,y:6,active:false,open:1});
   await j.snap(info,'dark-east-brow-has-no-horizontal-teleport-to-glow');
 }
 
@@ -472,4 +473,55 @@ test('Сердце тьмы: одиночный доверенный стик в
     await feet(j,roots,28);
     expect((await hardware()).trusted.pointerdown).toBe(2);
   }finally{await context.close();}
+});
+
+test('Сердце тьмы: старая победа открывает тихую галерею и обе шахты на Low без новых наград',async({page},info)=>{
+  test.setTimeout(150000);
+  const j=await journey(page,{spawn:arena,abilities:[],bosses:['dev','nahang','bronze','dark'],quality:1});
+  const before=await j.read(),rawBefore=await raw(page);
+  expect(before).toMatchObject({room:arena,abilities:[],coins:oldProgress.coins,hp:5});
+  expect((await encounter(page)).gates).toContainEqual({x:108,y:6,active:false,open:1});
+  const ambient=()=>page.evaluate(()=>{
+    const g=(window as unknown as W).__game;g.render(1);
+    return (g.scene as Play).lightLayer.darkness;
+  });
+  expect(await ambient()).toBe(.86);
+  const jumpTo=async(x:number,f:number)=>{
+    const close=async()=>{const s=await j.read();return s.ground&&Math.abs(s.x-x)<.65&&s.y===f;};
+    await j.tick(2);
+    // Actual trusted key presses with directional correction, not coordinates set by the test.
+    await page.keyboard.down(jump);
+    try{
+      for(let i=0;i<24;i++){
+        const delta=x-(await j.read()).x;
+        await j.keys(Math.abs(delta)<.35?[]:[delta>0?right:left],1);
+      }
+    }finally{await page.keyboard.up(jump);}
+    for(let i=0;i<75&&!await close();i++){
+      const delta=x-(await j.read()).x;
+      await j.keys(Math.abs(delta)<.35?[]:[delta>0?right:left],1);
+    }
+    await j.tick(8);
+    await feet(j,arena,f);
+  };
+  await j.walk(78.4);await jumpTo(82.5,9);await j.walk(104.5);await feet(j,arena,11);
+  await j.walk(116.5);expect(await ambient()).toBeCloseTo(.38,8);
+  await j.snap(info,'dark-memory-upper-lost-helmets-low');
+  await j.walk(132.4);await jumpTo(137,9);await j.walk(151.5);await feet(j,arena,11);
+  await j.snap(info,'dark-memory-two-handprints-low');
+  await j.walk(186.5);await feet(j,arena,13);
+  for(const f of [16,19,22,25,28,31])await descend(j,arena,f);
+  await j.walk(196.5);await feet(j,arena,32);
+  await j.snap(info,'dark-memory-bottom-letter-low');
+  await j.walk(204.5);
+  for(const f of [31,28,25,22,19,16,13])await hop(j,arena,f);
+  await j.walk(173.5);await feet(j,arena,13);await j.walk(168.5);
+  await jumpTo(164.5,11);await j.walk(146.5);await jumpTo(142.5,9);
+  await j.walk(104.5);await feet(j,arena,11);expect(await ambient()).toBe(.86);
+  expect(await j.read()).toMatchObject({flags:before.flags,bosses:before.bosses,coins:before.coins,
+    collected:before.collected,abilities:before.abilities,visited:before.visited});
+  expect(await raw(page)).toBe(rawBefore);
+  await j.walk(91.5);await jumpTo(85,9);await j.walk(69.5);await feet(j,arena,11);
+  await leave(j,info);
+  await j.boot();expect((await j.read()).coins).toBe(oldProgress.coins);
 });

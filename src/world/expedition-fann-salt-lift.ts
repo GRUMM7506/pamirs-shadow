@@ -7,8 +7,8 @@ import { CELL_H, CELL_W, type EntDef, type RoomDef } from './room';
 
 type Cut = [number, number, number, number];
 
-// Keep all unused arms of the atlas footprint closed. The working shaft occupies
-// its east spine; the west route in the fork is rock, not another inviting climb.
+// The working shaft occupies the east spine. The old all-stone western
+// contour is now unowned, with the same collision sentinels and no new exits.
 const cuts: readonly Cut[] = [
   [71, 35, 114, 41], [73, 36, 79, 44],
   [92, 42, 114, 161], [91, 100, 116, 106],

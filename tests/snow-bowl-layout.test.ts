@@ -1,14 +1,17 @@
 import { expect,test } from 'vitest';
+import { createHash } from 'node:crypto';
 import { TILE } from '../src/config';
 import { Player,windGust } from '../src/game/player';
 import { makeSnowBowl,SNOW_BOWL_GATE,isAuthoredSnowBowl,snowBowlCheckpoint } from '../src/world/expedition-snow-bowl';
 import { makeWindWhistle } from '../src/world/expedition-wind-whistle';
+import { makeFabricSail } from '../src/world/expedition-fabric-sail';
+import { makeWatchRear } from '../src/world/expedition-watch-rear';
 import { shelterSailUnlocked } from '../src/world/expedition-stone-shelter';
 import { previewOpenings } from '../src/world/preview-passages';
-import { boundaries,checkRoomShape,parseRoom } from '../src/world/room';
+import { boundaries,checkRoomShape,parseRoom,mapAnchor,ownsCell,CELL_W,CELL_H } from '../src/world/room';
 import { mask,run,TestHost } from './helpers';
 
-test('Bowl seals the high Hook aperture and admits only the actually paired dry shutters',()=>{
+test('Bowl retires the never built high Hook aperture and admits only the actually paired dry shutters',()=>{
   for(const [whistle,back] of [[false,false],[true,false],[true,true]] as const){
     const d=makeSnowBowl(whistle,back);
     expect(isAuthoredSnowBowl(d)).toBe(true);
@@ -25,6 +28,46 @@ test('Bowl seals the high Hook aperture and admits only the actually paired dry 
     }
     expect(d.ents!.some(o=>['save','secret','lever','enemy','coins'].includes(o.type))).toBe(false);
   }
+});
+
+const previousHashes=[
+ ['6bc4cd49fb9712dcbf644d521b8bc760d29982f8092afa9aa613cfaf4d5e854a','351a768b074617bd394d9016d43d6e2ad4aff8d766bc4f0c8fe4f78e1afb02eb'],
+ ['4ebae455c56d905fcbb9c450fb59200c2243e91b310e3c805b7523cb92aa2f06','78076da72bd7c7d48261a87d92858593c1e67a5f04107071a84a31c8d56053df'],
+ ['0ce93341ec8b38dcd4c7bd14c0c7c8f84c9297d8b1f184bd769e228421ed976d','e02384cf84ec5dd44c90f5a69cb4906e0c717c2176e78ccbf40551e8549dd935'],
+] as const;
+const retiredMask=['000111','000100','000111','111101','000001','000001','000011'];
+const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
+
+test('Only the solid ownership contour changes: all prior row and entity bytes, coordinates and sealed render boundaries are preserved',()=>{
+ for(const [i,[whistle,back]] of ([[false,false],[true,false],[true,true]] as const).entries()){
+  const d=makeSnowBowl(whistle,back);expect([d.x,d.y,d.w,d.h]).toEqual([18,-22,6,7]);
+  expect([hash(d.rows.join('\n')),hash(JSON.stringify(d.ents))]).toEqual(previousHashes[i]);
+  const retired:number[][]=[],kept:number[][]=[],crop:number[][]=[];
+  for(let y=0;y<d.h;y++)for(let x=0;x<d.w;x++){
+   if(ownsCell(d,x,y)){kept.push([x,y]);continue;}
+   crop.push([x*CELL_W*TILE,y*CELL_H*TILE,CELL_W*TILE,CELL_H*TILE]);
+   if(retiredMask[y]?.[x]==='1')retired.push([x,y]);
+   // Transparent render cutouts still have entirely solid collision sentinel rows.
+   expect(d.rows.slice(y*CELL_H,(y+1)*CELL_H).every(row=>row.slice(x*CELL_W,(x+1)*CELL_W)==='#'.repeat(CELL_W))).toBe(true);
+  }
+  expect(retired).toHaveLength(14);expect(kept).toEqual([[4,6],[5,6]]);expect(crop).toHaveLength(40);
+  expect(mapAnchor(d)).toEqual([4.5,6.5]);
+  expect(d.rows[102]!.slice(120)).toBe('#'.repeat(60)); // top rim survives the crop
+  expect(d.rows[118]!.slice(120)).toBe('#'.repeat(60)); // bottom rim survives
+  expect(isAuthoredSnowBowl({...d,footprint:retiredMask})).toBe(false);
+  expect(isAuthoredSnowBowl({...d,x:d.x+1})).toBe(false);
+ }
+});
+
+test('All four actual neighboring doorway previews survive, no remaining high Sail/Hook pair in either direction',()=>{
+ const d=makeSnowBowl(true,true),whistle=makeWindWhistle(true,true,true),rear=makeWatchRear(true,true,true,true,true),sail=makeFabricSail(true,true);
+ for(const p of [previewOpenings(d,whistle,3,6),previewOpenings(whistle,d,5,2),previewOpenings(d,rear,6,6),previewOpenings(rear,d,-1,0)]){
+  expect(p).toHaveLength(4);expect(p.every(o=>!o.verticalTravel&&o.gates.join('|')===SNOW_BOWL_GATE)).toBe(true);
+ }
+ expect(previewOpenings(d,sail,-1,3)).toEqual([]);expect(previewOpenings(sail,d,7,3)).toEqual([]);
+ expect(d.rows.slice(57,62).every(row=>row[0]==='#')).toBe(true);
+ expect(sail.rows.slice(57,62).every(row=>row[209]==='#')).toBe(true);
+ expect(ownsCell(d,0,3)).toBe(false);
 });
 
 test('d538/d539 join the exact Whistle cell and preserve true Dark or old boss-list victory plus owned Wings',()=>{

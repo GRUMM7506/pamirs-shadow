@@ -472,8 +472,8 @@ import { ICE_GULLY_ROOM, iceGullyCheckpoint,gullyReliefMounted,gullyReliefDraft 
 import { watchGullyPasses, watchGullyRule } from '../world/watch-gully-seam';
 import { WATCH_BOARD_ROOM, watchBoardCheckpoint } from '../world/expedition-watch-board';
 import { TURN_PLATFORM_ROOM, turnPlatformCheckpoint } from '../world/expedition-turn-platform';
-import { SNOW_BOWL_ROOM, snowBowlCheckpoint } from '../world/expedition-snow-bowl';
-import { WATCH_REAR_ROOM, watchRearCheckpoint, watchRearAscentClear } from '../world/expedition-watch-rear';
+import { SNOW_BOWL_ROOM, isAuthoredSnowBowl, snowBowlCheckpoint } from '../world/expedition-snow-bowl';
+import { WATCH_REAR_ROOM, isAuthoredWatchRear, watchRearCheckpoint, watchRearAscentClear } from '../world/expedition-watch-rear';
 import {observatoryBeaconCheckpoint} from '../world/expedition-observatory-beacon';
 import {OBSERVATORY_BEACON_ROOM,observatoryBackReady,WATCH_REAR_BEACON_ARRIVAL} from '../world/observatory-beacon-route';
 import { isAuthoredWindWhistle, WIND_WHISTLE_ROOM, windWhistleCheckpoint, windWhistleWind } from '../world/expedition-wind-whistle';
@@ -490,7 +490,7 @@ import { FANN_AIR_ROOM, airCheckpoint } from '../world/expedition-fann-air';
 import { FANN_DRAIN_ROOM, drainCheckpoint, isAuthoredFannDrain } from '../world/fann-drain';
 import { FANN_SIPHON_ROOM, isAuthoredFannSiphon, siphonCheckpoint } from '../world/fann-siphon';
 import { FANN_BELLOWS_ROOM, bellowsCheckpoint } from '../world/fann-bellows';
-import { FANN_SALT_LIFT_ROOM, saltLiftCheckpoint } from '../world/fann-salt-lift';
+import { FANN_SALT_LIFT_ROOM, isTrimmedFannSaltLift, saltLiftCheckpoint } from '../world/fann-salt-lift';
 import { FANN_SCALE_ROOM, scaleCheckpoint } from '../world/fann-scale';
 import { WATER_GAUGE_ROOM, waterGaugeCheckpoint } from '../world/expedition-water-gauge';
 import { WATERLINE_ROCK_ROOM, waterlineRockCheckpoint } from '../world/expedition-waterline-rock';
@@ -504,7 +504,7 @@ import { ORDINARY_LADDER_ROOM,ladderDropOnly,ordinaryLadderCheckpoint } from '..
 import { LAKE_THREADS_ROOM, threadsCheckpoint } from '../world/expedition-lake-threads';
 import { BROKEN_SPUR_ROOM, brokenSpurCheckpoint, isAuthoredBrokenSpur, spurGust } from '../world/expedition-broken-spur';
 import { FANN_BUCKET_ROOM, bucketCheckpoint } from '../world/fann-bucket';
-import { FANN_DARK_ROOM, darkCheckpoint, darkWon, isAuthoredFannDark } from '../world/fann-dark';
+import { FANN_DARK_ROOM, darkCheckpoint, darkMemoryAmbient, darkMemoryMounted, darkWon, isAuthoredFannDark } from '../world/fann-dark';
 import { FANN_WELL_ROOM, isAuthoredFannWell, wellCheckpoint } from '../world/fann-well';
 import { FANN_ECHO_ROOM, echoCheckpoint, isAuthoredFannEcho } from '../world/fann-echo';
 import { FANN_GALLERY_ROOM, galleryCheckpoint, isAuthoredFannGallery } from '../world/fann-gallery';
@@ -666,7 +666,10 @@ const BAKED = new ByteBudgetCache<string, RoomLayers>('room-layers',
 function bakeCached(def: RoomDef, map: Tilemap, back: Uint8Array | null, seed: number, scenery: ScenePlan | null, rush=false): RoomLayers {
   const { id, zone, sceneryDensity } = def;
   const wetSpikeVisuals = expedition && !atlas && !rush && hasExpeditionSubmergedSpikes(def);
-  const showVoid = expedition && !atlas && isAuthoredCrystal(def);
+  // Exact authored trims retain solid collision sentinels outside ownership.
+  // Preserve Crystal's historical scope, and never crop these in Rush/Classic.
+  const showVoid = expedition && ((!atlas && isAuthoredCrystal(def)) || (!rush &&
+    (isAuthoredSnowBowl(def) || isAuthoredWatchRear(def) || isTrimmedFannSaltLift(def))));
   const quietVeil=expedition&&!atlas&&!rush&&id===FANN_ROOTS_ROOM&&underDropSeamKey(def,getRoom(UNDER_DROP_ROOM))
     ?ROOTS_DROP_FACE:undefined;
   const masonsVeils=expedition&&!atlas&&!rush?masonsTreadVeils(def):undefined;
@@ -688,7 +691,7 @@ function bakeCached(def: RoomDef, map: Tilemap, back: Uint8Array | null, seed: n
   if (!(expedition && (isAuthoredFannAscent(def) || isAuthoredFannGallery(def) || (!atlas && (isAuthoredFannEcho(def) || isAuthoredFannWell(def) || isAuthoredFannDark(def) || isAuthoredFannDrain(def)))))) paintFannMine(layers, id, map);
   if (showVoid && def.footprint) {
     // The atlas void is collision-solid to keep falls from leaking into
-    // unowned cells. In this authored room only, don't paint those sentinels
+    // unowned cells. In these exact authored rooms, don't paint those sentinels
     // as a wall. Trim the existing cached layers (no additional canvas).
     for (const layer of [layers.back, layers.front, layers.fake]) {
       const context = layer?.getContext('2d');
@@ -4326,6 +4329,10 @@ export class Play implements Scene, PlayerHost {
     // свет
     renderProfile.mark('lighting');
     const L = this.lightLayer;
+    // Only the newly freed east gallery changes ambient rendering. Keep
+    // original boss combat, Echo corridor and all resource logic intact.
+    if(expedition&&!atlas&&!this.rush&&this.def.id===FANN_DARK_ROOM&&darkMemoryMounted(this.def))
+      L.darkness=darkMemoryAmbient(Math.min(.86,this.def.dark??this.zone.dark),this.player.cx,this.save.flags,this.save.bosses,this.lockedDoors);
     L.begin();
     const p = this.player;
     const pr = this.lighting ? this.lightRadius() : this.has('light') ? 62 : 52;

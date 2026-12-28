@@ -201,7 +201,13 @@ test('a historic Dark-only win still leaves the actual new roof locked while wes
   for(const f of [8,5])jump(j,104.4,f);
   j.tick(2);j.tick(32,'jump');j.tick(20);
   expect(j.p.def.id,j.status()).toBe(dark);
-  expect(j.p.ents.filter(e=>e instanceof Gate).map(e=>e.solid.active)).toEqual([false,false,false,true]);
+  // A historic list-only win opens the new internal memorial, but never the
+  // unanswered Echo roof. Assert every mounted gate by position and receipt,
+  // not a count-only prefix that could silently accept the wrong shutter.
+  expect(j.p.ents.filter(e=>e instanceof Gate).map(e=>[e.x/TILE,e.flag,e.solid.active])).toEqual([
+    [1,FANN_ECHO_FLAG,false],[20,'boss:dark',false],[61,'boss:dark',false],
+    [103,GLOW_ECHO_ONLY,true],[108,'all:boss:dark',false],
+  ]);
   for(const f of [8,11])drop(j,f);
   align(j,90.55);jump(j,86.25,9);align(j,77.15);
   j.until(()=>j.p.def.id==='k_root',600,'left');

@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
 import { T } from '../src/engine/tilemap';
 import { roots, ROOTS_LAYOUT as R } from '../src/world/expedition-roots';
-import { fannDark as dark, DARK_LAYOUT as D } from '../src/world/expedition-fann-dark';
-import { DARK_ARENA as A, FANN_DARK_MASK, isAuthoredFannDark } from '../src/world/fann-dark';
+import { fannDark as dark, makeFannDark, DARK_LAYOUT as D } from '../src/world/expedition-fann-dark';
+import { DARK_ARENA as A, DARK_MEMORY, DARK_MEMORY_GATE, FANN_DARK_MASK, darkMemoryMounted, isAuthoredFannDark } from '../src/world/fann-dark';
+import { makeGlowGrotto } from '../src/world/expedition-glow';
 import { GLOW_ECHO_ONLY } from '../src/world/glow-canonical';
 import { FANN_ECHO_FLAG } from '../src/world/fann-echo';
 import { previewOpenings } from '../src/world/preview-passages';
@@ -22,6 +23,12 @@ test('both seam faces share an Echo-gated opening while only the authentic Glow 
     expect(map.get(dx, y)).toBe(T.EMPTY);
     expect(rootMap.get(rx, y + rt - dt)).toBe(T.EMPTY);
   }
+  // The roof's reciprocal face is the same as before the archive existed.
+  const glow=makeGlowGrotto(true),oldDark=makeFannDark(false);
+  expect(previewOpenings(dark,glow,3,-1)).toEqual(previewOpenings(oldDark,glow,3,-1));
+  expect(previewOpenings(glow,dark,0,3)).toEqual(previewOpenings(glow,oldDark,0,3));
+  expect(previewOpenings(dark,glow,3,-1)).toHaveLength(3);
+  expect(previewOpenings(glow,dark,0,3)).toHaveLength(3);
   expect(map.get(dx, df)).toBe(T.SOLID);
   expect(rootMap.get(rx, rb + 1)).toBe(T.SOLID);
 
@@ -36,7 +43,10 @@ test('both seam faces share an Echo-gated opening while only the authentic Glow 
     const y = edge.y + (edge.dx ? j : 0);
     expect(map.get(x, y), `tile ${x},${y}`).toBe((x === dx && y >= dt && y <= db || y===0 && x>=D.glowRoof[0] && x<=D.glowRoof[1]) ? T.EMPTY : T.SOLID);
   }
-  for (let y=1;y<A.floor;y++) expect(map.get(D.massif[0],y)).toBe(T.SOLID);
+  const [mx,mt,mh]=DARK_MEMORY.gate;
+  for (let y=1;y<A.floor;y++) expect(map.get(D.massif[0],y)).toBe(y>=mt&&y<mt+mh ? T.EMPTY : T.SOLID);
+  expect(D.massif[0]).toBe(mx);
+  expect(darkMemoryMounted(dark)).toBe(true);
   for(let x=0;x<=A.shutterRight;x++) for(let y=0;y<A.floor;y++) expect(map.get(x,y)).not.toBe(T.ONEWAY);
   const [gl, gr, gy] = D.glowRoof;
   for (let x = gl; x <= gr; x++) expect(map.get(x, gy)).toBe(T.EMPTY);
@@ -49,6 +59,7 @@ test('spawn, refill, telegraphs and both battle bars share one real spine, witho
     { type: 'gate', x: A.shutterLeft, y: 6, h: 5, flag: 'boss:dark', style: 'bars' },
     { type: 'gate', x: A.shutterRight, y: 6, h: 5, flag: 'boss:dark', style: 'bars' },
     { type: 'gate', x: D.glowRoof[0], y: 1,w:4,h:1,flag:GLOW_ECHO_ONLY,style:'light' },
+    { type: 'gate', x: DARK_MEMORY.gate[0], y: DARK_MEMORY.gate[1], h: DARK_MEMORY.gate[2], flag: DARK_MEMORY_GATE, style: 'stone' },
   ]);
   expect(ents.filter(ent => ent.type === 'boss')).toEqual([
     { type: 'boss', x: D.boss[0], y: D.boss[1], boss: 'dark' },
@@ -69,5 +80,34 @@ test('spawn, refill, telegraphs and both battle bars share one real spine, witho
   for (let x = A.shutterLeft + 1; x < A.shutterRight; x++) {
     expect(map.get(x, A.floor), `arena floor x=${x}`).toBe(T.SOLID);
     expect(map.get(x, A.floor - 1), `only one combat deck x=${x}`).toBe(T.EMPTY);
+  }
+});
+
+test('all four solid atlas cells actually support the new interior, without changing a prior exit or combat tile',()=>{
+  const old=makeFannDark(false);
+  const oldRows=old.rows,newRows=dark.rows;
+  const changed: Record<string,number>={};
+  let air=0,steps=0;
+  for(let y=0;y<oldRows.length;y++)for(let x=0;x<oldRows[y]!.length;x++){
+    const a=oldRows[y]![x],b=newRows[y]![x];
+    if(a===b)continue;
+    expect(a).toBe('#');expect(['.','=']).toContain(b);
+    if(b==='.')air++;else steps++;
+    const key=Math.floor(x/CELL_W)+','+Math.floor(y/CELL_H);
+    changed[key]=(changed[key]??0)+1;
+  }
+  expect(changed).toEqual({'3,0':93,'4,0':229,'5,0':253,'6,0':402,'6,1':364});
+  expect([air,steps]).toEqual([1187,154]);
+  expect(dark.ents?.slice(0,old.ents!.length)).toEqual(old.ents);
+  for(const e of dark.ents!.slice(old.ents!.length+1)) {
+    expect(e.type).toBe('sign');
+    expect(e.afterBoss).toBe('dark');
+    const m=parseRoom(dark).map;
+    expect(m.get(e.x,e.y)).toBe(T.EMPTY);
+    expect([T.SOLID,T.ONEWAY]).toContain(m.get(e.x,e.y+1) as 1|2);
+  }
+  for(const edge of boundaries(old))for(let j=0;j<edge.length;j++){
+    const x=edge.x+(edge.dy?j:0),y=edge.y+(edge.dx?j:0);
+    expect(newRows[y]![x]).toBe(oldRows[y]![x]);
   }
 });

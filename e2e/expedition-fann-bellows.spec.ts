@@ -476,7 +476,8 @@ test('Черпак: настоящий путь из Мехов, посадка 
 });
 
 test('Шахта соляных вёдер: сухой стык Черпака, тормоз, верхний причал и обратный люк',async({page},info)=>{
-  test.setTimeout(120000);
+  // Real cage travel uses many stepped browser frames; keep all gameplay limits unchanged.
+  test.setTimeout(300000);
   const bucket='k_bucket', shaft='k_lift';
   const j=await journey(page,{spawn:bucket});
   // Continuous play from the top dry Bucket deck. Its separate three-bucket ride is exercised by the 045 scenario.
@@ -493,6 +494,16 @@ test('Шахта соляных вёдер: сухой стык Черпака, 
   await j.snap(info,'bucket-upper-live-approach');
   const enter=await j.cross(jump,shaft,55);
   expect(enter.room).toBe(shaft);
+  // Actual room after the legal Bucket crossing, not an isolated atlas start:
+  // the western sentinels remain collision solid but are no longer owned.
+  const contour=await page.evaluate(()=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return {shape:p.def.footprint,sentinel:p.map.get(15,110),rail:p.map.get(100,110),
+      count:(p.def.footprint??[]).join('').split('1').length-1};
+  });
+  expect(contour).toEqual({shape:['000011','000010','011110',...Array(6).fill('000100'),'001100'],
+    sentinel:1,rail:0,count:15});
+  await j.snap(info,'shaft-reclaimed-outline-real-entry');
   const go=async(x:number)=>{
     for(let i=0;i<50;i++){
       const s=await j.read();
@@ -549,7 +560,8 @@ test('Каменные весы: без тормоза верхний сухой
 });
 
 test('Каменные весы: снять настоящий тормоз, доехать до причала, подняться в Весы и вернуться',async({page},info)=>{
-  test.setTimeout(120000);
+  // Real cage travel uses many stepped browser frames; keep all gameplay limits unchanged.
+  test.setTimeout(300000);
   const shaft='k_lift',scale='k_scale';
   const j=await journey(page,{spawn:shaft});
   const go=async(x:number)=>{

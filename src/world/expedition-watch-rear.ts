@@ -8,7 +8,10 @@ import { SNOW_BOWL_GATE, SNOW_BOWL_ROOM, snowBowlCheckpoint } from './expedition
 
 export const WATCH_REAR_ROOM='p_back';
 export const WATCH_REAR_GATE=SNOW_BOWL_GATE;
-export const WATCH_REAR_MASK=['1111','1001','1000','1100','0100','0111','0101','0111','0010','0010'] as const;
+// Four solid eastern contour cells had no terrain path or reciprocal mouth.
+// Keep the 4×10 coordinate envelope, the real Track/Beacon shaft and all
+// existing local collision rows; only the owned silhouette changes.
+export const WATCH_REAR_MASK=['1111','1001','1000','1100','0100','0100','0100','0110','0010','0010'] as const;
 export const WATCH_REAR_LAYOUT={
   bowl:[0,6,10],start:[5,10],turn:[73,76,169],turnCatch:[73,76,167],
   futureTrack:[119,23,27],futureBeacon:[30,108,112],
@@ -19,8 +22,8 @@ export const WATCH_REAR_LAYOUT={
 
 // Each late ring is bolted to the OLD one-way brace on the overlap line.
 export const WATCH_REAR_ASCENT_RINGS=WATCH_REAR_LAYOUT.middle.map(f=>[47,f-1] as const).reverse();
-export function isAuthoredWatchRear(d:Pick<RoomDef,'id'|'w'|'h'|'footprint'>):boolean {
-  return d.id===WATCH_REAR_ROOM&&d.w===4&&d.h===10&&d.footprint?.join('/')===WATCH_REAR_MASK.join('/');
+export function isAuthoredWatchRear(d:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|'footprint'>):boolean {
+  return d.id===WATCH_REAR_ROOM&&d.x===24&&d.y===-16&&d.w===4&&d.h===10&&d.footprint?.join('/')===WATCH_REAR_MASK.join('/');
 }
 
 const REAR_ANCHOR_TYPES=new Set(['anchor','rescueAnchor','returnVane','reliefReturnAnchor','postBasket']);

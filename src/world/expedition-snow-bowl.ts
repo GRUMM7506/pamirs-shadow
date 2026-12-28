@@ -4,16 +4,19 @@ import { CELL_H,CELL_W,type EntDef,type RoomDef } from './room';
 
 export const SNOW_BOWL_ROOM='p_bowl';
 export const SNOW_BOWL_GATE=WIND_WHISTLE_GATE;
-export const SNOW_BOWL_MASK=['000111','000100','000111','111101','000001','000001','000011'] as const;
+// Keep the original 6×7 envelope: local coordinates, old checkpoints and
+// the two physical southern faces must not shift. All 14 retired cells were
+// entirely solid; the high planned Sail/Hook pair was never authored.
+export const SNOW_BOWL_MASK=['000000','000000','000000','000000','000000','000000','000011'] as const;
 export const SNOW_BOWL_LAYOUT={
-  whistle:[120,108,112],back:[179,108,112],hook:[0,57,61],
+  whistle:[120,108,112],back:[179,108,112],
   start:[124,112],launch:[142,113],returnLip:[152,113],
   leftTie:[142,144,116],drift:[142,152,118],rightTie:[150,152,116],
   lookout:[168,113],
 } as const;
 
-export function isAuthoredSnowBowl(r:Pick<RoomDef,'id'|'w'|'h'|'footprint'>):boolean {
-  return r.id===SNOW_BOWL_ROOM&&r.w===6&&r.h===7&&r.footprint?.join('/')===SNOW_BOWL_MASK.join('/');
+export function isAuthoredSnowBowl(r:Pick<RoomDef,'id'|'x'|'y'|'w'|'h'|'footprint'>):boolean {
+  return r.id===SNOW_BOWL_ROOM&&r.x===18&&r.y===-22&&r.w===6&&r.h===7&&r.footprint?.join('/')===SNOW_BOWL_MASK.join('/');
 }
 
 export function snowBowlCheckpoint(save:Parameters<typeof windWhistleCheckpoint>[0]):string {
@@ -28,8 +31,8 @@ const cut:readonly Box[]=[
   [142,102,153,117],[149,103,164,112],[160,105,174,112],
 ];
 function stoneFor(backLink:boolean):Box[] {
-  // The higher folded shelves belong to the later Hook route. The walkable
-  // snow throat stays inside the two southern cells until that pair is real.
+  // Only the existing walkable snow throat owns cells. The rest remains
+  // collision-solid sentinel stone in the original coordinate envelope.
   const air:readonly Box[]=backLink?[...cut,[170,105,178,112]]:cut;
   const stone:Box[]=[];
   for(let y=1;y<7*CELL_H-1;y++){

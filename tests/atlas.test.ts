@@ -4,6 +4,7 @@ import { checkAtlas } from '../src/world/check-atlas';
 import { buildAtlas } from '../src/world/atlas';
 import { EXPEDITION } from '../src/world/expedition';
 import { CAMP_LEDGE_SEAL_FLAG } from '../src/world/pamir-camp-route';
+import { TUGAI_CITY_RETURN_KEYS, tugaiCityLinked } from '../src/world/tugai-city-return';
 import { boundaries, CELL_H, CELL_W, checkRoomShape, ownsCell, type EntDef, type RoomDef } from '../src/world/room';
 import plan from '../src/world/atlas-plan.json';
 
@@ -26,7 +27,7 @@ test('the atlas covers the full plan without editing the story world', () => {
       cells.set(key,r);
     }
   }
-  expect(cells.size).toBe(1644);
+  expect(cells.size).toBe(1617);
   const adjacency = new Map<string,Set<string>>();
   const errors:string[]=[];
   for (const r of atlas) {
@@ -44,10 +45,35 @@ test('the atlas covers the full plan without editing the story world', () => {
   expect(errors.slice(0,15)).toEqual([]);
   // Explicitly deferred authored pairs from the Expedition structural contract.
   // Provisional neighbors still use the planned scaffold, even on these edges.
-  const sealedFuture = new Set(['e685','e686','e689','e690','d544','d545','e659','e660','e663','e664','e679','e680','e661','e662','e869','e870','d027','d360','d338','d343','e867','e868','e645','e646','d592','d593','d458','d459','e699','e700','e653','e654','d186','d347','e681','e682','d297','d299','e673','e674']);
+  const sealedFuture = new Set(['e685','e686','e689','e690','e659','e660','e663','e664','e679','e680','e661','e662','e869','e870','d338','d343','e867','e868','e645','e646','d592','d593','e653','e654','d186','d347','e681','e682','d297','d299','e673','e674']);
   const authored = new Set(EXPEDITION.map(r=>r.id));
   const deferred = new Set<string>(source.edges.filter((e:{id:string;a:string;b:string})=>
     sealedFuture.has(e.id) && authored.has(e.a) && authored.has(e.b)).map((e:{a:string;b:string})=>e.a+'|'+e.b));
+  // The late city return is now a real reciprocal seam, not a deferred edge.
+  const city = EXPEDITION.find(r => r.id === 'c_underpass')!;
+  const edge = EXPEDITION.find(r => r.id === 't_edge')!;
+  expect(tugaiCityLinked(city,edge)).toBe(true);
+  for (const [id,a,b,reverse] of [['d027','c_underpass','t_edge','d360'],['d360','t_edge','c_underpass','d027']]) {
+    expect(source.edges.find((e:{id:string})=>e.id===id)).toMatchObject({a,b,reverse,need:[...TUGAI_CITY_RETURN_KEYS]});
+    expect(deferred.has(a+'|'+b)).toBe(false);
+  }
+  // These two authored flooded-home routes also replaced deferred pairs.
+  const homeStairs=EXPEDITION.find(r=>r.id==='l_home_stairs')!;
+  const lakeDoor=EXPEDITION.find(r=>r.id==='l_door')!;
+  const closet=EXPEDITION.find(r=>r.id==='a_closet')!;
+  for(const [id,a,b,reverse,need] of [
+    ['d458','l_door','l_home_stairs','d459',['design:room','design:west']],
+    ['d459','l_home_stairs','l_door','d458',['design:room','design:west']],
+    ['e699','l_home_stairs','a_closet','e700',['l_home_kitchen_seen','ab:light']],
+    ['e700','a_closet','l_home_stairs','e699',['l_home_kitchen_seen','ab:light']],
+  ] as const){
+    expect(source.edges.find((e:{id:string})=>e.id===id)).toMatchObject({a,b,reverse,need});
+    expect(deferred.has(a+'|'+b)).toBe(false);
+  }
+  expect(homeStairs.ents).toContainEqual({type:'gate',x:0,y:6,w:1,h:5,flag:'all:design:room,design:west',style:'shutter'});
+  expect(lakeDoor.ents).toContainEqual({type:'gate',x:59,y:23,w:1,h:5,flag:'all:design:room,design:west',style:'shutter'});
+  expect(homeStairs.ents).toContainEqual({type:'gate',x:13,y:0,w:4,h:1,flag:'all:l_home_kitchen_seen,ab:light',style:'stone'});
+  expect(closet.ents).toContainEqual({type:'gate',x:43,y:33,w:4,h:1,flag:'all:l_home_kitchen_seen,ab:light',style:'stone'});
   for (const p of plan) {
     const original = source.rooms.find((r: {id:string}) => r.id === p.id);
     expect(original.doors.map((d:{side:string;at:number[];to:string})=>[d.side,...d.at,d.to])).toEqual(p.doors);

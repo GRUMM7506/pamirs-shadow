@@ -1,3 +1,4 @@
+import { DARK_MEMORY, DARK_MEMORY_GATE, darkMemoryMounted, darkWon, isAuthoredFannDark } from '../../world/fann-dark';
 import { TUGAI_CITY_RETURN_GATE,tugaiCityGateProof } from '../../world/tugai-city-return';
 import {neonEndGateProof,neonEndGateFace} from '../../story/expedition-neon-end-route';
 import {RIM_NEON_END_GATE,RIM_NEON_END_ROOM} from '../../world/neon-rim-end-route';
@@ -584,6 +585,10 @@ export function gateOpen(p: Play, flag: string, at?:readonly [number,number]): b
       (isAuthoredTurnPlatform(p.def)||isAuthoredPamirScree(p.def)||isAuthoredPostBasket(p.def)))return pamirScreeUnlocked(p.save);
   if(flag===OBSERVATORY_PEAK_GATE&&expedition&&!atlas&&p.def&&
       (isAuthoredPamirPeak(p.def)||isAuthoredObservatory(p.def)||isAuthoredPamirCamp(p.def)))return pamirLeopardWon(p.save);
+  if(flag===DARK_MEMORY_GATE&&expedition&&!atlas&&!p.rush&&p.def&&isAuthoredFannDark(p.def)){
+    const [x,y]=DARK_MEMORY.gate;
+    return darkMemoryMounted(p.def)&&(!at||at[0]===x&&at[1]===y)&&!p.lockedDoors&&darkWon(p.save.flags,p.save.bosses);
+  }
   if(flag==='all:boss:albasty'&&expedition&&!atlas&&!p.rush&&isAuthoredTugaiHeart(p.def))return tugaiAlbastyWon(p.save);
   if(flag==='all:boss:khurshed'&&expedition&&!atlas&&!p.rush&&p.def&&isAuthoredAshtFold(p.def))return ashtFoldKhurshedWon(p.save);
   if(flag==='all:boss:boar'&&expedition&&!atlas&&!p.rush&&isAuthoredTugaiDen(p.def))return tugaiBoarWon(p.save);
