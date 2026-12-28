@@ -28,25 +28,25 @@ const scenes:Record<'offer'|'return'|'done',Row[]>={
   offer:[
     ['rafik','Алло. Я дома, ещё в куртке. А приложение пищит: рейтинг падает. На Ночной двор оно даёт четыре минуты. Будто от турникета сплошная дорожка.',
       'Ало. Ман дар хонаам, ҳанӯз бо куртка. Барнома бонг мезанад: рейтингам меафтад. То Ҳавлии шабона чор дақиқа медиҳад. Гӯё аз турникет роҳи ҳамвор бошад.',
-      'Hello. I’m home, still in my jacket. The app keeps beeping: my rating’s dropping. It allows four minutes to the Night Yard. As if there’s a clear path from the turnstile.'],
-    ['hero','Там же яма.','Он ҷо чоҳ аст-ку.','There’s a pit there.'],
+      'Hello. I\'m home, still in my jacket. The app keeps beeping: my rating\'s dropping. It allows four minutes to the Night Yard. As if there\'s a clear path from the turnstile.'],
+    ['hero','Там же яма.','Он ҷо чоҳ аст-ку.','There\'s a pit there.'],
     ['rafik','Я её один раз перепрыгнул. С тех пор так считают всем. Опоздал курьер, а виноват адрес.',
       'Ман як бор аз болояш ҷаҳидам. Аз ҳамон вақт барои ҳама ҳамин хел ҳисоб мекунанд. Қосид дер мекунад, гуноҳ ба гардани суроға.',
-      'I jumped it once. Now everyone gets timed that way. The courier’s late and the address takes the blame.'],
+      'I jumped it once. Now everyone gets timed that way. The courier\'s late and the address takes the blame.'],
     ['rafik','Глянь, что записано на ленте за ямой. А потом прокати измерительное колесо до грузового лифта. Шагом, как люди ходят. Мне нужны цифры, а не звёздочка.',
       'Бин, ки дар навори паси чоҳ чӣ навиштаанд. Баъд чархи ченкуниро то лифти боркаш ғелон. Қадамзанон, чӣ хеле ки одамон мераванд. Ба ман рақам лозим, на ситорача.',
-      'See what’s on the tape across the pit. Then roll the measuring wheel to the freight lift. Walk it, the way people do. I need numbers, not a star.'],
+      'See what\'s on the tape across the pit. Then roll the measuring wheel to the freight lift. Walk it, the way people do. I need numbers, not a star.'],
   ],
   return:[
     ['hero','На ленте написано «преград нет». А колесо прошло двадцать восемь метров ровного пола, до самого лифта. Кнопка горит.',
       'Дар навор «монеа нест» навиштаанд. Чарх бошад, бисту ҳашт метр рӯи фарши ҳамвор то худи лифт рафт. Тугмааш фурӯзон аст.',
-      'The tape says "no obstacles". The wheel covered twenty-eight metres of level floor, right up to the lift. The button’s lit.'],
+      'The tape says "no obstacles". The wheel covered twenty-eight metres of level floor, right up to the lift. The button\'s lit.'],
     ['rafik','Лифт… А я вчера просил Нилу выйти к лестнице. Нажму там «вручено», и пятёрка моя. Она говорит: «Рафик, я на коляске».',
       'Лифт… Ман бошам, дирӯз аз Нила хоҳиш кардам, ки ба назди зина барояд. Он ҷо «супорида шуд»-ро пахш мекунам ва панҷ ситора аз ман. Гуфт: «Рафик, ман дар аробачаам».',
-      'A lift… Yesterday I asked Nila to come out to the stairs. I’d tap "delivered" there and get my five stars. She said, "Rafik, I’m in a wheelchair."'],
+      'A lift… Yesterday I asked Nila to come out to the stairs. I\'d tap "delivered" there and get my five stars. She said, "Rafik, I\'m in a wheelchair."'],
     ['rafik','Три раза стирал черновик. Теперь отправлю: «Ошибся я, а не адрес». И подпишусь.',
       'Се бор сиёҳнависро пок кардам. Акнун мефиристам: «Ман хато кардам, на суроға». Ва имзо мегузорам.',
-      'I’ve deleted the draft three times. Now I’m sending it: "The mistake was mine, not the address." And I’m signing it.'],
+      'I\'ve deleted the draft three times. Now I\'m sending it: "The mistake was mine, not the address." And I\'m signing it.'],
     ['rafik','Срок пусть пересчитают по твоим метрам. А звёздочку могут не возвращать.',
       'Вақтро аз рӯи метрҳои ту ҳисоб кунанд. Ситорачаро барнагардонанд ҳам, майлаш.',
       'Let them set the time by your metres. They can keep the star.'],
@@ -60,11 +60,11 @@ const scenes:Record<'offer'|'return'|'done',Row[]>={
 const met:Row[]=[
   ['rafik','Видел щит в Ночном дворе? Там моя фамилия. Под ошибкой, крупно.',
     'Лавҳаи Ҳавлии шабонаро дидӣ? Он ҷо насаби ман аст. Зери хато, бо ҳарфи калон.',
-    'Seen the board in the Night Yard? My name’s on it. Right under the mistake, in big letters.'],
+    'Seen the board in the Night Yard? My name\'s on it. Right under the mistake, in big letters.'],
   ['hero','И как тебе?','Хуб, чӣ хел?','How does it feel?'],
   ['rafik','Нила сказала, почерк хороший. А до лифта теперь стрелка. Я сам по ней хожу.',
     'Нила гуфт, хатам хуб аст. То лифт акнун тирча ҳаст. Худам ҳам аз рӯи он мегардам.',
-    'Nila says I’ve got nice handwriting. And there’s an arrow to the lift now. I follow it myself.'],
+    'Nila says I\'ve got nice handwriting. And there\'s an arrow to the lift now. I follow it myself.'],
 ];
 const line=([who,...text]:Row):Line=>({who,text:local(...text),
   speakerName:who==='rafik'?local('Рафик','Рафик','Rafik'):local('Курьер','Қосид','Courier')});
@@ -118,7 +118,7 @@ export function fifthHint(s:SaveData):string{
   const tape=on(s,FIFTH.tape),wheel=on(s,FIFTH.wheel);
   if(tape&&!wheel)return local('У Старого турникета веди измерительное колесо вправо, до лифта. Прыжок и рывок его не толкают.',
     'Дар Турникети кӯҳна чархи ченкуниро ба рост, то лифт бар. Ҷаҳиш ва ҷаҳиши тез онро тела намедиҳанд.',
-    'At the Old Turnstile, walk the measuring wheel right to the lift. Jumps and dashes won’t push it.');
+    'At the Old Turnstile, walk the measuring wheel right to the lift. Jumps and dashes won\'t push it.');
   if(wheel&&!tape)return local('Замер есть. У Старого турникета перепрыгни яму влево и прочитай ленту.',
     'Ченак тайёр. Дар Турникети кӯҳна аз чоҳ ба чап ҷаҳ ва наворро хон.',
     'You have the measurement. At the Old Turnstile, jump left across the pit and read the tape.');

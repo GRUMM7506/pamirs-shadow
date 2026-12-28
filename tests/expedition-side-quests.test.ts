@@ -18,6 +18,12 @@ import {restReading} from '../src/story/expedition-rest';
 import {SPY_ALBUM} from '../src/story/expedition-spy';
 import {STONE,STONE_REWARD,stoneScene,stoneStage} from '../src/story/expedition-stone';
 import {WATERLINE,WATERLINE_REWARD,waterlineLines,waterlineStage} from '../src/story/expedition-waterline';
+import {hasGlyph} from '../src/gfx/font';
+import {GIFT_WORDS,millTalk} from '../src/story/expedition-mill-return';
+import {FIFTH_WORDS,fifthMeeting} from '../src/story/expedition-rating';
+import {STONE_WORDS,stoneAfter} from '../src/story/expedition-stone';
+import {WATERLINE_WORDS} from '../src/story/expedition-waterline';
+import {marketMeasureScene,marketMeasureRoute} from '../src/story/expedition-market';
 import {setLang} from '../src/ui/i18n';
 import {FIFTH_LAYOUT,FIFTH_METRES} from '../src/world/fifth-rating';
 import {MEASURE} from '../src/world/market-measure';
@@ -302,6 +308,40 @@ test('journal and scenes are complete in three languages and reading them never 
   }
   expect(seen.size).toBe(36);
   expect(s).toEqual(before);
+});
+
+test('the game font can draw every character of these stories; nothing turns into a question mark',()=>{
+  const missing=new Set<string>();
+  const check=(text:string)=>{for(const ch of text)if(ch!=='\n'&&!hasGlyph(ch))missing.add(ch);};
+  for(const lang of LANGS){
+    setLang(lang);
+    for(const stage of ['offer','return','done'] as const)for(const l of fifthScene(stage))check(l.text);
+    for(const stage of ['offer','return'] as const)for(const l of stoneScene(stage))check(l.text);
+    check(stoneAfter().text);
+    for(const beat of ['offer','return','waiting','after'] as const)for(const [,t] of waterlineLines(beat,lang))check(t);
+    for(const [,t] of fifthMeeting(lang))check(t);
+    for(const id of ['q_mill_return','q_mill_after'])for(const [,t] of millTalk(id,lang)??[])check(t);
+    const s=stoneSlot();s.flags[STONE.quest]=1;
+    for(const l of restReading(s,lang).slice(2))check(l.text);
+    s.flags[CLAY_IMPRINT]=1;s.flags[ASH_POTTER_MARK]=1;
+    for(const l of restReading(s,lang).slice(2))check(l.text);
+    for(const stage of ['no-light','offer','return','done'] as const)for(const l of marketMeasureScene(stage,true))check(l.text);
+    for(const say of Object.values(marketMeasureRoute))check(say());
+    for(const say of [FIFTH_WORDS.phone,FIFTH_WORDS.tape,FIFTH_WORDS.board,FIFTH_WORDS.push,FIFTH_WORDS.sign,FIFTH_WORDS.busy,FIFTH_WORDS.noOrder,
+      FIFTH_WORDS.took,FIFTH_WORDS.read,FIFTH_WORDS.reread,FIFTH_WORDS.rolled,FIFTH_WORDS.returned,FIFTH_WORDS.correction,
+      STONE_WORDS.look,STONE_WORDS.name,STONE_WORDS.stamped,STONE_WORDS.unread,STONE_WORDS.right,STONE_WORDS.taken,STONE_WORDS.empty,
+      STONE_WORDS.took,STONE_WORDS.named,STONE_WORDS.returned,WATERLINE_WORDS.hold,WATERLINE_WORDS.release,WATERLINE_WORDS.low,
+      WATERLINE_WORDS.high,WATERLINE_WORDS.both,WATERLINE_WORDS.read,WATERLINE_WORDS.post])check(say());
+    for(const mark of ['cord','palms'] as const)check(STONE_WORDS.wrong(mark));
+    for(const side of ['west','east'] as const)check(WATERLINE_WORDS.first(side));
+    check(GIFT_WORDS[lang].coins(7)+GIFT_WORDS[lang].fed+GIFT_WORDS[lang].taken+GIFT_WORDS[lang].done);
+    for(const q of EXPEDITION_SIDE_JOURNAL)for(const flagsOn of [{},{[FIFTH.tape]:1,[WATERLINE.west]:1,[CLAY_IMPRINT]:1},
+      {[FIFTH.wheel]:1,[WATERLINE.east]:1,[CLAY_IMPRINT]:1,[ASH_POTTER_MARK]:1},{[WATERLINE.west]:1,[WATERLINE.east]:1,[STONE.name]:1,[CLAY_IMPRINT]:1,[ASH_POTTER_MARK]:1}]){
+      const n=newSave();Object.assign(n.flags,flags(...LINE_FOUR),flagsOn);
+      check(q.name+q.after+q.reward+q.hint(n));
+    }
+  }
+  expect([...missing]).toEqual([]);
 });
 
 test('Halim finishes the Last Milling in the language of the player, and the card uses the journal title',()=>{

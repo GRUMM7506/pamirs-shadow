@@ -28,37 +28,37 @@ const scenes:Record<'offer'|'return'|'waiting'|'after',Row[]>={
   offer:[
     ['sitora','Новые сваи ставят на два локтя ниже старых. Говорят, вода сюда не доходила. Мол, тебе семь лет было, померещилось.',
       'Сутунҳои навро ду оринҷ пасттар аз кӯҳнаҳо мезананд. Мегӯянд, об то ин ҷо нарасида буд. Гӯё ту ҳафтсола будӣ, ба чашмат намудааст.',
-      'They’re setting the new piles two cubits lower than the old ones. They say the water never came this high. You were seven, they say, you imagined it.'],
+      'They\'re setting the new piles two cubits lower than the old ones. They say the water never came this high. You were seven, they say, you imagined it.'],
     ['hero','А докуда она дошла?','Пас то куҷо расида буд?','How high did it come?'],
     ['sitora','Вот дощечка с моей зарубкой. На Камне с ватерлинией есть тёмная полоса. Приложи с обоих берегов. Если вровень, это вода. Трещина вровень не ляжет.',
       'Ана тахтача бо нишони ман. Дар Санги хати об рахи тира ҳаст. Аз ҳар ду соҳил бимон. Агар баробар бошад, ин об аст. Тарқиш баробар намешавад.',
-      'Here’s a board with my notch in it. There’s a dark line on Waterline Rock. Hold it up on both banks. If it’s level, that was water. A crack wouldn’t be.'],
+      'Here\'s a board with my notch in it. There\'s a dark line on Waterline Rock. Hold it up on both banks. If it\'s level, that was water. A crack wouldn\'t be.'],
     ['sitora','И в мой глазок загляни, что над пляжем. Там наша стена уходит под воду. Сама я смотреть боюсь.',
       'Ба дурбини ман ҳам нигар, болои соҳил. Он ҷо девори мо зери об меравад. Худам нигоҳ кардан метарсам.',
-      'And look through my lens above the beach. You can see our wall going under. I’m afraid to look myself.'],
+      'And look through my lens above the beach. You can see our wall going under. I\'m afraid to look myself.'],
   ],
   return:[
     ['hero','На обоих берегах вровень. И в глазке стена уходит под воду от той же черты.',
       'Дар ҳар ду соҳил баробар аст. Дар дурбин ҳам девор аз ҳамон хат зери об меравад.',
-      'It’s level on both banks. And in the lens the wall goes under at that same line.'],
-    ['sitora','Значит, не померещилось.','Пас, ба чашмам нанамудааст.','So I didn’t imagine it.'],
+      'It\'s level on both banks. And in the lens the wall goes under at that same line.'],
+    ['sitora','Значит, не померещилось.','Пас, ба чашмам нанамудааст.','So I didn\'t imagine it.'],
     ['hero','Прибить дощечку к свае? Что написать?','Тахтачаро ба сутун занам? Чӣ нависам?','Shall I nail the board to the pile? What should it say?'],
     ['sitora','Две черты. Внизу «сегодня». А наверху… Не «беда». Напиши: «Досюда нас поднимали на руках».',
       'Ду хат. Дар поён «имрӯз». Дар боло бошад… На «фалокат». Навис: «То ин ҷо моро дастбардор карда буданд».',
       'Two lines. "Today" at the bottom. And at the top… Not "disaster". Write, "They held us up this high."'],
     ['sitora','Пусть сваи по верхней меряют. И дети пусть меряются. Держи, это с причального сбора. Я расписалась.',
       'Сутунҳоро аз рӯи хати боло чен кунанд. Кӯдакон ҳам қад чен кунанд. Гир, ин аз пули бандар аст. Ман имзо кардам.',
-      'Let them measure the piles by the top line. The children can measure themselves too. Take this, it’s from the mooring fees. I signed for it.'],
+      'Let them measure the piles by the top line. The children can measure themselves too. Take this, it\'s from the mooring fees. I signed for it.'],
   ],
   waiting:[
     ['sitora','Дощечка при тебе? Не спеши. Полоса столько лет ждала.',
       'Тахтача бо туст? Шитоб накун. Он хат ин қадар сол интизор шуд.',
-      'Got the board with you? Don’t rush. That line has waited all these years.'],
+      'Got the board with you? Don\'t rush. That line has waited all these years.'],
   ],
   after:[
     ['sitora','Вчера мальчишка встал у сваи на цыпочки. До верхней черты не достал. И хорошо.',
       'Дирӯз писарбачае назди сутун рӯи нӯги по истод. То хати боло нарасид. Ва хуб шуд.',
-      'A boy stood on tiptoe by the pile yesterday. He couldn’t reach the top line. Good.'],
+      'A boy stood on tiptoe by the pile yesterday. He couldn\'t reach the top line. Good.'],
   ],
 };
 const column=(lang:Lang)=>lang==='tg'?2:lang==='en'?3:1;
@@ -99,7 +99,7 @@ export function waterlineHint(s:Pick<SaveData,'flags'>):string{
   const west=on(s,WATERLINE.west),east=on(s,WATERLINE.east);
   if(!west&&!east)return local('Подними дощечку к тёмной полосе на Камне с ватерлинией. Он за Сломанным гребнем, к западу от Верхней пристани.',
     'Тахтачаро то рахи тираи Санги хати об бардор. Он паси Теғаи шикаста, ғарбтар аз бандари боло аст.',
-    'Raise the board to the dark line at Waterline Rock. It’s beyond the Broken Spur, west of the Upper Pier.');
+    'Raise the board to the dark line at Waterline Rock. It\'s beyond the Broken Spur, west of the Upper Pier.');
   if(!west)return local('Дальний берег отмечен. Нырни под сводом и проверь полосу с западной стороны Камня.',
     'Соҳили дур қайд шуд. Зери тоқ ғӯта зан ва рахро аз тарафи ғарбии Санг бисанҷ.',
     'The far bank is marked. Dive under the arch and check the line on the west side of the Rock.');
@@ -108,7 +108,7 @@ export function waterlineHint(s:Pick<SaveData,'flags'>):string{
     'This bank is marked. Dive under the arch and check the line on the east side of the Rock.');
   if(!spyAlbumKnown(s.flags))return local('Полоса вровень. Сними стену дома через Глазок Ситоры, под Козырьком берега, к востоку от Верхней пристани.',
     'Рах баробар аст. Девори хонаро аз Дурбини Ситора, зери Рафи соҳил, дар шарқи Бандари боло, акс гир.',
-    'The line is level. Photograph the house wall through Sitora’s Lens, below the Beach Overlook, east of the Upper Pier.');
+    'The line is level. Photograph the house wall through Sitora\'s Lens, below the Beach Overlook, east of the Upper Pier.');
   return local('Оба берега и глазок показывают одно. Вернись к Ситоре на Пирс.',
     'Ҳар ду соҳил ва дурбин якро нишон медиҳанд. Ба назди Ситора ба Бандар баргард.',
     'Both banks and the lens agree. Return to Sitora at the Pier.');

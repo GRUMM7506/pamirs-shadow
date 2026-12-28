@@ -14,13 +14,13 @@ const story:Record<string,Partial<Record<Lang,Talk>>>={
       ['halim','Нони аввалро ҳамин ҷо мемонам. Шояд сари роҳ дарояд. Ҳамин тавр, бе сабаб.'],
     ],
     en:[
-      ['hero','The grain’s dry. There are two names on the sack. On the second handle the paint has worn right off.'],
-      ['halim','Yusuf. My son. He’s studying in Dushanbe. I told him to come back, the mill’s yours anyway. Never asked if he wanted it.'],
+      ['hero','The grain\'s dry. There are two names on the sack. On the second handle the paint has worn right off.'],
+      ['halim','Yusuf. My son. He\'s studying in Dushanbe. I told him to come back, the mill\'s yours anyway. Never asked if he wanted it.'],
       ['hero','But you kept his name on it?'],
-      ['halim','I thought he’d come, see it and stay. I did both our jobs meanwhile. So the wheel decided it had had enough.'],
+      ['halim','I thought he\'d come, see it and stay. I did both our jobs meanwhile. So the wheel decided it had had enough.'],
       ['hero','Where should the flour go?'],
-      ['halim','To the people by the bridge. No charge. And I’ll call my son myself. I’ll ask how he is. Not when he’s coming back.'],
-      ['halim','I’ll leave the first loaf here. In case he drops by. No reason.'],
+      ['halim','To the people by the bridge. No charge. And I\'ll call my son myself. I\'ll ask how he is. Not when he\'s coming back.'],
+      ['halim','I\'ll leave the first loaf here. In case he drops by. No reason.'],
     ],
   },
   q_mill_after:{
@@ -29,8 +29,8 @@ const story:Record<string,Partial<Record<Lang,Talk>>>={
       ['halim','Пагоҳ меояд. Моторро меорад. Майлаш, биёрад.'],
     ],
     en:[
-      ['halim','I got through. First we argued about the motor. Then he asked if I’d eaten.'],
-      ['halim','He’s coming tomorrow. He’s bringing the motor. Fine, let him bring it.'],
+      ['halim','I got through. First we argued about the motor. Then he asked if I\'d eaten.'],
+      ['halim','He\'s coming tomorrow. He\'s bringing the motor. Fine, let him bring it.'],
     ],
   },
 };

@@ -398,11 +398,11 @@ export const EXPEDITION_SIDE_JOURNAL:QuestDef[]=[
   },
   {
     id:'stone',giver:'zarrina',known:s=>!atlas&&flag(s,STONE.quest)>0,done:s=>!atlas&&finished(s,'stone'),
-    get name(){return local('Клеймо мастера','Нишони усто','The Maker’s Mark');},
+    get name(){return local('Клеймо мастера','Нишони усто','The Maker\'s Mark');},
     progress:stoneProgress,hint:stoneHint,
     get after(){return local('На общей чаше имя Мехрдода. Она стоит у Заррины с водой для тех, кто с дороги.',
       'Дар косаи умумӣ номи Меҳрдод аст. Он назди Заррина бо об барои роҳгузарон меистад.',
-      'The shared bowl bears Mehrdod’s name. Zarrina keeps it full of water for travelers.');},
+      'The shared bowl bears Mehrdod\'s name. Zarrina keeps it full of water for travelers.');},
     get reward(){return local(STONE_REWARD+' монет и подпись на чаше',STONE_REWARD+' танга ва имзо дар коса',STONE_REWARD+' coins and a name on the bowl');},
   },
   {

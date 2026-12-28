@@ -42,7 +42,7 @@ export const measurePinEarly = () => local(
 export const measurePinNoPogo = () => local(
   'На клине вмятины сверху.', 'Болои фонак нишони зарба дорад.', 'There are strike marks on top of the wedge.');
 export const measurePinSide = () => local(
-  'Сбоку клин не поддаётся.', 'Фонак аз паҳлӯ намеҷунбад.', 'The wedge won’t move from the side.');
+  'Сбоку клин не поддаётся.', 'Фонак аз паҳлӯ намеҷунбад.', 'The wedge won\'t move from the side.');
 export const measurePinHelp = () => local(
   'Ударь по клину сверху: {down} + {attack}.', 'Ба фонак аз боло бизан: {down} + {attack}.',
   'Strike the wedge from above: {down} + {attack}.');
@@ -123,19 +123,19 @@ export function marketMeasureScene(stage: 'done' | 'return' | 'no-light' | 'offe
     'no-light': [
       ['zarrina', 'Под балкой не видно меток. Вернись с чароғом, тогда дам тебе рыночную гирю.',
         'Зери болор аломатҳо наменамоянд. Бо чароғ баргард, он гоҳ санги бозорро медиҳам.',
-        'You can’t see the marks under the beam. Come back with your charog and I’ll lend you the market weight.'],
+        'You can\'t see the marks under the beam. Come back with your charog and I\'ll lend you the market weight.'],
     ],
     offer: [
       ['zarrina', 'Вчера старик вернул полпокупки. Сказал, что учитель его обвесил. Только учителя уже месяц нет. За весами стояла я.',
         'Дирӯз пирамард ними харидашро баргардонд. Гуфт, ки устод кам баркашидааст. Аммо устод як моҳ боз нест. Ман баркашида будам.',
-        'An old man brought half his purchase back yesterday. Said my teacher shorted him. My teacher’s been away a month. I was at the scales.'],
+        'An old man brought half his purchase back yesterday. Said my teacher shorted him. My teacher\'s been away a month. I was at the scales.'],
       ['hero', 'Может, гиря чужая?', 'Шояд санги тарозу аз они каси дигар аст?', 'Could it be the wrong weight?'],
       ['zarrina', workshopBuilt ? 'Вот наш эталон. Одной гирей проверь обе чаши. Мастерская слева от дневного окна.'
         : 'Вот наш эталон. Одной гирей проверь обе чаши, когда откроют мастерскую. Я подожду старика здесь.',
         workshopBuilt ? 'Ин меъёри мост. Ҳар ду палларо бо як санг бисанҷ. Коргоҳ аз чапи равзана аст.'
           : 'Ин меъёри мост. Вақте коргоҳ кушода шуд, ҳар ду палларо бо як санг бисанҷ. Ман пирамардро ҳамин ҷо интизор мешавам.',
-        workshopBuilt ? 'Here’s our standard. Test both pans with this one weight. The workshop is left of the daylight window.'
-          : 'Here’s our standard. Test both pans with this one weight when the workshop opens. I’ll wait for the old man here.'],
+        workshopBuilt ? 'Here\'s our standard. Test both pans with this one weight. The workshop is left of the daylight window.'
+          : 'Here\'s our standard. Test both pans with this one weight when the workshop opens. I\'ll wait for the old man here.'],
     ],
     return: [
       ['hero', 'Обе чаши проверил. Гиря верная. Как выбил клин под балкой, стрелка встала посередине.',
@@ -143,15 +143,15 @@ export function marketMeasureScene(stage: 'done' | 'return' | 'no-light' | 'offe
         'I tested both pans. The weight is right. Once I knocked the wedge out, the needle returned to the middle.'],
       ['zarrina', 'Клин мой. За мной стояла очередь, балка качалась. Я хотела её унять. Не заметила, что теперь она кренится и пустая.',
         'Фонак аз ман буд. Навбат дароз, болор меҷунбид. Хостам онро боздорам. Нафаҳмидам, ки он ҳатто холӣ ба як тараф моил аст.',
-        'That was my wedge. There was a queue and the beam kept swinging. I wanted it still. I didn’t see it was tilted even empty.'],
+        'That was my wedge. There was a queue and the beam kept swinging. I wanted it still. I didn\'t see it was tilted even empty.'],
       ['zarrina', 'Оставлю эталон на прилавке. Рядом напишу своё имя. Если весы снова соврут, пусть скажут мне.',
         'Меъёрро рӯи пештахта мемонам. Номамро ҳам менависам. Агар тарозу боз хато кунад, бигзор ба ман гӯянд.',
-        'I’ll leave the standard on the stall, with my name beside it. If the scales lie again, they can tell me.'],
+        'I\'ll leave the standard on the stall, with my name beside it. If the scales lie again, they can tell me.'],
     ],
     done: [
       ['zarrina', 'Вот эталон. Переложи его из чаши в чашу. Теперь не нужно верить мне на слово.',
         'Ана меъёр. Онро аз як палла ба паллаи дигар гузор. Акнун ба сухани ман бовар кардан шарт нест.',
-        'Here’s the standard. Move it from one pan to the other. You don’t have to take my word for it anymore.'],
+        'Here\'s the standard. Move it from one pan to the other. You don\'t have to take my word for it anymore.'],
     ],
   };
   return scenes[stage].map(line);
