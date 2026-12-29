@@ -31,7 +31,7 @@ const baseTabs={
 } as const;
 const alphabet:Record<number,{char:string;w:number}>={};let atlasWidth=8;for(const char of new Set(GLYPH_CHARS())){const g=glyphDef(char)!;alphabet[atlasWidth-8]={char,w:g.w};atlasWidth+=g.w+1;}
 async function actualWords(j:TrackNative){return j.page.evaluate(({glyphs,width,height})=>{const g=(window as unknown as W).__game,ctx=g.ctx,old=ctx.drawImage;const words:{text:string;x:number;y:number}[]=[];let run:{image:CanvasImageSource;y:number;next:number;index:number}|null=null;
- ctx.drawImage=new Proxy(old,{apply(draw,context,args){const [image,sx,sy,sw,sh,x,y,dw,dh]=args,c=glyphs[Number(sx)],font=image as {width?:number;height?:number};if(args.length===9&&font.width===width&&font.height===height&&sy===0&&sh===height&&dh===height&&c&&c.w===sw&&dw===sw){const gap=run?Number(x)-run.next:-1;if(run&&run.image===image&&run.y===y&&(gap===0||gap===3)){words[run.index]!.text+=(gap?' ':'')+c.char;run.next=Number(x)+c.w+1;}else{words.push({text:c.char,x:Number(x),y:Number(y)});run={image,y,next:Number(x)+c.w+1,index:words.length-1};}}else run=null;return Reflect.apply(draw,context,args);}});try{g.render(1);}finally{ctx.drawImage=old;}return words;},{glyphs:alphabet,width:atlasWidth,height:GLYPH_H});}
+ ctx.drawImage=new Proxy(old,{apply(draw,context,args){const [image,sx,sy,sw,sh,x,y,dw,dh]=args,c=glyphs[Number(sx)],font=image as {width?:number;height?:number};if(args.length===9&&font.width===width&&font.height===height&&sy===0&&sh===height&&c&&c.w===sw&&Math.abs(Number(dw)/Number(sw)-Number(dh)/height)<1e-6){const scale=Number(dh)/height,gap=run?Number(x)-run.next:-1;if(run&&run.image===image&&run.y===y&&(Math.abs(gap)<1e-5||Math.abs(gap-3*scale)<1e-5)){words[run.index]!.text+=(Math.abs(gap)>1e-5?' ':'')+c.char;run.next=Number(x)+(c.w+1)*scale;}else{words.push({text:c.char,x:Number(x),y:Number(y)});run={image,y,next:Number(x)+(c.w+1)*scale,index:words.length-1};}}else run=null;return Reflect.apply(draw,context,args);}});try{g.render(1);}finally{ctx.drawImage=old;}return words;},{glyphs:alphabet,width:atlasWidth,height:GLYPH_H});}
 async function language(j:TrackNative,lang:'ru'|'tg'|'en'){await j.page.evaluate(async(lang)=>{const path='/src/ui/i18n.ts';const m=await import(/* @vite-ignore */path) as typeof import('../src/ui/i18n');m.setLang(lang);(window as unknown as W).__game.settings.lang=lang;},lang);}
 async function diary(j:TrackNative,i:TestInfo,paid:boolean,bird:boolean){
  const raw=await netRaw(j.page),n=await netWrites(j.page),p=j.page;await language(j,'en');
@@ -71,14 +71,14 @@ async function touchStand(j:TrackNative,h:Stroke){
  const hit=await p.evaluate(async({idx,count})=>{
   const w=window as unknown as FannWindow,g=w.__game,v=w.__view(),path='/src/ui/taps.ts';
   g.render(1);g.render(1);const m=await import(/* @vite-ignore */path) as typeof import('../src/ui/taps');
-  const rows=m.tapItems().filter(a=>a.ax===338).sort((a,b)=>a.ay-b.ay);
+  const rows=m.tapItems().filter(a=>a.ax===0).sort((a,b)=>a.ay-b.ay);
   const row=rows[idx];if(rows.length!==count||!row)throw Error('Unexpected rendered tea rows '+JSON.stringify(rows));
-  const x=(row.x0+row.x1)/2+(row.dx??0),y=row.ay+4+(row.dy??0);
+  const x=(row.x0+row.x1)/2+(row.dx??0),y=(row.y0+row.y1)/2+(row.dy??0);
   const b=document.getElementById('game')!.getBoundingClientRect(),u=x/v.w,t=y/v.h,hit=m.hitTap(x,y);
   return {rowY:row.ay,hitY:hit?.ay??null,plan:hit?m.tapPlan(hit,x):[],rot:v.rot,count:rows.length,touchMask:g.input.touchMask,menuMode:w.__touch.menuMode(),selected:rows.filter(a=>a.sel).length,
    point:v.rot?{x:b.right-t*b.width,y:b.top+u*b.height}:{x:b.left+u*b.width,y:b.top+t*b.height}};
  },{idx,count:before.teaItems.length});
- expect(hit).toMatchObject({rowY:68+15*idx,hitY:68+15*idx,count:before.teaItems.length,touchMask:0,menuMode:true,selected:1,rot:true});expect(hit.plan.at(-1)).toBe('confirm');
+ expect(hit).toMatchObject({rowY:idx,hitY:idx,count:before.teaItems.length,touchMask:0,menuMode:true,selected:1,rot:true});expect(hit.plan.at(-1)).toBe('confirm');
  const audit=()=>p.evaluate(()=>(window as unknown as FannWindow).__fannTouchAudit),a=await audit();
  await p.touchscreen.tap(hit.point.x,hit.point.y);await h([],30);
  expect(await cloudEndRead(p)).toMatchObject({state:'normal',menu:null,savePoint:{sitting:false}});

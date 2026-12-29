@@ -47,7 +47,7 @@ async function tapUi(page:Page,j:TrackNative,x:number,y:number){
  const v=await page.evaluate(()=>(window as unknown as {__view():{w:number;h:number;ox:number;oy:number;rot:boolean}}).__view());
  const vp=page.viewportSize()!,k=Math.min((v.rot?vp.height:vp.width)/480,(v.rot?vp.width:vp.height)/270),
   u=(x+v.ox-v.w/2)*k,w=(y+v.oy-v.h/2)*k;
- const taps=await page.evaluate(async({x,y,ox,oy})=>{const g=(window as unknown as W).__game;g.render(1);g.render(1);const path='/src/ui/taps.ts',m=await import(/* @vite-ignore */path) as typeof import('../src/ui/taps');const hit=m.hitTap(x+ox,y+oy);return {hitY:hit?.ay,selected:m.tapItems().filter(t=>t.sel).map(t=>t.ay)};},{x,y,ox:v.ox,oy:v.oy});console.log('Actual render tap hit',taps);expect(taps.hitY).toBe(50+Math.floor((y-50)/11)*11);await page.touchscreen.tap(vp.width/2+(v.rot?-w:u),vp.height/2+(v.rot?u:w));await j.drive([],80);
+ const taps=await page.evaluate(async({x,y,ox,oy})=>{const g=(window as unknown as W).__game;g.render(1);g.render(1);const path='/src/ui/taps.ts',m=await import(/* @vite-ignore */path) as typeof import('../src/ui/taps');const hit=m.hitTap(x+ox,y+oy);return {hitY:hit?.ay,selected:m.tapItems().filter(t=>t.sel).map(t=>t.ay)};},{x,y,ox:v.ox,oy:v.oy});console.log('Actual render tap hit',taps);expect(taps.hitY).toBe((x>240?8:0)+Math.floor((y-35)/22));await page.touchscreen.tap(vp.width/2+(v.rot?-w:u),vp.height/2+(v.rot?u:w));await j.drive([],80);
 }
 async function gear(j:TrackNative,h:Stroke){
  await sixFine(j,80.5,11,h);await h([],3);await h([U],1);await h([],15);
@@ -59,17 +59,17 @@ async function standTea(j:TrackNative,h:Stroke){
  await h([],3);await h(['Escape'],1);await h([],4);await h(['Escape'],1);await h([],4);expect((await kilnRead(j.page)).modalName).toBeNull();
 }
 async function drain(j:TrackNative,h:Stroke){await h([V],1);const start=await kilnRead(j.page);expect(start.lighting).toBe(true);await h([V],120);const end=await kilnRead(j.page);expect(end.lighting).toBe(true);expect(end.roomTime-start.roomTime).toBe(120);await h([],1);return start.light-end.light;}
-test('220 actual old samovar compact sixteen rows direct trusted adjacent taps, same-input drain and Wick not stacked',async({browser,baseURL},info)=>{
+test('220 actual old samovar two-column sixteen rows direct trusted adjacent taps, same-input drain and Wick not stacked',async({browser,baseURL},info)=>{
  const c=await browser.newContext({baseURL,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block'});
  try{const page=await c.newPage();await auditTouches(page);const all=amuletCatalog(true).filter(a=>a.id!=='copper_glint').map(a=>a.id);expect(all).toHaveLength(16);
   const j=await bootRigger(page,{room:'l_cave',saveId:'l_cave',abilities:['light'],visited:['l_cave'],amulets:all,equipped:[],slotsMax:6,lightMax:3,flags:{[APPROACH]:1,[PAYOFF]:1,'design:rim_mirror_payoff':1}});await j.boot();const h=kilnKeys(j);
   expect(await kilnRead(page)).toMatchObject({room:'l_cave',owned:all,equipped:[]});await gear(j,h);await captureTrack(j,info,'220-actual-old-samovar-sixteen-gear-rows');
-  await tapUi(page,j,110,220);expect(await kilnRead(page)).toMatchObject({modalSel:15,equipped:['warm_clay']});
-  await tapUi(page,j,110,209);expect(await kilnRead(page)).toMatchObject({modalSel:14,equipped:['warm_clay','quiet_water']});
-  await tapUi(page,j,110,209);expect((await kilnRead(page)).equipped).toEqual(['warm_clay']);await standTea(j,h);
+  await tapUi(page,j,350,200);expect(await kilnRead(page)).toMatchObject({modalSel:15,equipped:['warm_clay']});
+  await tapUi(page,j,350,179);expect(await kilnRead(page)).toMatchObject({modalSel:14,equipped:['warm_clay','quiet_water']});
+  await tapUi(page,j,350,179);expect((await kilnRead(page)).equipped).toEqual(['warm_clay']);await standTea(j,h);
   const warm=await drain(j,h);expect(warm).toBeCloseTo(.216,3);
-  await gear(j,h);await tapUi(page,j,110,220);expect((await kilnRead(page)).equipped).toEqual([]);await standTea(j,h);const plain=await drain(j,h);expect(plain).toBeCloseTo(.3,3);
-  await gear(j,h);await tapUi(page,j,110,110);expect((await kilnRead(page)).equipped).toEqual(['wick']);await tapUi(page,j,110,220);expect((await kilnRead(page)).equipped).toEqual(['wick','warm_clay']);await standTea(j,h);const wick=await drain(j,h);expect(wick).toBeCloseTo(.144,3);
+  await gear(j,h);await tapUi(page,j,350,200);expect((await kilnRead(page)).equipped).toEqual([]);await standTea(j,h);const plain=await drain(j,h);expect(plain).toBeCloseTo(.3,3);
+  await gear(j,h);await tapUi(page,j,110,155);expect((await kilnRead(page)).equipped).toEqual(['wick']);await tapUi(page,j,350,200);expect((await kilnRead(page)).equipped).toEqual(['wick','warm_clay']);await standTea(j,h);const wick=await drain(j,h);expect(wick).toBeCloseTo(.144,3);
   console.log('220 same 120 native Light ticks',JSON.stringify({warm,plain,wick}));
  }finally{await c.close();}
 });

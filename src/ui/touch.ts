@@ -259,7 +259,7 @@ export function touchShown(): boolean {
 }
 
 /** Занять под тач-кнопки место на экране: подписи и карточки HUD их обходят. */
-export function reserveTouch(): void {
+export function reserveTouch(detailed = false): void {
   if (!live) return;
   const bs = live.buttons();
   let x0 = VIEW_W;
@@ -271,15 +271,14 @@ export function reserveTouch(): void {
       continue;
     }
     any = true;
-    x0 = Math.min(x0, b.x - b.r - (INNER_LABEL.has(b.id) ? 3 : 4 + textWidth(b.label)));
-    y0 = Math.min(y0, b.y - b.r - 3);
+    const left = b.x - b.r - (INNER_LABEL.has(b.id) ? 3 : 4 + textWidth(b.label));
+    const top = b.y - b.r - 3;
+    if (detailed) reserve(left, top, b.x + b.r + 3 - left, b.r * 2 + 6);
+    x0 = Math.min(x0, left);
+    y0 = Math.min(y0, top);
   }
-  if (any) reserve(x0, y0, VIEW_W - x0, VIEW_H - y0);
-  // стик: там, где лежит в покое
-  if (live.menuMode() || live.advanceMode()) return;
-  const { touchSize, touchOffsetX, touchOffsetY } = live.game.settings;
-  const { x, y, r } = stickHome(touchSize, touchOffsetX, touchOffsetY);
-  reserve(x - r - 4, y - r - 4, r * 2 + 8, r * 2 + 8);
+  if (any && !detailed) reserve(x0, y0, VIEW_W - x0, VIEW_H - y0);
+  live.reserveStick();
 }
 
 /** То, что видно сквозь кнопки: враги, страж, жители. Только чтение — на симуляцию не влияет. */
@@ -581,6 +580,22 @@ export class TouchControls {
     const inp = this.game.input;
     inp.latchBits(m & ~inp.touchMask);
     inp.touchMask = m;
+  }
+
+  /** The floating stick may move far from home while the player is reading.
+   * Reserve its actual base and thumb knob, not an invisible home position. */
+  reserveStick(): void {
+    if (this.menuMode() || this.advanceMode()) return;
+    const { touchSize, touchOffsetX, touchOffsetY } = this.game.settings;
+    const home = stickHome(touchSize, touchOffsetX, touchOffsetY);
+    const s = this.stick;
+    const x = s?.ox ?? home.x, y = s?.oy ?? home.y, r = home.r;
+    reserve(x - r - 4, y - r - 4, r * 2 + 8, r * 2 + 8);
+    if (s) {
+      const kr = 11 * touchScale(touchSize) + 4;
+      const kx = clamp(s.x, x - r, x + r), ky = clamp(s.y, y - r, y + r);
+      reserve(kx - kr, ky - kr, kr * 2, kr * 2);
+    }
   }
 
   private isHeld(id: string): boolean {

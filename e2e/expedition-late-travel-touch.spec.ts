@@ -15,7 +15,7 @@ const visited=EXPEDITION.filter(d=>!d.secret&&d.ents?.some(e=>e.type==='save')).
 type W=Window&{__game:Game};
 test.use({serviceWorkers:'block'});
 test.setTimeout(180000);
-for(const priorCamp of [false,true])test('late Expedition travel: real 14-row window, both edges, trusted portrait selection then confirm without accidental travel'+(priorCamp?' with historical Arzu request':' from imported visits only'),async({browser,baseURL},info)=>{
+for(const priorCamp of [false,true])test('late Expedition travel: real 8-row phone window, both edges, trusted portrait selection then confirm without accidental travel'+(priorCamp?' with historical Arzu request':' from imported visits only'),async({browser,baseURL},info)=>{
  const ctx=await browser.newContext({baseURL,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block'});
  try{
    const page=await ctx.newPage();await auditTouches(page);await watchNetWrites(page);
@@ -40,12 +40,13 @@ for(const priorCamp of [false,true])test('late Expedition travel: real 14-row wi
      const m=await import(/* @vite-ignore */path) as typeof import('../src/ui/taps');
      const rows=m.tapItems().filter(a=>a.ax===ax).sort((a,b)=>a.ay-b.ay),r=rows[index<0?rows.length-1:index];
      if(!r)throw Error('No rendered row '+ax+' '+index);
-     const x=(r.x0+r.x1)/2+(r.dx??0),y=r.ay+4+(r.dy??0),b=document.getElementById('game')!.getBoundingClientRect(),u=x/v.w,t=y/v.h;
+     const x=(r.x0+r.x1)/2+(r.dx??0),y=(r.y0+r.y1)/2+(r.dy??0),b=document.getElementById('game')!.getBoundingClientRect(),u=x/v.w,t=y/v.h;
      const hit=m.hitTap(x,y);
      return {rot:v.rot,menuMode:w.__touch.menuMode(),rows:rows.map(r=>({y:r.ay,top:r.y0,bottom:r.y1,sel:r.sel,two:r.twoStep,precise:r.preciseY})),plan:hit?m.tapPlan(hit,x):[],point:v.rot?{x:b.right-t*b.width,y:b.top+u*b.height}:{x:b.left+u*b.width,y:b.top+t*b.height}};
    },{ax,index});
+   await j.capture(info,'late-travel-seated-teahouse');
    const tea=await state(),travelIdx=tea.items.indexOf('В путь');expect(travelIdx).toBeGreaterThanOrEqual(0);
-   const tr=await rows(338,travelIdx);expect(tr.rot).toBe(true);expect(tr.menuMode).toBe(true);expect(tr.plan.at(-1)).toBe('confirm');await page.touchscreen.tap(tr.point.x,tr.point.y);await j.drive([],36);
+   const tr=await rows(0,travelIdx);expect(tr.rot).toBe(true);expect(tr.menuMode).toBe(true);expect(tr.plan.at(-1)).toBe('confirm');await page.touchscreen.tap(tr.point.x,tr.point.y);await j.drive([],36);
    const initial=await state();expect(initial.menu).toBe('TravelView');expect(initial.room).toBe(HOME);expect(initial.stops.length).toBeGreaterThan(14);
    const count=initial.stops.length,last=count-1;expect(initial.stops[initial.sel]?.id).toBe(HOME);
    // Merely importing visits must not open these gated rest stations.
@@ -59,10 +60,10 @@ for(const priorCamp of [false,true])test('late Expedition travel: real 14-row wi
    expect(initial.stops[last]!.id).toBe(priorCamp?'t_camp':'p_camp');
    const raw=await netRaw(page),writes=await netWrites(page);
    const selectEdge=async(edge:0|-1)=>{
-     const s=await state(),r=await rows(340,edge);
-     expect(r.rot&&r.menuMode).toBe(true);expect(r.rows).toHaveLength(14);
+     const s=await state(),r=await rows(0,edge);
+     expect(r.rot&&r.menuMode).toBe(true);expect(r.rows).toHaveLength(8);
      expect(r.rows.every(a=>a.two===true&&a.precise===true)).toBe(true);
-     expect(r.rows.at(-1)!.bottom).toBeLessThan(224);
+     expect(r.rows.at(-1)!.bottom).toBeLessThan(222);
      expect(r.rows.filter(a=>a.sel)).toHaveLength(1);
      expect(r.plan.length).toBeGreaterThan(0);
      const key=edge===0?'up':'down';expect(r.plan.every(k=>k===key)).toBe(true);
@@ -75,7 +76,7 @@ for(const priorCamp of [false,true])test('late Expedition travel: real 14-row wi
    for(let i=0;i<24&&(await state()).sel<last;i++)await selectEdge(-1);
    expect(await state()).toMatchObject({room:HOME,menu:'TravelView',sel:last});
    await j.capture(info,'late-travel-last-window');
-   const r=await rows(340,-1);expect(r.plan).toEqual(['confirm']);expect(r.rows.at(-1)?.sel).toBe(true);
+   const r=await rows(0,-1);expect(r.plan).toEqual(['confirm']);expect(r.rows.at(-1)?.sel).toBe(true);
    const destination=initial.stops[last]!.id;expect(destination).not.toBe(HOME);
    await page.touchscreen.tap(r.point.x,r.point.y);await j.drive([],60);
    expect(await state()).toMatchObject({room:destination,checkpoint:destination,coins:47,menu:null,ground:true});

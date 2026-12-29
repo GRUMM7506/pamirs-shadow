@@ -8,8 +8,8 @@ import {pipeLinked} from '../story/expedition-fann-pipe-route';
  * HUD: сердца, свет, монеты, таймеры, мини-карта, баннер зоны, подсказки, достижения, поручения.
  *
  * Раскладка считается раз в кадр (`hudLayout`) по сетке из layout.ts: у каждого элемента своё место,
- * плавающие карточки (баннер, победа, поручение) уступают HUD, тач-кнопкам и герою, а подсказка и
- * достижение стоят в одной верхней полосе друг под другом. Анимации идут по игровому времени
+ * плавающие карточки (баннер, победа, поручение) уступают HUD, тач-кнопкам и герою;
+ * игровая подсказка живёт в нижней полосе, достижение — в верхней. Анимации идут по игровому времени
  * (`p.time`): на экране 120 Гц они не ускоряются, а на снимках с остановленным циклом — предсказуемы.
  */
 import { expedition, atlas } from '../world/expedition-mode';
@@ -19,7 +19,7 @@ import { sumpAllows, sumpLinked } from '../story/expedition-fann-sump-route';
 import { getRoom } from '../world/world';
 import { FRAME, MOVE, TILE, SAFE_H as VIEW_H, SAFE_W as VIEW_W } from '../config';
 import { charWidth, drawText, textWidth } from '../gfx/font';
-import { fitToast, type ToastFit } from './toastfit';
+import { fitBottomToast, type BottomToastFit } from './toastfit';
 import type { Play } from '../game/play';
 import { formatTime } from '../game/completion';
 import { breadLeft } from '../game/quests';
@@ -28,7 +28,7 @@ import { makeCanvas } from '../gfx/canvas';
 import { bakeScale, HD } from '../gfx/hd';
 import { drawGlow } from '../gfx/light';
 import { drawCached } from './textcache';
-import { clearZones, fpsSpot, overlap, reserve, hitZone } from './layout';
+import { clearZones, fpsSpot, overlap, reserve, hitZone, zoneAt } from './layout';
 import { reserveTouch, touchShown } from './touch';
 import { drawBossUi } from './bosscard';
 
@@ -198,9 +198,7 @@ const L = {
   laneR: 0,
   laneTop: 12,
   below: 58,
-  hint: null as ToastFit | null,
-  hintTop: 0,
-  hintBottom: 0,
+  hint: null as BottomToastFit | null,
   achX: 0,
   achY: 0,
   achW: 0,
@@ -215,7 +213,7 @@ const L = {
 };
 
 /** Подсказка: последняя из `p.toast` (не достижение); после ухода тоста гаснет сама. */
-const hint = { src: null as object | null, text: '', icon: '' as HintIcon, color: '', alpha: 0, t: 0, keep: false, dim: 1, left: -1, right: -1, top: -1, fit: null as ToastFit | null };
+const hint = { src: null as object | null, text: '', icon: '' as HintIcon, color: '', alpha: 0, t: 0, keep: false, dim: 1 };
 /** Очередь достижений: по одному, каждое ~3,5 секунды. */
 const ach = { src: null as object | null, queue: [] as string[], cur: '', start: 0, dim: 1 };
 const ACH_T = 210;
@@ -294,7 +292,6 @@ export function hudLayout(p: Play): void {
   L.timerX = L.mapOn ? L.mapX + 78 : VIEW_W - (L.touch ? (phoneUI() ? 40 : 32) : 8);
   L.timerY = L.mapOn ? 52 : 8;
   if (L.timerOn) reserve(L.timerX - 64, L.timerY - 1, 66, 12);
-  if (L.touch) reserveTouch();
   // счётчик FPS: на таче внизу справа кнопки — он уходит вниз по центру
   const fpsX = L.touch ? VIEW_W / 2 : VIEW_W - 4;
   const fpsY = VIEW_H - 12;
@@ -318,31 +315,34 @@ export function hudLayout(p: Play): void {
   L.laneTop = bossBar && L.bossTop ? 42 : 12;
   L.below = Math.max(Math.round((L.statusH + 2) * sc), L.mapOn ? 52 : 0, L.timerOn ? L.timerY + 12 : 0, L.laneTop) + 8;
   updateNotes(p);
+  const detailedHint = hint.alpha > 0 && !p.bossIntro && !p.modal;
+  if (L.touch) reserveTouch(detailedHint);
   let laneBottom = 0;
-  L.hint = null;
-  if (hint.alpha > 0 && !p.bossIntro) {
-    if (hint.left !== L.laneL || hint.right !== L.laneR || hint.top !== L.laneTop || !hint.fit) {
-      hint.left = L.laneL;
-      hint.right = L.laneR;
-      hint.top = L.laneTop;
-      hint.fit = fitToast(hint.text, L.laneL, L.laneR, L.laneTop, L.below);
-    }
-    const f = (L.hint = hint.fit);
-    L.hintTop = f.y - 4;
-    L.hintBottom = f.y + f.lines.length * 11 + 2;
-    reserve(f.cx - f.w / 2 - 8, L.hintTop, f.w + 16, L.hintBottom - L.hintTop);
-    laneBottom = L.hintBottom;
-  }
   if (ach.cur && !p.bossIntro) {
     L.achW = Math.max(textWidth(ach.cur), textWidth('Достижение')) + 34;
     // под полосой стража наверху (телефон) — с зазором от камней фаз, а не вплотную
-    const top = laneBottom ? laneBottom + 3 : bossBar && L.bossTop ? L.laneTop + 4 : L.laneTop - 6;
+    const top = bossBar && L.bossTop ? L.laneTop + 4 : L.laneTop - 6;
     const fits = L.laneR - L.laneL >= L.achW;
     L.achX = Math.round(fits ? Math.max(L.laneL, Math.min(L.laneR - L.achW, VIEW_W / 2 - L.achW / 2)) : VIEW_W / 2 - L.achW / 2);
-    L.achY = fits || laneBottom ? top : L.below;
+    L.achY = fits ? top : L.below;
     reserve(L.achX, L.achY, L.achW, 26);
     laneBottom = L.achY + 26;
   }
+
+  L.hint = null;
+  if (detailedHint) {
+    const f = fitBottomToast(hint.text, mobile ? Math.max(1.25, Math.min(1.5, sc)) : 1,
+      (x, y, w, h) => {
+        const i = hitZone(x, y, w, h);
+        return i < 0 ? null : zoneAt(i).y;
+      });
+    L.hint = f;
+    if (f) reserve(f.x - 4, f.y - 4, f.w + 8, f.h + 8);
+  }
+
+  // Keep legacy conservative touch-cluster reservations for world labels and
+  // other floating cards; only the lesson strip uses individual controls.
+  if (L.touch && detailedHint) reserveTouch();
 
   // баннер зоны: под полосой уведомлений и не на герое
   if (p.banner && !p.bossIntro) {
@@ -395,7 +395,6 @@ function updateNotes(p: Play): void {
       if (hint.text !== t.text) {
         hint.text = t.text;
         hint.icon = hintIcon(t.text);
-        hint.fit = null;
       }
       hint.color = t.color;
     }
@@ -750,28 +749,35 @@ function hintIcon(text: string): HintIcon {
   return '';
 }
 
-/** Подсказка в верхней полосе: тёмная полоса, слева значок темы (или ромбик), справа ромбик; на герое — бледнее. */
+/** Игровая подсказка: читаемая компактная плашка над кнопками, крупнее на телефонах. */
 function drawHint(ctx: CanvasRenderingContext2D, A: number): void {
   const f = L.hint;
   if (!f || hint.alpha <= 0) return;
-  const h = L.hintBottom - L.hintTop;
-  hint.dim += ((onHero(f.cx - f.w / 2 - 8, L.hintTop, f.w + 16, h) ? 0.4 : 1) - hint.dim) * 0.15;
+  // The player can cross this strip, but the lesson must remain legible.
+  hint.dim += ((onHero(f.x, f.y, f.w, f.h) ? 0.82 : 1) - hint.dim) * 0.15;
+  ctx.save();
   ctx.globalAlpha = A * hint.alpha * hint.dim;
-  // новая подсказка чуть выезжает сверху, ромбики по краям сходятся к тексту
-  const dy = -Math.round((1 - ease(hint.t / 12)) * 4);
-  const spread = Math.round((1 - ease(hint.t / 16)) * 10);
-  drawBand(ctx, f.y - 5 + dy, 27 + (f.lines.length - 1) * 11, 1, f.w / 2 + 46, f.cx);
-  const mid = f.y + 4 + dy + ((f.lines.length - 1) * 11) / 2;
-  const lx = Math.round(f.cx - f.w / 2 - 9 - spread);
+  // The four-pixel entrance is inside the reserved margin.
+  ctx.translate(f.x, f.y + Math.round((1 - ease(hint.t / 12)) * 3));
+  ctx.scale(f.scale, f.scale);
+  const w = f.w / f.scale, h = f.h / f.scale;
+  ctx.fillStyle = 'rgba(10,6,20,0.92)';
+  ctx.fillRect(1, 0, w - 2, h);
+  ctx.fillRect(0, 1, w, h - 2);
+  ctx.fillStyle = hint.color;
+  ctx.fillRect(2, 0, w - 4, 1);
+  ctx.fillRect(2, h - 1, w - 4, 1);
+  const mid = Math.round(h / 2);
   if (hint.icon) {
     const ic = getIcons()[hint.icon];
-    ctx.drawImage(ic, lx - ((ic.width - 1) >> 1) - 1, Math.round(mid) - (ic.height >> 1));
-  } else diamond(ctx, lx, Math.round(mid), hint.color);
-  diamond(ctx, Math.round(f.cx + f.w / 2 + 8 + spread), Math.round(mid), hint.color);
-  for (let i = 0; i < f.lines.length; i++) drawCached(ctx, f.lines[i]!, f.cx, f.y + 3 + dy + i * 11, { align: 'center', color: hint.color, outline: '#05020a' });
-  ctx.globalAlpha = A;
+    ctx.drawImage(ic, 9 - (ic.width >> 1), mid - (ic.height >> 1));
+  } else diamond(ctx, 9, mid, hint.color);
+  diamond(ctx, Math.round(w - 9), mid, hint.color);
+  for (let i = 0; i < f.lines.length; i++) {
+    drawCached(ctx, f.lines[i]!, w / 2, 5 + i * 13, { align: 'center', color: '#f4ecd8', outline: '#05020a' });
+  }
+  ctx.restore();
 }
-
 /** Достижение: карточка со звездой выезжает сверху, по ней пробегает блик. */
 function drawAchievement(ctx: CanvasRenderingContext2D, p: Play, A: number): void {
   if (!ach.cur || p.bossIntro) return;
