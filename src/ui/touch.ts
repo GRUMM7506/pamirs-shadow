@@ -6,6 +6,7 @@
  * (стрелка, клинок, двойной шеврон, солнце, молния, сердце). Каждая кнопка печётся один раз
  * в разрешении экрана; нажатая — залита своим цветом, от неё расходится кольцо.
  */
+import { phoneUI } from './phone-menu';
 import { FRAME, SAFE_H as VIEW_H, SAFE_W as VIEW_W } from '../config';
 import { BIT, type Action } from '../engine/input';
 import type { Game } from '../game/game';
@@ -357,6 +358,7 @@ export class TouchControls {
     // Older test fixtures/imported preferences can omit or contain an invalid lang.
     const lang=touchLocale(s.lang),labels=touchLabels(lang);
     const k = touchScale(s.touchSize);
+    const edge = phoneUI() ? 18 : 14, edgeR = phoneUI() ? 14 : 10;
     const ox = s.touchOffsetX;
     const oy = s.touchOffsetY;
     const menu = this.menuMode();
@@ -366,7 +368,7 @@ export class TouchControls {
     const has = (a: string): boolean => !sc.has || sc.has(a);
     const dash = !menu && (has('dash') || has('hook'));
     const light = !menu && (has('light') || !!sc.perk?.('starjump'));
-    const key = `${VIEW_W}|${VIEW_H}|${k}|${ox}|${oy}|${menu ? 1 : 0}|${adv ? 1 : 0}|${dash ? 1 : 0}|${light ? 1 : 0}|${lang}`;
+    const key = `${VIEW_W}|${VIEW_H}|${edge}|${k}|${ox}|${oy}|${menu ? 1 : 0}|${adv ? 1 : 0}|${dash ? 1 : 0}|${light ? 1 : 0}|${lang}`;
     if (key === this.cacheKey) return this.cache;
     this.cacheKey = key;
     // Keep the whole cluster inside the safe frame, including at maximum user offsets.
@@ -382,7 +384,7 @@ export class TouchControls {
       color,
     });
     // в меню — только «назад»: пункты нажимаются прямо пальцем
-    if (menu) this.cache = [b('back', '‹', ['back'], VIEW_W - 14, 14, 10, '#8a7aa8')];
+    if (menu) this.cache = [b('back', '‹', ['back'], VIEW_W - edge, edge, edgeR, '#8a7aa8')];
     else if (adv) this.cache = [];
     else
       this.cache = [
@@ -392,8 +394,8 @@ export class TouchControls {
         ...(light ? [b('light', labels.light, ['light'], bx + 6 * k, by - 52 * k, 18 * k, '#ffd46b')] : []),
         b('cast', labels.cast, ['cast'], bx - 82 * k, by - 34 * k, 16 * k, '#9ae8ff'),
         b('heal', labels.heal, ['heal'], bx - 99 * k, by + 8 * k, 16 * k, '#ffb0c8'),
-        b('pause', 'II', ['pause', 'back'], VIEW_W - 14, 14, 10, '#a898c8'),
-        b('map', '◆', ['map'], VIEW_W - 14, 40, 10, '#a898c8'),
+        b('pause', 'II', ['pause', 'back'], VIEW_W - edge, edge, edgeR, '#a898c8'),
+        b('map', '◆', ['map'], VIEW_W - edge, 2 * edge + 12, edgeR, '#a898c8'),
       ];
     return this.cache;
   }

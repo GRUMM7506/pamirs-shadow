@@ -58,7 +58,7 @@ async function touchJournal(j:MoorNative,info:TestInfo,paid:boolean){
   await p.touchscreen.tap(vp.width/2+(v.rot?-t:u),vp.height/2+(v.rot?u:t));await j.drive([],3);await settleJournal(j);
  };
  await tapControl('pause');await expect.poll(menu).toMatchObject({page:'main'});const main=await menu(),items=main!.items,idx=items.findIndex(s=>/Journal|Журнал|Дафтар/i.test(s));expect(idx).toBeGreaterThanOrEqual(0);
- const y=Math.round((270-(30+items.length*15))/2)+22+idx*15;await tapUi(100,y,'row');await expect.poll(menu).toMatchObject({page:'journal',tab:0});
+ const y=await p.evaluate(i=>(((window as unknown as W).__game.scene as Play).modal as import('../src/ui/pause').PauseMenu).mainRowY(i)+5,idx);await tapUi(100,y,'row');await expect.poll(menu).toMatchObject({page:'journal',tab:0});
  const summary=async()=>{await tapUi(paid?350:416,28,'tab');expect(await menu()).toMatchObject({tab:4});const words=await actualWords(j);expect(words.some(w=>w.text===localized.en[0])).toBe(true);expect(words.some(w=>w.text===localized.en[6])).toBe(false);await shot(j,info,paid?'touch-summary-paid':'touch-summary-unpaid');};
  await summary();
  if(paid){await tapUi(423,28,'tab');expect(await menu()).toMatchObject({tab:5});const words=await actualWords(j);for(const i of [0,2,4,6])expect(words.some(w=>w.text===localized.en[i]),JSON.stringify(words)).toBe(true);await shot(j,info,'touch-finds-paid');await summary();}

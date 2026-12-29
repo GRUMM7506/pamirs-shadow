@@ -247,9 +247,19 @@ export function writeSlot(slot: number, s: SaveData, st = storage()): boolean {
   return storeSet(KEY(slot), serialize(s), st);
 }
 
-export function deleteSlot(slot: number, st = storage()): void {
-  storeRemove(KEY(slot), st);
-  storeRemove('pamir_shadow_trail_' + slot, st);
+/** Remove only this slot and its ghost trail in the current world's storage. */
+export function deleteSlot(slot: number, st = storage()): boolean {
+  if (!st || !Number.isInteger(slot) || slot < 0 || slot >= SLOTS) return false;
+  const key = KEY(slot);
+  const trail = 'pamir_shadow_trail_' + slot;
+  try {
+    st.removeItem(key);
+    if (st.getItem(key) !== null) return false;
+    st.removeItem(trail);
+    return st.getItem(trail) === null;
+  } catch {
+    return false;
+  }
 }
 
 /** Экспорт сохранения в файл (браузер). */

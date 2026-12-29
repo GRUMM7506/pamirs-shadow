@@ -1,5 +1,6 @@
 import { ROUTE_GUIDANCE_MODES,routeGuidanceEnabled,routeGuidanceMode } from '../game/route-guidance';
 import { drawRouteGuidance,routeGuidanceName,ROUTE_GUIDANCE_LABEL,routeGuidanceMenuSize } from './route-guidance';
+import { phoneTitleBox, phoneUI } from './phone-menu';
 import { cityRoute } from '../game/city-route';
 import { expedition,atlas } from '../world/expedition-mode';
 /** Титульный экран: живой фон зон, логотип, меню, три слота, экспорт/импорт, настройки, титры. */
@@ -218,9 +219,19 @@ export class Title implements Scene {
     out.push('Вступление', 'Что нового', 'Титры');
     return expedition ? out.filter(item => !['Перенос прогресса','Бой со стражами'].includes(item)) : out;
   }
+  private slotHasBytes(i: number): boolean {
+    const snapshot = this.slotSnapshots[i];
+    return !!snapshot && (snapshot.save !== null || snapshot.trail !== null);
+  }
+  slotItemLabel(item: string): string {
+    return t(expedition && item === 'Стереть' ? 'Удалить мир' : item);
+  }
   slotItems(): string[] {
     const s = this.slots[this.slotSel];
-    if (expedition) return s ? ['Играть', 'Стереть', 'Назад'] : ['Новая игра', 'Назад'];
+    if (expedition) {
+      if (s) return ['Играть', 'Стереть', 'Назад'];
+      return this.slotHasBytes(this.slotSel) ? ['Стереть', 'Назад'] : ['Новая игра', 'Назад'];
+    }
     if (!s) return ['Новая игра', 'Импорт', 'Назад'];
     const out = ['Играть'];
     if (s.flags.cleared) out.push('Новая игра+');
@@ -382,21 +393,26 @@ export class Title implements Scene {
       case 'confirm':
         this.slotMenuSel = this.nav(this.slotMenuSel, 2);
         if (ok) {
-          if(this.slotMenuSel===0&&!this.checkArmedSlot())break;
+          if (this.slotMenuSel === 0 && !this.checkArmedSlot()) break;
           if (this.slotMenuSel === 0 && this.incoming) this.putImported(this.slotSel, this.incoming);
           else if (this.slotMenuSel === 0) {
-            deleteSlot(this.slotSel);
-            sound.sfx('break');
+            const deleted = deleteSlot(this.slotSel);
+            sound.sfx(deleted ? 'break' : 'deny');
             this.refresh();
-            this.say('Слот стёрт.');
+            this.say(t(deleted
+              ? (expedition ? 'Мир удалён.' : 'Слот стёрт.')
+              : 'Не удалось полностью удалить сохранение.'), 240);
           }
           this.incoming = null;
           this.pendingSlot = null;
           this.page = 'slots';
+          inp.consume();
         } else if (back) {
           this.incoming = null;
           this.pendingSlot = null;
+          this.slotMenuSel = 0;
           this.page = 'slot';
+          inp.consume();
         }
         break;
       case 'settings':
@@ -510,7 +526,7 @@ export class Title implements Scene {
     const s = this.slots[i];
     switch (it) {
       case 'Новая игра':
-        if(s||!this.armSlot(i))break;
+        if (s || (expedition && this.slotHasBytes(i)) || !this.armSlot(i)) break;
         this.pickDifficulty(newSave(), 'normal');
         break;
       case 'Играть':
@@ -552,9 +568,11 @@ export class Title implements Scene {
         });
         break;
       case 'Стереть':
-        if(!s||!this.armSlot(i))break;
+        if ((!s && (!expedition || !this.slotHasBytes(i))) || !this.armSlot(i)) break;
+        this.incoming = null;
         this.page = 'confirm';
         this.slotMenuSel = 1;
+        this.game.input.consume();
         break;
       case 'Назад':
         this.page = 'slots';
@@ -577,7 +595,7 @@ export class Title implements Scene {
     switch (this.page) {
       case 'press':
       case 'main':
-        return [36, 1];
+        return [this.page==='main' && phoneUI()?8:36, 1];
       case 'slots':
       case 'slot':
       case 'confirm':
@@ -654,6 +672,7 @@ export class Title implements Scene {
       ctx.globalAlpha = 1;
     }
 
+
     switch (this.page) {
       case 'press': {
         const a = Math.max(0, Math.min(1, (this.t - this.introT - 90) / 30));
@@ -664,9 +683,10 @@ export class Title implements Scene {
         ctx.drawImage(pc, Math.round(VIEW_W / 2 - pc.width / 2), 174);
         ctx.globalAlpha = a * pulse;
         const s = t(anyKey());
-        neonText(ctx, s, VIEW_W / 2, 186, K.sel, '#ff9a5a', 0.25, 'center');
+        if (phoneUI()) drawText(ctx,s,VIEW_W / 2,183,{align:'center',scale:1.6,color:K.sel});
+        else neonText(ctx, s, VIEW_W / 2, 186, K.sel, '#ff9a5a', 0.25, 'center');
         ctx.globalAlpha = a;
-        const hw = textWidth(s) / 2;
+        const hw = textWidth(s,phoneUI()?1.6:1) / 2;
         drawStar(ctx, VIEW_W / 2 - hw - 12, 191);
         drawStar(ctx, VIEW_W / 2 + hw + 12, 191);
         ctx.globalAlpha = 1;
@@ -735,13 +755,51 @@ export class Title implements Scene {
   /** Где стоит i-й пункт главного меню. Длинное меню (обновление, установка, бой со стражами) ужимается, чтобы не наехать на строку внизу. */
   mainY(i: number): number {
     const n = this.mainItems().length;
+    if (phoneUI()) {
+      const b = phoneTitleBox(n,i);
+      return b.y+Math.floor((b.h-12)/2);
+    }
     // с «Магнитофоном» пунктов стало больше: ряд не ниже, чем был при том же наборе до него
     const step = n > 11 ? 12 : n > 10 ? 13 : n > 8 ? 14 : 15;
     return (n > 9 ? 112 : 120) + i * Math.min(step, Math.floor(130 / (n - 1)));
   }
+  mainPoint(i:number):{x:number;y:number} {
+    if(phoneUI()){const b=phoneTitleBox(this.mainItems().length,i);return {x:b.x+b.w/2,y:b.y+b.h/2};}
+    return {x:VIEW_W/2,y:this.mainY(i)+5};
+  }
   /** Главное меню: тёмная колонна под пунктами, пункты проявляются лесенкой. */
   renderMain(ctx: CanvasRenderingContext2D): void {
     const items = this.mainItems();
+    if (phoneUI()) {
+      for(const [i,it] of items.entries()){
+        const {x,y,w,h}=phoneTitleBox(items.length,i), primary=i===0, on=i===this.sel, cx=x+w/2;
+        const text=t(it), sc=primary?1.65:1.3;
+        // Echo the gold frame and neon lettering of the game, without hiding the city.
+        const bg=ctx.createLinearGradient(x,y,x,y+h);
+        bg.addColorStop(0,primary?'rgba(61,33,34,.91)':'rgba(23,15,35,.78)');
+        bg.addColorStop(1,primary?'rgba(20,12,25,.87)':'rgba(10,6,24,.62)');
+        ctx.fillStyle=bg;
+        ctx.fillRect(x+1,y+2,w-2,h-4);
+        ctx.strokeStyle=on?K.goldL:primary?K.goldD:'rgba(129,103,157,.46)';
+        ctx.lineWidth=1;
+        ctx.strokeRect(x+0.5,y+2.5,w-1,h-5);
+        if(primary){
+          drawStar(ctx,x+9,y+h/2);drawStar(ctx,x+w-9,y+h/2);
+        }else if(on){
+          ctx.fillStyle=K.gold;ctx.fillRect(x+2,y+4,2,h-8);
+        }
+        const width=w-(primary?34:10);
+        let lines=wrapText(text,width/sc), scale=sc;
+        if(lines.length>2 || lines.length===2 && h<26){
+          scale=Math.min(sc,width/Math.max(1,textWidth(text)));lines=[text];
+        }else if(lines.length===1)scale=Math.min(sc,width/Math.max(1,textWidth(text)));
+        else scale=Math.min(sc,1.15);
+        const lh=Math.ceil(scale*10), top=y+(h-lines.length*lh)/2;
+        lines.forEach((line,j)=>drawText(ctx,line,cx,top+j*lh,{align:'center',scale,color:on?K.sel:primary?K.goldL:K.text}));
+        addTap({x0:x,x1:x+w,y0:y,y1:y+h,ax:0,ay:i,sel:on,preciseY:true});
+      }
+      return;
+    }
     const y0 = this.mainY(0);
     const step = this.mainY(1) - y0;
     const y1 = y0 + (items.length - 1) * step + 10;
@@ -940,6 +998,7 @@ export class Title implements Scene {
   }
   renderDiff(ctx: CanvasRenderingContext2D): void {
     const open = hardcoreUnlocked(this.slots);
+    const mobile = phoneUI();
     drawPanel(ctx, 60, 30, VIEW_W - 120, 214, { title: t('Сложность') });
     DIFFICULTIES.forEach((d, i) => {
       const r = RULES[d];
@@ -953,10 +1012,11 @@ export class Title implements Scene {
       ctx.fillRect(78, y + 1, 7, 7);
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
       if (!locked) ctx.fillRect(79, y + 2, 2, 1);
-      menuItem(ctx, locked ? `${r.name} — закрыто` : r.name, 96, y, on, { disabled: locked, barW: 300, noStar: true });
+      menuItem(ctx, locked ? `${r.name} — закрыто` : r.name, 96, y, on, { disabled: locked, barW: 300, noStar: true, textScale:mobile?1.4:1 });
+      if (mobile) Object.assign(lastTap()!,{x0:74,x1:VIEW_W-74,y0:y-5,y1:y+36,preciseY:true});
       if (locked) drawIcon(ctx, 'lock', VIEW_W - 86, y + 5);
       const lines = locked ? ['Откроется после первого прохождения игры.'] : r.desc;
-      lines.forEach((l, k) => drawText(ctx, l, 96, y + 13 + k * 10, { color: on ? UI.text : UI.dim }));
+      lines.forEach((l, k) => drawText(ctx, l, 96, y + (mobile ? 16 : 13) + k * (mobile ? 12 : 10), { scale:mobile?Math.min(1.25,286/Math.max(1,textWidth(l))):1,color: on ? UI.text : UI.dim }));
     });
     drawDivider(ctx, 90, 218, VIEW_W - 180);
     if(routeGuidanceEnabled()){
@@ -1003,6 +1063,8 @@ export class Title implements Scene {
     ]);
   }
   renderSlots(ctx: CanvasRenderingContext2D): void {
+    const mobile = phoneUI();
+    const sc = mobile ? 1.4 : 1;
     const w = 128;
     const gap = 12;
     const x0 = (VIEW_W - (w * 3 + gap * 2)) / 2;
@@ -1028,8 +1090,9 @@ export class Title implements Scene {
       drawPlate(ctx, `${t('Слот')} ${i + 1}`, x + w / 2, y, on ? K.sel : UI.dim);
       if (!s || !zone) {
         drawIcon(ctx, 'lamp', x + w / 2, y + 44, on ? undefined : DIMLAMP);
-        drawText(ctx, t('Пусто'), x + w / 2, y + 58, { align: 'center', color: on ? UI.text : UI.dim });
-        drawText(ctx, 'Новая история', x + w / 2, y + 72, { align: 'center', color: K.faint, shadow: null });
+        const broken = expedition && this.slotHasBytes(i);
+        drawText(ctx, t(broken ? 'Ошибка сохранения' : 'Пусто'), x + w / 2, y + 58, { align: 'center', color: on ? UI.text : UI.dim });
+        if (!broken) drawText(ctx, 'Новая история', x + w / 2, y + 72, { align: 'center', color: K.faint, shadow: null });
         continue;
       }
       // окошко зоны
@@ -1043,16 +1106,16 @@ export class Title implements Scene {
       ctx.fillStyle = zone.accent;
       ctx.fillRect(vx - 1, vy + 34, vw + 2, 1);
       ctx.globalAlpha = 1;
-      const lines = wrapText(zone.name, w - 16);
-      lines.slice(0, 2).forEach((l, k) => drawText(ctx, l, x + w / 2, vy + 24 - (lines.length - 1) * 10 + k * 10, { align: 'center', color: on ? '#ffffff' : zone.accent, outline: K.ink }));
+      const lines = wrapText(zone.name, (w - 16) / sc);
+      lines.slice(0, 2).forEach((l, k) => drawText(ctx, l, x + w / 2, vy + (mobile ? 18 : 24) - (Math.min(lines.length,2) - 1) * (mobile ? 13 : 10) + k * (mobile ? 13 : 10), { scale: sc, align: 'center', color: on ? '#ffffff' : zone.accent, outline: K.ink }));
       // время и процент
       const ry = y + 50;
       drawIcon(ctx, 'time', x + 14, ry + 5);
-      drawText(ctx, formatTime(s.time), x + 22, ry, { color: UI.text });
+      drawText(ctx, formatTime(s.time), x + 22, ry, { scale: sc, color: UI.text });
       const route = expedition ? cityRoute(s) : null;
       const pc = route ? route.step / route.total * 100 : completion(s,expedition&&!atlas);
-      drawText(ctx, route ? `${route.step}/${route.total}` : `${pc}%`, x + w - 10, ry, { align: 'right', color: UI.sel });
-      drawBar(ctx, x + 10, ry + 13, w - 20, pc / 100, zone.accent, 2);
+      drawText(ctx, route ? `${route.step}/${route.total}` : `${pc}%`, x + w - 10, ry, { scale: sc, align: 'right', color: UI.sel });
+      drawBar(ctx, x + 10, ry + (mobile ? 17 : 13), w - 20, pc / 100, zone.accent, 2);
       // сердца и способности
       const hy = y + 72;
       for (let k = 0; k < Math.min(s.maxHp, 14); k++) heart(ctx, x + 10 + k * 7, hy);
@@ -1065,23 +1128,25 @@ export class Title implements Scene {
       }
       // сложность, прохождение, NG+
       drawDivider(ctx, x + 8, y + 94, w - 16, false);
-      drawText(ctx, RULES[s.difficulty].name, x + w / 2, y + 100, { align: 'center', color: RULES[s.difficulty].color });
+      drawText(ctx, RULES[s.difficulty].name, x + w / 2, y + 100, { scale: sc, align: 'center', color: RULES[s.difficulty].color });
       if (s.flags.cleared) drawIcon(ctx, 'star', x + 14, y + 105);
       if (s.ngPlus > 0) drawText(ctx, `+${s.ngPlus}`, x + w - 10, y + 100, { align: 'right', color: UI.teal });
     }
     if (this.page === 'slot') {
       const items = this.slotItems();
-      const bx = x0 + this.slotSel * (w + gap) + 14;
-      const bw = w - 28;
+      if (this.phoneSlotActions()) {
+        this.renderPhoneSlotActions(ctx, items);
+        return;
+      }
+      const bw = Math.max(w - 28, ...items.map(it => textWidth(this.slotItemLabel(it)) + 30));
+      const bx = Math.max(8, Math.min(VIEW_W - bw - 8, x0 + this.slotSel * (w + gap) + (w - bw) / 2));
       const bh = 12 + items.length * 13;
       // длинное меню слота (NG+, экспорт…) встаёт поверх низа карточки, но не уходит за экран
       const by = Math.min(190, VIEW_H - 10 - bh);
       drawPanel(ctx, bx, by, bw, bh);
-      items.forEach((it, i) => menuItem(ctx, t(it), bx + 20, by + 6 + i * 13, i === this.slotMenuSel, { color: it === 'Стереть' ? '#ff7aa0' : undefined, barW: bw - 8 }));
+      items.forEach((it, i) => menuItem(ctx, this.slotItemLabel(it), bx + 20, by + 6 + i * 13, i === this.slotMenuSel, { color: it === 'Стереть' ? '#ff7aa0' : undefined, barW: bw - 8 }));
     } else if (this.page === 'confirm') {
-      drawPanel(ctx, VIEW_W / 2 - 80, 196, 160, 40, { title: t(this.incoming ? 'Заменить слот?' : 'Точно стереть?') });
-      menuItem(ctx, t('Да'), VIEW_W / 2 - 34, 214, this.slotMenuSel === 0, { align: 'center', color: '#ff7aa0' });
-      menuItem(ctx, t('Нет'), VIEW_W / 2 + 34, 214, this.slotMenuSel === 1, { align: 'center' });
+      this.renderSlotConfirmation(ctx);
     } else {
       if (this.game.input.device !== 'touch') {
         const hc = menuColumn(26);
@@ -1092,6 +1157,46 @@ export class Title implements Scene {
         ['back', 'назад'],
       ], 198);
     }
+  }
+  private phoneSlotActions(): boolean {
+    return expedition && (this.game.input.device === 'touch' || matchMedia('(pointer: coarse)').matches);
+  }
+  private renderPhoneSlotActions(ctx: CanvasRenderingContext2D, items: readonly string[]): void {
+    const cx = VIEW_W / 2;
+    const h = 46;
+    const step = h + 7;
+    const y = Math.max(36, Math.round((VIEW_H - items.length * step) / 2));
+    ctx.fillStyle = 'rgba(7,4,13,0.74)';
+    fillFrame(ctx);
+    drawPlate(ctx, t('Слот') + ' ' + String(this.slotSel + 1), cx, y - 14, K.sel);
+    items.forEach((item, i) => this.renderSlotButton(ctx,
+      this.slotItemLabel(item), y + i * step, h, i === this.slotMenuSel, item === 'Стереть' ? '#ff7aa0' : K.teal));
+  }
+  private renderSlotButton(ctx: CanvasRenderingContext2D, label: string, y: number, h: number, selected: boolean, color: string): void {
+    // All choices share a vertical axis. Touch uses the same up/down actions as the keyboard.
+    const cx = VIEW_W / 2, w = 280;
+    drawPanel(ctx, cx - w / 2, y, w, h, { style: 'glass', accent: selected ? K.sel : color });
+    drawText(ctx, label, cx, y + Math.floor(h / 2) - 7, { align: 'center', color: selected ? K.sel : color, scale: 1.6 });
+    addTap({ x0: cx - w / 2, x1: cx + w / 2, y0: y, y1: y + h, ax: cx, ay: y + h / 2, sel: selected, preciseY: true });
+  }
+  private renderSlotConfirmation(ctx: CanvasRenderingContext2D): void {
+    const cx = VIEW_W / 2;
+    const panelW = 344;
+    const title = this.incoming ? 'Заменить сохранение в слоте {n}?'
+      : expedition ? 'Удалить мир в слоте {n}?' : 'Удалить сохранение в слоте {n}?';
+    ctx.fillStyle = 'rgba(7,4,13,0.74)';
+    fillFrame(ctx);
+    drawPanel(ctx, cx - panelW / 2, 38, panelW, 202, { accent: '#ff7aa0' });
+    const heading = t(title).replace('{n}', String(this.slotSel + 1));
+    drawText(ctx, heading, cx, 57, { align: 'center', color: K.sel, scale: Math.min(1.5, (panelW - 32) / textWidth(heading)) });
+    const detail = t(this.incoming ? 'Текущий прогресс будет заменён.' : 'Прогресс в этом слоте не восстановить.');
+    drawText(ctx, detail, cx, 81, { align: 'center', color: K.text, scale: Math.min(1.25, (panelW - 32) / textWidth(detail)) });
+    const labels = [this.incoming ? 'Заменить' : (expedition ? 'Удалить мир' : 'Стереть'), 'Отмена'];
+    // On phones a repeat tap where «Удалить мир» was lands on Cancel, not on Delete.
+    // With two rows either arrow still toggles between the same two logical choices.
+    const order = this.phoneSlotActions() ? [1, 0] : [0, 1];
+    order.forEach((i, row) => this.renderSlotButton(ctx, t(labels[i]!), 106 + row * 65, 50,
+      i === this.slotMenuSel, i === 0 ? '#ff7aa0' : K.teal));
   }
 }
 

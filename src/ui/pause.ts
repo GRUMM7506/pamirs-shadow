@@ -1,3 +1,4 @@
+import { phoneUI } from './phone-menu';
 import {YARN_COPY} from '../story/expedition-yarn-quest';
 import {fannJournalLinked} from '../story/expedition-fann-journal';
 import {sharifJournalUi} from '../story/expedition-sharif-journal';
@@ -51,7 +52,7 @@ import { zoneVignette } from './titleart';
 import { PhotoMode } from './photo';
 import { getLang, t } from './i18n';
 import { cityQuote } from '../story/expedition-dialogue';
-import { dropTaps } from './taps';
+import { lastTap, dropTaps } from './taps';
 import { listStep, questPage } from './layout';
 import { ZONES, type ZoneId } from '../world/zones';
 import { frescoArt, FrescoModal, registerCast } from '../game/entities/npcs';
@@ -253,15 +254,25 @@ export class PauseMenu implements Modal {
         break;
     }
   }
+  mainRowY(index: number, count = this.items().length): number {
+    const step = phoneUI() ? Math.min(28, Math.floor(218 / count)) : 15;
+    return Math.round((VIEW_H - (30 + count*step)) / 2) + 22 + index*step;
+  }
   renderMain(ctx: CanvasRenderingContext2D, p: Play): void {
     this.rush = !!p.rush;
     const it = this.items();
-    const w = 158;
-    const h = 30 + it.length * 15;
-    const x = 30;
+    const mobile = phoneUI();
+    const step = mobile ? Math.min(28, Math.floor(218 / it.length)) : 15;
+    const w = mobile ? 180 : 158;
+    const h = 30 + it.length * step;
+    const x = mobile ? 14 : 30;
     let y = Math.round((VIEW_H - h) / 2);
     drawPanel(ctx, x, y, w, h, { title: t('Пауза') });
-    it.forEach((s, i) => menuItem(ctx, t(s), x + 26, y + 22 + i * 15, i === this.sel, { icon: PAUSE_ICONS[s], barW: w - 12 }));
+    it.forEach((s, i) => {
+      const yy = this.mainRowY(i, it.length);
+      menuItem(ctx, t(s), x + 26, yy, i === this.sel, { icon: PAUSE_ICONS[s], barW: w - 12, textScale: mobile ? Math.min(1.5, (w-42)/Math.max(1,textWidth(t(s)))) : 1 });
+      if (mobile) Object.assign(lastTap()!, { x0: x + 4, x1: x + w - 4, y0: yy - 5, y1: yy - 5 + step, preciseY: true });
+    });
     if (p.rush) {
       this.renderRush(ctx, p);
       this.renderAsk(ctx);
@@ -486,7 +497,8 @@ export class PauseMenu implements Modal {
       const localized = expedition && !atlas && !p.rush;
       FRESCO_IDS.forEach((id, i) => {
         const has = s.frescoes.includes(id);
-        menuItem(ctx, has ? frescoTranscription(id, FRESCOES[id]!, localized).title : localized ? frescoUnknown() : '— не найдена —', LX, 54 + i * 19, i === this.sub, { disabled: !has, icon: 'fresco', barW: 196 });
+        const label=has ? frescoTranscription(id, FRESCOES[id]!, localized).title : localized ? frescoUnknown() : '— не найдена —';
+        menuItem(ctx, label, LX, 54 + i * 19, i === this.sub, { textScale:phoneUI()?Math.min(1.4,169/Math.max(1,textWidth(label))):1, disabled: !has, icon:'fresco', barW:196 });
       });
       const id = FRESCO_IDS[this.sub]!;
       if (s.frescoes.includes(id)) {

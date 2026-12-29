@@ -85,3 +85,48 @@ test('stale NG+ choice cannot replace a later saved game',()=>{
   expect(j.title.page).toBe('slots');expect(j.game.setScene).not.toHaveBeenCalled();
   expect(sameSlotSnapshot(before,slotSnapshot(0))).toBe(true);expect(j.ops).toEqual([]);
 });
+
+test('Expedition delete has a harmless default and only touches its own slot and trail',()=>{
+  const j=setup(true);
+  j.seed(1,8,2);
+  j.data.set('pamir_shadow_slot_0','classic exact bytes');
+  j.data.set('pamir_shadow_trail_0','classic ghost exact bytes');
+  j.data.set('atlas4:pamir_shadow_slot_0','atlas exact bytes');
+  j.data.set('expedition4:pamir_shadow_settings','settings exact bytes');
+  const prior=new Map(j.data);
+  j.title.slotSel=0;j.title.slotPick('Стереть');
+  expect(j.title.slotMenuSel).toBe(1);
+  j.confirm();
+  expect(j.title.page).toBe('slots');expect(j.data).toEqual(prior);expect(j.ops).toEqual([]);
+
+  j.title.slotPick('Стереть');j.title.slotMenuSel=0;j.confirm();
+  prior.delete(j.slot(0));prior.delete(j.trail(0));
+  expect(j.data).toEqual(prior);
+  expect(j.ops).toEqual([j.slot(0),j.trail(0)]);
+  expect(j.title.msg).toBe('Мир удалён.');
+  expect(j.title.slotItems()).toEqual(['Новая игра','Назад']);
+});
+
+test('Expedition can explicitly delete unreadable bytes without treating them as a New Game slot',()=>{
+  const j=setup(true);
+  j.data.set(j.slot(0),'{invalid');
+  j.title.refresh();j.title.slotSel=0;
+  expect(j.title.slots[0]).toBeNull();
+  expect(j.title.slotItems()).toEqual(['Стереть','Назад']);
+  j.title.slotPick('Новая игра');
+  expect(j.title.page).not.toBe('diff');
+  j.title.slotPick('Стереть');j.title.slotMenuSel=0;j.confirm();
+  expect(j.data.has(j.slot(0))).toBe(false);expect(j.data.has(j.trail(0))).toBe(false);
+  expect(j.title.slotItems()).toEqual(['Новая игра','Назад']);
+});
+
+test('a denied save deletion preserves the trail and does not report success',()=>{
+  const j=setup(true);
+  const before = new Map(j.data);
+  const removeItem = vi.spyOn(localStorage,'removeItem').mockImplementation(()=>{ throw Error('blocked'); });
+  j.title.slotSel=0;j.title.slotPick('Стереть');j.title.slotMenuSel=0;j.confirm();
+  expect(removeItem).toHaveBeenCalledExactlyOnceWith(j.slot(0));
+  expect(j.data).toEqual(before);
+  expect(j.title.msg).toBe('Не удалось полностью удалить сохранение.');
+  expect(j.title.slots[0]).not.toBeNull();
+});

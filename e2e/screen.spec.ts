@@ -30,8 +30,11 @@ async function open(page: Page, url = '/'): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(url);
-  await page.waitForFunction(() => (window as unknown as { __view?: unknown }).__view);
-  await page.waitForTimeout(700);
+  await page.waitForFunction(() => {
+    const w = window as unknown as { __view?: unknown; __game?: { scene?: { id?: string; t?: number } } };
+    const scene = w.__game?.scene;
+    return !!w.__view && !!scene && (scene.id !== 'Title' || (scene.t ?? 0) > 30);
+  }, null, {timeout: 60000});
   return errors;
 }
 
@@ -50,7 +53,7 @@ test('телефон 20:9: кадр шире 16:9 и закрывает экра
   expect(box.y + box.height).toBeGreaterThanOrEqual(404.5);
   await tapUi(page, 240, 60); // «коснись экрана»
   await expect.poll(() => scenePage(page)).toBe('main');
-  await tapUi(page, 240, 125); // Играть
+  { const pt=await page.evaluate("(() => { const t=window.__game.scene; return t.mainPoint(t.mainItems().indexOf('Играть')); })()") as {x:number;y:number}; await tapUi(page, pt.x,pt.y); }
   await expect.poll(() => scenePage(page)).toBe('slots');
   expect(errors).toEqual([]);
   await ctx.close();
@@ -67,9 +70,20 @@ test('планшет 4:3: кадр выше 16:9 и закрывает экра�
   const box = (await page.locator('#game').boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(1023.5);
   expect(box.height).toBeGreaterThanOrEqual(767.5);
-  // комната ниже кадра: камера стоит по центру, сверху и снизу — продолжение стен
-  const cam = await page.evaluate(() => (window as unknown as { __game: { scene: { cam: { x: number; y: number } } } }).__game.scene.cam);
-  expect(cam.y).toBe(-44);
+  // Камера уже масштабирует мир, а не дорисовывает стены за пределами комнаты.
+  // Старый oracle y=-44 соответствует удалённому режиму, не актуальному Camera.fit.
+  const cam = () => page.evaluate(() => {
+    const w=window as unknown as {__dev:{state():{room:string;scene:string;fading:boolean}};__game:{scene:{cam:{x:number;y:number;boundsW:number;boundsH:number;viewW:number;viewH:number;zoom:number;minX:number;maxX:number;minY:number;maxY:number}}}};
+    const c=w.__game.scene.cam;return {state:w.__dev.state(),x:c.x,y:c.y,boundsW:c.boundsW,boundsH:c.boundsH,viewW:c.viewW,viewH:c.viewH,zoom:c.zoom,minX:c.minX,maxX:c.maxX,minY:c.minY,maxY:c.maxY};
+  });
+  await expect.poll(cam,{timeout:30000}).toMatchObject({state:{room:'c_antenna',scene:'Play',fading:false},boundsW:480,boundsH:272,y:0,minY:0,maxY:0});
+  const c=await cam();
+  expect(c.zoom).toBeCloseTo(360/272);
+  expect(c.viewW*c.zoom).toBeCloseTo(v.w);
+  expect(c.viewH*c.zoom).toBeCloseTo(v.h);
+  expect(c.x).toBeGreaterThanOrEqual(c.minX);
+  expect(c.x).toBeLessThanOrEqual(c.maxX);
+  expect(c.x+c.viewW).toBeLessThanOrEqual(c.boundsW+1e-6);
   await page.waitForTimeout(600);
   expect(errors).toEqual([]);
   await ctx.close();
@@ -89,7 +103,7 @@ test('телефон вертикально: кадр повёрнут и зан
   expect(box.height).toBeGreaterThanOrEqual(899.5);
   await tapUi(page, 240, 60);
   await expect.poll(() => scenePage(page)).toBe('main');
-  await tapUi(page, 240, (await page.evaluate("(() => { const t = window.__game.scene; return t.mainY(t.mainItems().indexOf('Настройки')) + 5; })()")) as number); // Настройки
+  { const pt=await page.evaluate("(() => { const t=window.__game.scene; return t.mainPoint(t.mainItems().indexOf('Настройки')); })()") as {x:number;y:number}; await tapUi(page, pt.x,pt.y); }
   await expect.poll(() => scenePage(page)).toBe('settings');
   expect(errors).toEqual([]);
   await ctx.close();

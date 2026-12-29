@@ -9,6 +9,7 @@ import { cityRoute } from '../game/city-route';
 import { mapAnchor } from '../world/room';
 import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { fillFrame } from './viewframe';
+import { phoneUI } from './phone-menu';
 import { drawText, textWidth } from '../gfx/font';
 import { makeCanvas } from '../gfx/canvas';
 import { drawGlow } from '../gfx/light';
@@ -406,6 +407,8 @@ function zoneLabels(ctx: CanvasRenderingContext2D, p: Play, r: MapRect, ox: numb
 const AREA: MapRect = { x: 16, y: 24, w: VIEW_W - 32, h: 178 };
 /** Тач-крестовина карты: центр в 26 px от правого нижнего угла, кнопки ±19, радиус 8. */
 const PAD_C = 26;
+const PHONE_PAD_C = 37;
+const phonePadBox: MapRect = {x: AREA.x+AREA.w-74,y: AREA.y+AREA.h-74,w:74,h:74};
 const PAD_BOX: MapRect = { x: AREA.x + AREA.w - PAD_C - 28, y: AREA.y + AREA.h - PAD_C - 28, w: PAD_C + 28, h: PAD_C + 28 };
 
 export class MapView implements Modal {
@@ -481,7 +484,7 @@ export class MapView implements Modal {
     ctx.globalAlpha = 1;
     ctx.restore();
     const v = drawWorldMap(ctx, p, AREA, this.cw, this.ch, this.cam, this.t);
-    drawGoal(ctx, p, AREA, v, this.t, p.input.device === 'touch' ? PAD_BOX : undefined);
+    drawGoal(ctx, p, AREA, v, this.t, p.input.device === 'touch' ? (phoneUI()?phonePadBox:PAD_BOX) : undefined);
     ctx.globalAlpha = 0.55;
     ctx.drawImage(compass(), AREA.x + AREA.w - 26, AREA.y + 4);
     ctx.globalAlpha = 1;
@@ -559,7 +562,8 @@ export class MapView implements Modal {
     // о тайных ходах легенда молчит, пока не найден первый
     if (Object.keys(p.save.flags).some((k) => k.startsWith('pass:'))) items.push([MAP_SECRET, 'тайный ход']);
     // в одну строку или в две — сколько влезет
-    const iw = (l: string): number => 13 + textWidth(l) + 8;
+    const sc=phoneUI()?1.3:1, lineH=phoneUI()?15:12;
+    const iw = (l: string): number => 13 + textWidth(l,sc) + 8;
     const rows: (typeof items)[] = [[]];
     let acc = 0;
     for (const it of items) {
@@ -574,41 +578,42 @@ export class MapView implements Modal {
       let w = 0;
       for (const [, l] of row) w += iw(l);
       let x = Math.round((VIEW_W - w + 8) / 2);
-      const yy = y + r * 12;
+      const yy = y + r * lineH;
       for (const [ic, l] of row) {
         if (ic.startsWith('#')) {
           ctx.fillStyle = ic;
           ctx.fillRect(x + 1, yy + 4, 8, 3);
         } else drawIcon(ctx, ic as IconName, x + 5, yy + 5);
-        drawText(ctx, l, x + 13, yy, { color: UI.dim, shadow: null });
+        drawText(ctx, l, x + 13, yy, { scale:sc, color: UI.dim, shadow: null });
         x += iw(l);
       }
     });
-    return y + rows.length * 12 + 1;
+    return y + rows.length * lineH + 1;
   }
   /** Тач: крестовина двигает приближенную карту, кнопка в центре — масштаб. */
   private touchPad(ctx: CanvasRenderingContext2D): void {
-    const cx = AREA.x + AREA.w - PAD_C;
-    const cy = AREA.y + AREA.h - PAD_C;
+    const phone=phoneUI(), c=phone?PHONE_PAD_C:PAD_C, radius=phone?12:8, gap=phone?25:19;
+    const cx = AREA.x + AREA.w - c;
+    const cy = AREA.y + AREA.h - c;
     const btn = (x: number, y: number, label: string, sel: boolean, on: boolean): void => {
       ctx.globalAlpha = on ? 0.85 : 0.35;
       ctx.fillStyle = 'rgba(13,7,22,0.85)';
       ctx.beginPath();
-      ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = sel ? K.sel : '#8a7aa8';
       ctx.lineWidth = 1;
       ctx.stroke();
-      drawText(ctx, label, x, y - 5, { align: 'center', color: sel ? K.sel : '#c8bfd8', shadow: null });
+      drawText(ctx, label, x, y - (phone?7:5), { scale:phone?1.4:1, align: 'center', color: sel ? K.sel : '#c8bfd8', shadow: null });
       ctx.globalAlpha = 1;
-      addTap({ x0: x - 9, x1: x + 9, y0: y - 9, y1: y + 9, ax: x, ay: y, sel, noConfirm: !sel });
+      addTap({ x0: x - radius-1, x1: x + radius+1, y0: y - radius-1, y1: y + radius+1, ax: x, ay: y, sel, noConfirm: !sel });
     };
     const z = this.zoomed;
     btn(cx, cy, z ? '-' : '+', true, true);
-    btn(cx, cy - 19, '↑', false, z);
-    btn(cx, cy + 19, '↓', false, z);
-    btn(cx - 19, cy, '←', false, z);
-    btn(cx + 19, cy, '→', false, z);
+    btn(cx, cy - gap, '↑', false, z);
+    btn(cx, cy + gap, '↓', false, z);
+    btn(cx - gap, cy, '←', false, z);
+    btn(cx + gap, cy, '→', false, z);
   }
 }
 

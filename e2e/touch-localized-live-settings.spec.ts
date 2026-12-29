@@ -23,6 +23,8 @@ const expected = {
 type WindowProbe = Omit<FannWindow,'__view'> & {
   __view(): ReturnType<FannWindow['__view']> & { ox: number; oy: number };
   __localeScene?: Play;
+  __castWitness?: {frame:number;mask:number;cur:number;prev:number;fuel:number;lit:boolean;castCd:number};
+  __restoreCastProbe?: () => void;
 };
 const read = (page: Page) => page.evaluate(() => {
   const w = window as unknown as WindowProbe, g = w.__game, p = g.scene as Play;
@@ -81,9 +83,9 @@ async function continueFromTitle(page: Page, touch: FannTouch) {
     // Reading the real title layout; no selecting state through the test.
     const i = t.mainItems().indexOf('Продолжить');
     if (i < 0) throw new Error('The saved Expedition slot is missing');
-    return t.mainY(i) + 5;
+    return t.mainPoint(i);
   });
-  await tapMenu(page, 240, y);
+  await tapMenu(page, y.x, y.y);
   const titleState=()=>page.evaluate(()=>{
     const w=window as unknown as WindowProbe,g=w.__game,t=g.scene as Title;
     return {scene:g.scene?.id,page:t.page,sel:t.sel,fading:g.fading,queue:g.input.queue.length,
@@ -141,7 +143,7 @@ async function changeLocale(page: Page, touch: FannTouch, from: Lang, to: Lang) 
     const items = m.items();
     const i = items.indexOf('Настройки');
     if (i < 0) throw new Error('No real Pause Settings item');
-    return Math.round((270 - (30 + 15*items.length))/2) + 22 + 15*i + 5;
+    return m.mainRowY(i) + 5;
   });
   await tapMenu(page, 80, menuY);
   await expect.poll(async () => (await read(page)).modal).toBe('settings');
@@ -153,17 +155,18 @@ async function changeLocale(page: Page, touch: FannTouch, from: Lang, to: Lang) 
     if(i<0) throw new Error('Language option is not present');
     return i;
   });
-  // SettingsPanel main renders all first rows (above fold) at x70, y18+12+i*14.
+  // Read the physical bounds of the named option; both touches go through the canvas.
   expect(row).toBe(5);
-  const y = 18+12+row*14+5;
+  const box = await page.evaluate(i=>(((window as unknown as WindowProbe).__game.scene as Play).modal as PauseMenu).settings!.optionBox(i),row);
+  const y = box.y + box.h/2;
   // Tapping a new row also confirms it, as tapPlan specifies. Both transitions
   // therefore take two real forward steps in the menu (EN→RU→TG, TG→EN→RU).
   const middle = from === 'en' ? 'ru' : 'en';
   expect(['en:tg','tg:ru']).toContain(from+':'+to);
-  await tapMenu(page, 100, y);
+  await tapMenu(page, box.x+18, y);
   await expect.poll(async () => (await read(page)).lang).toBe(middle);
   expect((await read(page)).selection).toBe(row);
-  await tapMenu(page, 382, y);
+  await tapMenu(page, box.x+box.w-12, y);
   await expect.poll(async () => (await read(page)).lang).toBe(to);
   expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).lang, settingsKey)).toBe(to);
   await touch.button('back');
@@ -359,15 +362,44 @@ for(const fixture of [
       expect((await read(page)).fuel).toBeLessThan(before.fuel);
       expect((await read(page)).flags?.['lamp:h_hall:3,13']??0).toBe(0);
       const afterLight=await read(page);
-      // Check actual trusted Cast after language changes and distinct masks.
-      await touch.button('cast');
+      // Cast is edge-triggered; its cooldown is only 22 ticks. Latch the actual
+      // first physical Cast edge after the forwarded update, before CDP or a
+      // delayed rAF observer can miss that transient. No input or actor mutation.
+      await page.evaluate(cast=>{
+        const w=window as unknown as WindowProbe,g=w.__game,p=g.scene as Play;
+        const original=g.update;
+        const update=()=>{
+          original.call(g);
+          const i=g.input;
+          if(g.scene===p&&!w.__castWitness&&i.touchMask===cast&&i.cur===cast&&!(i.prev&cast)){
+            w.__castWitness={frame:i.frame,mask:i.touchMask,cur:i.cur,prev:i.prev,
+              fuel:p.light,lit:p.lighting,castCd:p.castCd};
+          }
+        };
+        delete w.__castWitness;
+        g.update=update;
+        w.__restoreCastProbe=()=>{g.update=original;delete w.__restoreCastProbe;delete w.__castWitness;};
+      },BIT.cast);
       try{
+        await touch.button('cast');
         await expect.poll(async()=>(await read(page)).mask).toBe(BIT.cast);
-        await page.waitForFunction(({fuel})=>{
-          const p=(window as unknown as WindowProbe).__game.scene as Play;
-          return p.castCd>0&&p.light<=fuel-.99&&!p.lighting;
-        },{fuel:afterLight.fuel});
-      }finally{await touch.release();}
+        const witness=await page.waitForFunction(()=>(window as unknown as WindowProbe).__castWitness,
+          undefined,{timeout:15000}).then(h=>h.jsonValue());
+        if(!witness)throw new Error('Physical Cast edge witness missing');
+        expect(witness).toMatchObject({mask:BIT.cast,cur:BIT.cast,lit:false});
+        expect(witness.prev&BIT.cast).toBe(0);
+        expect(witness.castCd).toBeGreaterThan(0);
+        expect(witness.fuel).toBeLessThanOrEqual(afterLight.fuel-.99);
+        expect(witness.fuel).toBeCloseTo(afterLight.fuel-1,2);
+      }finally{
+        await page.evaluate(()=>(window as unknown as WindowProbe).__restoreCastProbe?.());
+        await touch.releaseAtNextFrame();
+        const after=await page.evaluate(()=>(window as unknown as WindowProbe).__game.input.frame);
+        await page.waitForFunction(after=>{
+          const i=(window as unknown as WindowProbe).__game.input;
+          return i.frame>=after+2&&i.touchMask===0&&i.cur===0&&i.queue.length===0;
+        },after,{timeout:15000});
+      }
       // Dash is the same physical input for the owned hook as for dash. The
       // Hall has no grappling ring: here this input must perform a real dash.
       await liveFrames(page,24);

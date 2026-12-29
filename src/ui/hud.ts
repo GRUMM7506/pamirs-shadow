@@ -1,3 +1,4 @@
+import { phoneUI } from './phone-menu';
 import {isAuthoredTugaiWhisper} from '../world/whisper-route';
 import {isAuthoredFannGlass} from '../world/glass-route';
 import {FANN_PIPE_ROOM} from '../world/fann-pipe';
@@ -257,7 +258,9 @@ export function hudLayout(p: Play): void {
   const s = p.save;
   const st = p.game.settings;
   // размер интерфейса округляется до целого числа настоящих пикселей на пиксель значка — иначе 1,25 даёт рваные сердца
-  const sc = (L.sc = st.uiScale === 1 ? 1 : Math.max(1, Math.round(st.uiScale * HD.s)) / HD.s);
+  const mobile = phoneUI();
+  const desired = st.uiScale * (mobile ? 1.35 : 1);
+  const sc = (L.sc = mobile && HD.s < 2 ? desired : desired === 1 ? 1 : Math.max(1,Math.round(desired * HD.s)) / HD.s);
   L.touch = touchShown();
   heroBox(p);
 
@@ -285,10 +288,10 @@ export function hudLayout(p: Play): void {
 
   // мини-карта, секундомер
   L.mapOn = st.minimap && !p.bossActive && !p.rush;
-  L.mapX = VIEW_W - 78 - (L.touch ? 32 : 6);
+  L.mapX = VIEW_W - 78 - (L.touch ? (phoneUI() ? 40 : 32) : 6);
   if (L.mapOn) reserve(L.mapX - 2, L.mapY - 2, 82, 48);
   L.timerOn = st.speedrunTimer || !!p.rush;
-  L.timerX = L.mapOn ? L.mapX + 78 : VIEW_W - (L.touch ? 32 : 8);
+  L.timerX = L.mapOn ? L.mapX + 78 : VIEW_W - (L.touch ? (phoneUI() ? 40 : 32) : 8);
   L.timerY = L.mapOn ? 52 : 8;
   if (L.timerOn) reserve(L.timerX - 64, L.timerY - 1, 66, 12);
   if (L.touch) reserveTouch();
@@ -311,7 +314,7 @@ export function hudLayout(p: Play): void {
 
   // верхняя полоса уведомлений: между блоком здоровья и мини-картой
   L.laneL = Math.round((L.statusW + 4) * sc) + 4;
-  L.laneR = (L.mapOn ? L.mapX - 2 : L.timerOn ? L.timerX - 66 : L.touch ? VIEW_W - 30 : VIEW_W - 4) - 6;
+  L.laneR = (L.mapOn ? L.mapX - 2 : L.timerOn ? L.timerX - 66 : L.touch ? VIEW_W - (phoneUI() ? 38 : 30) : VIEW_W - 4) - 6;
   L.laneTop = bossBar && L.bossTop ? 42 : 12;
   L.below = Math.max(Math.round((L.statusH + 2) * sc), L.mapOn ? 52 : 0, L.timerOn ? L.timerY + 12 : 0, L.laneTop) + 8;
   updateNotes(p);

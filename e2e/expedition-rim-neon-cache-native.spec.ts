@@ -165,7 +165,7 @@ async function touchJournal(j:TrackNative,info:TestInfo,paid:boolean){
   await p.touchscreen.tap(vp.width/2+(v.rot?-t:u),vp.height/2+(v.rot?u:t));await j.drive([],3);await settle(j);
  };
  await tapControl('pause');await expect.poll(()=>menu(j)).toMatchObject({page:'main'});const main=await menu(j),items=main!.items,idx=items.findIndex(s=>/Journal|Журнал|Дафтар/i.test(s));expect(idx).toBeGreaterThanOrEqual(0);
- const y=Math.round((270-(30+items.length*15))/2)+22+idx*15;await tapUi(100,y,'row');await expect.poll(()=>menu(j)).toMatchObject({page:'journal',tab:0});
+ const y=await p.evaluate(i=>(((window as unknown as W).__game.scene as Play).modal as import('../src/ui/pause').PauseMenu).mainRowY(i)+5,idx);await tapUi(100,y,'row');await expect.poll(()=>menu(j)).toMatchObject({page:'journal',tab:0});
  if(paid){await tapUi(423,28,'tab');expect(await menu(j)).toMatchObject({tab:5});await labels(j,'en',true);await shot(j,info,'touch-actual-finds');await tapUi(350,28,'tab');expect(await menu(j)).toMatchObject({tab:4});}
  else{await tapUi(416,28,'tab');expect(await menu(j)).toMatchObject({tab:4});await labels(j,'en',false);await shot(j,info,'touch-summary-before');}
  await tapControl('back');await expect.poll(()=>menu(j)).toMatchObject({page:'main'});await tapControl('back');await expect.poll(()=>menu(j)).toBeNull();

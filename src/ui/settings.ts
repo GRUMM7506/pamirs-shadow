@@ -1,4 +1,5 @@
 /** Настройки: громкость, эффекты, интерфейс, управление (переназначение), тач. Общие для титульного экрана и паузы. */
+import { phoneUI, phoneOptionBox } from './phone-menu';
 import { addTap, dropTaps, lastTap } from './taps';
 import { canFullscreen, enterFullscreen, exitFullscreen, installHelp, isFullscreen, isIOS, isStandalone } from './install';
 import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
@@ -281,7 +282,7 @@ export class SettingsPanel {
       sound.sfx('blip', 1.2, 0.3);
     }
     if (this.sel < this.scroll) this.scroll = this.sel;
-    const visible = this.isGraphicsPage() ? 8 : 15;
+    const visible = phoneUI() && !this.isGraphicsPage() ? rows.length : this.isGraphicsPage() ? 8 : 15;
     if (this.sel >= this.scroll + visible) this.scroll = this.sel - visible + 1;
     const r = rows[this.sel]!;
     const dx = (input.pressed('right') ? 1 : 0) - (input.pressed('left') ? 1 : 0);
@@ -304,10 +305,44 @@ export class SettingsPanel {
       else this.done = true;
     }
   }
+  optionBox(index: number) { return phoneOptionBox(this.rows().length,index); }
+  private renderPhoneRows(ctx: CanvasRenderingContext2D, rows: Row[]): void {
+    rows.forEach((r, i) => {
+      const {x,y,w,h} = phoneOptionBox(rows.length, i);
+      const sel = this.sel === i;
+      // Calm glass rows, amber selection and an inset value field like a lantern dial.
+      ctx.fillStyle=sel?'rgba(155,104,54,.18)':'rgba(8,5,16,.24)';
+      ctx.fillRect(x,y+1,w,h-2);
+      ctx.fillStyle=sel?K.goldD:'rgba(154,130,174,.21)';
+      ctx.fillRect(x+5,y+h-1,w-10,1);
+      if(sel){ctx.fillStyle=K.goldL;ctx.fillRect(x,y+5,2,h-10);}
+      const val = r.kind === 'toggle' ? t(r.get() ? 'вкл' : 'выкл') :
+        r.kind === 'choice' ? r.get() : r.kind === 'slider' ? String(Math.round(r.get()*100)/100) : r.value ?? '›';
+      const valW = Math.min(w * 0.46, Math.max(r.kind === 'slider' || r.kind === 'choice' ? 66 : 16, textWidth(val)*1.28+12));
+      if(r.kind!=='action'){
+        ctx.fillStyle='rgba(6,4,12,.42)';
+        ctx.fillRect(x+w-valW,y+4,valW-2,h-8);
+      }
+      const ys = y + (h-14)/2;
+      const target = Math.min(1.55, (w-valW-22)/Math.max(1,textWidth(r.label)));
+      drawText(ctx,r.label,x+8,ys,{color:sel?UI.sel:UI.text,scale:target});
+      const scaledVal = Math.min(1.35, (valW-8-(r.kind === 'slider' || r.kind === 'choice'?18:0))/Math.max(1,textWidth(val)));
+      drawText(ctx,val,x+w-valW/2,ys+1,{align:'center',color:UI.teal,scale:scaledVal});
+      if (r.kind === 'slider' || r.kind === 'choice') {
+        drawText(ctx,'‹',x+w-valW,ys+1,{color:K.goldL,scale:1.4});
+        drawText(ctx,'›',x+w-4,ys+1,{align:'right',color:K.goldL,scale:1.4});
+      }
+      // Keep logical list anchors independent of grid columns, so a tap crosses them
+      // using exactly the same up/down order as a keyboard selection.
+      addTap({x0:x,x1:x+w,y0:y,y1:y+h,ax:0,ay:i,sel,preciseY:true,
+        valueX:r.kind === 'action' ? undefined : x+w-valW});
+    });
+  }
   render(ctx: CanvasRenderingContext2D): void {
     drawScrim(ctx, 0.55);
     const graphics = this.isGraphicsPage();
-    const x = graphics ? 24 : 70;
+    const mobile = phoneUI();
+    const x = mobile ? 16 : graphics ? 24 : 70;
     const y = 18;
     const w = VIEW_W - x * 2;
     const h = VIEW_H - 34;
@@ -317,7 +352,8 @@ export class SettingsPanel {
     const rows = this.rows();
     const vis = graphics ? 8 : 15;
     const step = graphics ? 20 : 14;
-    rows.slice(this.scroll, this.scroll + vis).forEach((r, i) => {
+    if (mobile && !graphics) this.renderPhoneRows(ctx, rows);
+    else rows.slice(this.scroll, this.scroll + vis).forEach((r, i) => {
       const idx = i + this.scroll;
       const yy = y + 12 + i * step;
       const sel = idx === this.sel;
@@ -386,7 +422,7 @@ export class SettingsPanel {
         drawText(ctx, r.value, vx, yy, { align: 'right', color: sel ? UI.sel : UI.text });
       } else if (sel) drawText(ctx, '›', vx, yy, { align: 'right', color: UI.teal });
     });
-    drawScroll(ctx, x + w - 8, y + 12, vis * step - 4, this.scroll, vis, rows.length);
+    if (!mobile || graphics) drawScroll(ctx, x + w - 8, y + 12, vis * step - 4, this.scroll, vis, rows.length);
     if (graphics) {
       const lineY = y + h - 44;
       ctx.fillStyle = 'rgba(138,122,168,0.28)';
@@ -413,6 +449,7 @@ export class SettingsPanel {
       drawPanel(ctx, x + 20, py, w - 40, ph, { title: t('Полный экран') });
       lines.forEach((l, i) => drawText(ctx, l, VIEW_W / 2, py + 13 + i * 11, { align: 'center', color: i === 0 ? UI.dim : UI.text }));
       // коснуться панели — закрыть
+      dropTaps();
       addTap({ x0: x + 20, x1: x + w - 20, y0: py, y1: py + ph, ax: x + 20, ay: py, sel: true });
     } else if (this.page === 'controls') {
       drawText(ctx, t('Геймпад: раскладка стандартная'), VIEW_W / 2, y + h - 18, { align: 'center', color: UI.dim });
