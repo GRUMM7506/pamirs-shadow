@@ -33,28 +33,54 @@ export function sculptWalls(w: number, h: number, z: ZoneDef, seed: number, fron
       if(front[i]!>0)return front;
       return fake&&fake[i]!>0?fake:undefined;
     };
+    const main=rear?back!:front, spare=rear?undefined:fake;
+    const f=rear?.86:1;
+    const tr=tint[0]!,tg=tint[1]!,tb=tint[2]!;
+    // One horizontal run of the same light: the hottest loop of the whole bake.
+    const run=(y:number,x0:number,x1:number,k:number,glaze:number)=>{
+      const m=1+(k-1)*f, gf=glaze*f;
+      for(let i=(y*w+x0)*4,end=(y*w+x1)*4;i<end;i+=4){
+        let a=main;
+        if(a[i+3]===0){
+          if(!spare||spare[i+3]===0)continue;
+          a=spare;
+        }
+        const r=a[i]!,g=a[i+1]!,b=a[i+2]!;
+        if(gf===0){
+          a[i]=Math.round(Math.min(255,r*m));
+          a[i+1]=Math.round(Math.min(255,g*m));
+          a[i+2]=Math.round(Math.min(255,b*m));
+          continue;
+        }
+        const value=r>g?(r>b?r:b):(g>b?g:b);
+        const t=gf*Math.min(1,value/48),q=1-t;
+        a[i]=Math.round(Math.min(255,r*m*q+tr*t));
+        a[i+1]=Math.round(Math.min(255,g*m*q+tg*t));
+        a[i+2]=Math.round(Math.min(255,b*m*q+tb*t));
+      }
+    };
     const touch=(x:number,y:number,k:number,glaze=0)=>{
-      const a=at(x,y);if(!a)return;
-      const i=(y*w+x)*4;
-      const value=Math.max(a[i]!,a[i+1]!,a[i+2]!);
-      const f=rear?.86:1;
-      const g=glaze*f*Math.min(1,value/48);
-      const m=1+(k-1)*f;
-      for(let ch=0;ch<3;ch++)a[i+ch]=Math.round(Math.max(0,Math.min(255,a[i+ch]!*m*(1-g)+tint[ch]!*g)));
+      if(x>=0&&y>=0&&x<w&&y<h)run(y,x,x+1,k,glaze);
     };
     const poly=(pts:readonly Point[],k:number,g=0)=>{
-      const top=Math.max(0,Math.floor(Math.min(...pts.map(p=>p[1]))));
-      const bottom=Math.min(h,Math.ceil(Math.max(...pts.map(p=>p[1]))));
+      let lo=Infinity,hi=-Infinity;
+      for(const p of pts){if(p[1]<lo)lo=p[1];if(p[1]>hi)hi=p[1];}
+      const top=Math.max(0,Math.floor(lo)),bottom=Math.min(h,Math.ceil(hi));
+      const xs:number[]=[];
       for(let y=top;y<bottom;y++){
-        const yy=y+.5, xs:number[]=[];
+        const yy=y+.5;
+        xs.length=0;
         for(let i=0;i<pts.length;i++){
-          const a=pts[i]!,b=pts[(i+1)%pts.length]!;
+          const a=pts[i]!,b=pts[i+1===pts.length?0:i+1]!;
           if((a[1]<=yy&&b[1]>yy)||(b[1]<=yy&&a[1]>yy))
             xs.push(a[0]+(yy-a[1])*(b[0]-a[0])/(b[1]-a[1]));
         }
-        xs.sort((a,b)=>a-b);
-        for(let j=0;j+1<xs.length;j+=2)
-          for(let x=Math.max(0,Math.ceil(xs[j]!-.5));x<Math.min(w,Math.ceil(xs[j+1]!-.5));x++)touch(x,y,k,g);
+        if(xs.length>2)xs.sort((a,b)=>a-b);
+        else if(xs.length===2&&xs[0]!>xs[1]!)xs.reverse();
+        for(let j=0;j+1<xs.length;j+=2){
+          const from=Math.max(0,Math.ceil(xs[j]!-.5)),to=Math.min(w,Math.ceil(xs[j+1]!-.5));
+          if(from<to)run(y,from,to,k,g);
+        }
       }
     };
     const line=(x:number,y:number,x1:number,y1:number,k:number,g=0)=>{

@@ -516,7 +516,9 @@ import { bilgeWindow } from '../gfx/submerged';
 import { lakeBed } from '../gfx/lake-bed';
 import { boatReply, lakeStreet } from '../gfx/expedition-lake';
 import { fallsLayout } from '../world/falls-layout';
-import { AdjacentCells } from '../gfx/adjacent-cells';
+import { AdjacentCells, type DoorwayJobs } from '../gfx/adjacent-cells';
+import { roomForecast } from '../gfx/room-forecast';
+import type { PixelJob } from '../gfx/room-pixels';
 import { stairArchitecture } from '../gfx/expedition-stair';
 import { watchArchitecture } from '../gfx/expedition-watch';
 import { drawYardBore, yardArchitecture } from '../gfx/expedition-yard';
@@ -583,7 +585,7 @@ import { mix } from '../gfx/canvas';
 import { drawGlow, LightLayer } from '../gfx/light';
 import { Particles, PK } from '../gfx/particles';
 import { flushHalos } from '../gfx/mobfx';
-import { bakeRoom, drawEdges, type RoomLayers } from '../gfx/tiles';
+import { bakeRoom, drawEdges, roomPixelJob, type RoomLayers } from '../gfx/tiles';
 import { isFannMine, paintFannMine } from '../gfx/fann-mine';
 import { ByteBudgetCache, canvasBytes, RENDER_CACHE_BUDGET, rgbaBytes } from '../gfx/resource-cache';
 import { renderProfile } from '../gfx/render-profile';
@@ -618,7 +620,7 @@ import { measureRoomGeometry } from '../gfx/room-geometry';
 import { cancelAtmosPreparation, prepareAtmos } from '../gfx/atmos-prebaked';
 import { weatherAt } from '../gfx/bgfx';
 import { sound } from '../audio/sound';
-import { CELL_H, CELL_W, parseRoom, type EntDef, type ParsedRoom, type RoomDef } from '../world/room';
+import { boundaries, CELL_H, CELL_W, parseRoom, type EntDef, type ParsedRoom, type RoomDef } from '../world/room';
 import { Workshop } from './entities/sharif';
 import { SHARIF } from '../world/rooms/sharif';
 import { crossing, openSeams } from '../world/threshold';
@@ -634,6 +636,7 @@ import { rulesOf, type Rules } from './difficulty';
 import { ngExtras, spawnEntity } from './spawn';
 import { drawHud } from '../ui/hud';
 import { drawRoomFade } from '../ui/transition';
+import { RoomGlide, type WorldView } from '../gfx/room-glide';
 import { ledgeOnMap } from '../world/ledge';
 import { fillKeys } from '../engine/input';
 import type { Modal } from '../ui/modal';
@@ -662,7 +665,23 @@ const desktopCity = expedition && typeof navigator !== 'undefined' &&
   ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 0) >= 8 &&
   typeof matchMedia !== 'undefined' && matchMedia('(pointer: fine)').matches;
 const BAKED = new ByteBudgetCache<string, RoomLayers>('room-layers',
-  desktopCity ? RENDER_CACHE_BUDGET.cityDesktop : RENDER_CACHE_BUDGET.rooms, { track: true });
+  desktopCity ? RENDER_CACHE_BUDGET.cityDesktop : RENDER_CACHE_BUDGET.rooms, {
+    track: true,
+    onRemove: (layers) => { for (const [key, held] of BAKED_JOBS) if (held === layers) BAKED_JOBS.delete(key); },
+  });
+/** Для каких заданий слои уже запечены: такие комнаты не нужно готовить заранее. */
+const BAKED_JOBS = new Map<string, RoomLayers>();
+const jobKey = (j: PixelJob): string => `${j.zid}:${j.seed}:${j.w}x${j.h}:${tileHash(j.rock, j.back)}`;
+function tileHash(rock: Uint8Array, back: Uint8Array | null): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < rock.length; i++) h = Math.imul(h ^ rock[i]!, 0x01000193);
+  if (back) for (let i = 0; i < back.length; i++) h = Math.imul(h ^ (back[i]! + 7), 0x01000193);
+  return h >>> 0;
+}
+/** Сид рисунка породы: у каждой комнаты свой. */
+const rockSeed = (def: RoomDef): number => def.x * 31 + def.y * 17;
+const wallJob = (def: RoomDef, map: Tilemap, back: Uint8Array | null, rush: boolean): PixelJob =>
+  roomPixelJob(map, def.zone, back, rockSeed(def), isFannMine(def.id), expedition && !atlas && !rush ? masonsTreadVeils(def) : undefined);
 function bakeCached(def: RoomDef, map: Tilemap, back: Uint8Array | null, seed: number, scenery: ScenePlan | null, rush=false): RoomLayers {
   const { id, zone, sceneryDensity } = def;
   const wetSpikeVisuals = expedition && !atlas && !rush && hasExpeditionSubmergedSpikes(def);
@@ -673,10 +692,8 @@ function bakeCached(def: RoomDef, map: Tilemap, back: Uint8Array | null, seed: n
   const quietVeil=expedition&&!atlas&&!rush&&id===FANN_ROOTS_ROOM&&underDropSeamKey(def,getRoom(UNDER_DROP_ROOM))
     ?ROOTS_DROP_FACE:undefined;
   const masonsVeils=expedition&&!atlas&&!rush?masonsTreadVeils(def):undefined;
-  let h = 0x811c9dc5;
-  for (let i = 0; i < map.data.length; i++) h = Math.imul(h ^ map.data[i]!, 0x01000193);
-  if (back) for (let i = 0; i < back.length; i++) h = Math.imul(h ^ (back[i]! + 7), 0x01000193);
-  const key = `${worldRevision}:${id}:${zone}:${seed}:${scenery?.seed ?? '-'}:${sceneryDensity ?? 1}:${scenery?.manualKey ?? '-'}:${map.w}x${map.h}:${back ? 1 : 0}:${h >>> 0}:${showVoid ? 'cutout' : '-'}${quietVeil?':quiet-drop':''}${wetSpikeVisuals?':wet-teeth':''}${masonsVeils?':masons-veil':''}`;
+  const h = tileHash(map.data, back);
+  const key = `${worldRevision}:${id}:${zone}:${seed}:${scenery?.seed ?? '-'}:${sceneryDensity ?? 1}:${scenery?.manualKey ?? '-'}:${map.w}x${map.h}:${back ? 1 : 0}:${h}:${showVoid ? 'cutout' : '-'}${quietVeil?':quiet-drop':''}${wetSpikeVisuals?':wet-teeth':''}${masonsVeils?':masons-veil':''}`;
   const hit = BAKED.get(key);
   if (hit) return hit;
   // Резерв по оценке пика: холсты + временные ImageData + два Uint16-поля расстояний.
@@ -701,7 +718,7 @@ function bakeCached(def: RoomDef, map: Tilemap, back: Uint8Array | null, seed: n
     }
     layers.glows = layers.glows.filter(g => def.footprint?.[Math.floor(g.y / ROOM_PX_H)]?.[Math.floor(g.x / ROOM_PX_W)] === '1');
   }
-  BAKED.set(key, layers, canvasBytes(layers.back, layers.front, layers.fake));
+  if (BAKED.set(key, layers, canvasBytes(layers.back, layers.front, layers.fake))) BAKED_JOBS.set(jobKey(wallJob(def, map, back, rush)), layers);
   return layers;
 }
 
@@ -718,6 +735,9 @@ export interface AttackState {
 
 /** Сколько кадров держать удар, чтобы замах созрел. */
 export const CHARGE_T = 30;
+
+/** Проём в соседнюю комнату и задания на её стены. */
+type Doorway = DoorwayJobs & { ready?: PixelJob[]; walls?: PixelJob };
 
 /** Сколько кадров тает силуэт убитого врага. */
 const CORPSE_T = 20;
@@ -901,6 +921,13 @@ export class Play implements Scene, PlayerHost {
   roomFade = 0;
   /** Куда ушёл герой при смене комнаты — только для рисунка шторки (ui/transition.ts). */
   fadeDir = '';
+  /** Проезд камеры из комнаты в комнату: старый вид остаётся на месте, новый въезжает (только картинка). */
+  private readonly glide = new RoomGlide();
+  private doorways: Doorway[] = [];
+  /** Рисуется вид уходящей комнаты: без героя, подписей и интерфейса. */
+  private plateOnly = false;
+  /** Комната, которую игрок и правда видел: без отрисовки (тесты, перемотка) снимать нечего. */
+  private drawnRoom = '';
   /** Карточка победы над стражем. */
   victory: { title: string; t: number; color: string; head?: string } | null = null;
   /** Подсказка про лечение уже показана в этой сессии. */
@@ -1303,6 +1330,9 @@ export class Play implements Scene, PlayerHost {
   }
 
   loadRoom(id: string, entry: 'save' | 'start' | { x: number; y: number }, keepVel = false): void {
+    // keepVel — герой перешёл порог сам: пока старая комната ещё цела, снимаем её вид для проезда камеры
+    const next = keepVel ? getRoom(id) : undefined;
+    if (next) this.holdView(next);
     if(expedition&&!atlas&&!this.rush&&entry==='save'&&(id===MILL_SLUICE_ROOM||id===MILL_COUNTERWEIGHT_ROOM||id===MILL_DRIVE_ROOM||id===MILL_DRYING_ROOM||id===MILL_BAG_CHUTE_ROOM)&&!this.has('double')&&getRoom(MILL_STORE_ROOM)){
       id=this.save.room=MILL_STORE_ROOM;
       this.save.saveId='';
@@ -1919,46 +1949,13 @@ export class Play implements Scene, PlayerHost {
       })
       : undefined;
     this.map = this.room.map;
-    openSeams(def,this.map);
-    // Isolated bilge beneath the cabin. Never mutate the shared atlas rows.
-    if (expedition && id === 'l_wreck' && this.save.flags.l_hold_drained) {
-      for (let y=13;y<=16;y++) for (let x=8;x<=12;x++) this.map.set(x,y,T.EMPTY);
-    }
+    const back = this.shapeTerrain(def, this.room);
+    this.planDoorways();
     this.zone = ZONES[def.zone];
     sound.env(def.zone, this.zone.material, !!def.indoor);
-    const autoBack = !!def.indoor;
-    let back = this.room.back;
-    if (autoBack) {
-      back = new Uint8Array(back.length);
-      for (let i = 0; i < back.length; i++) back[i] = this.map.data[i] === T.SOLID ? 0 : 1;
-    }
-    // уже разбитые стены остаются разбитыми
-    for (const k of this.save.collected) {
-      if (!k.startsWith(`wall:${id}:`)) continue;
-      const [bx, by] = k.slice(k.lastIndexOf(':') + 1).split(',').map(Number) as [number, number];
-      // For the new Hall slab, only the three canonical wall identities
-      // can restore a broken group. Older unrelated wall keys keep their
-      // existing migration behaviour.
-      if(!masonsWallRestoreAllowed(def,k,bx,by)||!shearsTallyRestoreAllowed(def,k,bx,by))continue;
-      const stack: [number, number][] = [[bx, by]];
-      for (let n = 0; stack.length && n < 256; n++) {
-        const [x, y] = stack.pop()!;
-        if (this.map.get(x, y) !== T.BREAK) continue;
-        this.map.set(x, y, T.EMPTY);
-        stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
-      }
-    }
-    if(expedition&&!atlas&&!this.rush&&underHallCacheSkin(def)&&underHallCacheOpeningKnown(this.save.collected)){
-      const {x,top,bottom}=UNDER_HALL_CACHE_SKIN;
-      for(let y=top;y<=bottom;y++)if(this.map.get(x,y)===T.BREAK)this.map.set(x,y,T.EMPTY);
-    }
-    if(expedition&&!atlas&&!this.rush&&isAuthoredPamirCamp(def)&&campLedgeSealOpen(this.save)){
-      const s=CAMP_LEDGE_SEAL;
-      for(let y=s.y;y<s.y+s.h;y++)if(this.map.get(s.x,y)===T.BREAK)this.map.set(s.x,y,T.EMPTY);
-    }
     const wetSpikeVisuals = expedition && !atlas && !this.rush && hasExpeditionSubmergedSpikes(def);
     this.scenery = this.planScene(back);
-    this.layers = bakeCached(def, this.map, back, def.x * 31 + def.y * 17, this.scenery,!!this.rush);
+    this.layers = bakeCached(def, this.map, back, rockSeed(def), this.scenery,!!this.rush);
     // В помещении дальний фон закрыт стенами; его запечка и удержание здесь не нужны.
     this.bg = def.indoor ? null : getBackground(def.zone);
     // Подготовка соседней зоны могла вытеснить запись из кеша, но активный слой ещё у сцены.
@@ -2177,6 +2174,7 @@ export class Play implements Scene, PlayerHost {
       const ent = spawnEntity({ type: 'shade', x: dr.x / TILE, y: dr.y / TILE, amount: dr.amount }, this);
       if (ent) this.ents.push(ent);
     }
+    const look = this.cam.look;
     this.cam.setBounds(this.map.pw, this.map.ph);
     this.lightLayer.darkness = Math.min(0.86, def.dark ?? this.zone.dark);
     this.lightLayer.tint = this.zone.darkTint;
@@ -2245,7 +2243,11 @@ export class Play implements Scene, PlayerHost {
         p.body.vy = 0;
       }
     }
-    this.cam.snap(p.cx, p.cy);
+    this.cam.snap(p.cx, p.cy, keepVel ? look : 0);
+    if (keepVel) {
+      this.prepareSeamCamera();
+      this.glide.start(def.id, this.worldView());
+    } else this.glide.cancel();
     this.settleAir();
     if (!this.save.visited.includes(id)) this.save.visited.push(id);
     if (recoverCourt || recoverLinen || recoverHisor || recoverHisorThrone || recoverHisorDungeon || recoverWatch || recoverDevBridge || recoverPamirRoad || recoverDiver || recoverKitchen || recoverHomeStairs || recoverDoor || recoverMeasurePivot || recoverMeasureWorkshop || recoverCaveMouth || recoverFlume || recoverDryingBrake || recoverShepherdVane || recoverNestLedge || recoverOpticsShaft || recoverReedBundles || recoverSplitShore || recoverEmptyNest || recoverWillow || recoverSpoor || recoverWaves || recoverNet || recoverCotton || recoverMoor || recoverClay || recoverAsh || recoverDye || recoverLine || recoverVault || recoverRest || recoverKiln || recoverWool || recoverWoolFold || recoverSaltStep || recoverSatchel || recoverShears || recoverTrack || recoverAshtWheel || recoverCloudPasture || recoverHorn || recoverTea || recoverLamp || recoverCut || recoverUnderWaves || recoverRetake || recoverChalk || recoverFrame || recoverChime || recoverLakeHorn || recoverSpy || recoverRigger || recoverOiler || recoverSill || recoverSharifShop || recoverSharifArch || recoverResonanceLift || recoverTrailMarks || recoverFaultToMarks || recoverMirrorToFault || recoverRopeToMirror || recoverHall || recoverRail || recoverDaylight || recoverBronze || recoverAfterBronze || restoreCrypt || restoreHisorHall) this.autosave();
@@ -3555,6 +3557,50 @@ export class Play implements Scene, PlayerHost {
     sound.sfx('break');
   }
 
+  /**
+   * Земля комнаты до запечки: открытые швы, осушенный трюм, уже сломанные стены. Возвращает маску задней стены.
+   * Общая для входа в комнату и для расчёта соседних стен заранее — тайлы обязаны совпасть.
+   */
+  private shapeTerrain(def: RoomDef, room: ParsedRoom): Uint8Array {
+    const { map } = room;
+    openSeams(def,map);
+    // Isolated bilge beneath the cabin. Never mutate the shared atlas rows.
+    if (expedition && def.id === 'l_wreck' && this.save.flags.l_hold_drained) {
+      for (let y=13;y<=16;y++) for (let x=8;x<=12;x++) map.set(x,y,T.EMPTY);
+    }
+    const autoBack = !!def.indoor;
+    let back = room.back;
+    if (autoBack) {
+      back = new Uint8Array(back.length);
+      for (let i = 0; i < back.length; i++) back[i] = map.data[i] === T.SOLID ? 0 : 1;
+    }
+    // уже разбитые стены остаются разбитыми
+    for (const k of this.save.collected) {
+      if (!k.startsWith(`wall:${def.id}:`)) continue;
+      const [bx, by] = k.slice(k.lastIndexOf(':') + 1).split(',').map(Number) as [number, number];
+      // For the new Hall slab, only the three canonical wall identities
+      // can restore a broken group. Older unrelated wall keys keep their
+      // existing migration behaviour.
+      if(!masonsWallRestoreAllowed(def,k,bx,by)||!shearsTallyRestoreAllowed(def,k,bx,by))continue;
+      const stack: [number, number][] = [[bx, by]];
+      for (let n = 0; stack.length && n < 256; n++) {
+        const [x, y] = stack.pop()!;
+        if (map.get(x, y) !== T.BREAK) continue;
+        map.set(x, y, T.EMPTY);
+        stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+      }
+    }
+    if(expedition&&!atlas&&!this.rush&&underHallCacheSkin(def)&&underHallCacheOpeningKnown(this.save.collected)){
+      const {x,top,bottom}=UNDER_HALL_CACHE_SKIN;
+      for(let y=top;y<=bottom;y++)if(map.get(x,y)===T.BREAK)map.set(x,y,T.EMPTY);
+    }
+    if(expedition&&!atlas&&!this.rush&&isAuthoredPamirCamp(def)&&campLedgeSealOpen(this.save)){
+      const s=CAMP_LEDGE_SEAL;
+      for(let y=s.y;y<s.y+s.h;y++)if(map.get(s.x,y)===T.BREAK)map.set(s.x,y,T.EMPTY);
+    }
+    return back;
+  }
+
   /** Средний план комнаты. На аренах стражей его нет: там ничто не отвлекает от боя. */
   private planScene(back: Uint8Array | null): ScenePlan | null {
     // The authored Gallery shares an ID with the archive painter; select it before that fallback.
@@ -3749,6 +3795,42 @@ export class Play implements Scene, PlayerHost {
     return addManualScenery(scene, this.def.decorations);
   }
 
+  /**
+   * Готовит стены соседних комнат в фоновом потоке. Задания собираются по одному за кадр после входа,
+   * а очередь раз в четверть секунды пересматривается по расстоянию до выходов: сначала ближайший.
+   */
+  private lookAhead(): void {
+    const plan = this.doorways;
+    const raw = plan.find((d) => !d.ready);
+    if (raw) {
+      const twin = plan.find((d) => d.ready && d.room === raw.room);
+      let walls = twin?.walls;
+      if (!walls) {
+        const room = parseRoom(raw.room);
+        walls = wallJob(raw.room, room.map, this.shapeTerrain(raw.room, room), !!this.rush);
+      }
+      raw.walls = walls;
+      raw.ready = raw.jobs.map((make) => make());
+      if (!BAKED_JOBS.has(jobKey(walls))) raw.ready.push(walls);
+      if (plan.some((d) => !d.ready)) return;
+    } else if (this.time % 15 !== 0) return;
+    if (!plan.length) return;
+    const { cx, cy } = this.player;
+    const far = (d: Doorway): number => Math.hypot(d.x - cx, d.y - cy);
+    roomForecast.want([...plan].sort((a, b) => far(a) - far(b)).flatMap((d) => d.ready!));
+  }
+
+  /** Выходы комнаты, у которых есть что подготовить заранее. */
+  private planDoorways(): void {
+    this.doorways = this.adjacent?.forecast() ?? [];
+    const { def } = this;
+    for (const b of boundaries(def)) {
+      const room = roomAtCell(def.x + b.i + b.dx, def.y + b.j + b.dy);
+      if (!room || room.id === def.id || this.doorways.some((d) => d.room === room)) continue;
+      this.doorways.push({ room, x: (b.x + (b.dy ? b.length / 2 : 0)) * TILE, y: (b.y + (b.dx ? b.length / 2 : 0)) * TILE, jobs: [] });
+    }
+  }
+
   rebake(): void {
     const autoBack = !!this.def.indoor;
     let back = this.room.back;
@@ -3756,7 +3838,7 @@ export class Play implements Scene, PlayerHost {
       back = new Uint8Array(back.length);
       for (let i = 0; i < back.length; i++) back[i] = this.room.map.data[i] === T.SOLID ? 0 : 1;
     }
-    this.layers = bakeCached(this.def, this.map, back, this.def.x * 31 + this.def.y * 17, this.scenery,!!this.rush);
+    this.layers = bakeCached(this.def, this.map, back, rockSeed(this.def), this.scenery,!!this.rush);
     this.measureRoom();
   }
 
@@ -3822,6 +3904,8 @@ export class Play implements Scene, PlayerHost {
     }
     if (this.flash > 0) this.flash--;
     if (this.roomFade > 0) this.roomFade--;
+    this.glide.update();
+    this.lookAhead();
     for (const r of this.rings) r.t++;
     if (this.corpses.length) {
       for (const c of this.corpses) {
@@ -4200,6 +4284,28 @@ export class Play implements Scene, PlayerHost {
     this.cam.setSeamMargin(margin.x, margin.y);
   }
 
+  /** Что видит камера, в пикселях мира. */
+  private worldView(): WorldView {
+    return { x: this.def.x * ROOM_PX_W + this.cam.rx(1), y: this.def.y * ROOM_PX_H + this.cam.ry(1), w: this.cam.viewW };
+  }
+
+  /**
+   * Герой уже за порогом, но комната ещё прежняя: перерисовать её без героя и интерфейса и снять вид.
+   * Кадр на экран не попадает — до показа поверх него ляжет новая комната.
+   */
+  private holdView(next: RoomDef): void {
+    this.glide.cancel();
+    // «Тряска экрана» выключена — игрок просил поменьше движения: остаётся короткая шторка
+    if (this.drawnRoom !== this.def.id || !this.game.settings.shake) return;
+    const ctx = this.game.ctx;
+    ctx.save();
+    ctx.setTransform(HD.s, 0, 0, HD.s, 0, 0);
+    this.plateOnly = true;
+    try { this.render(ctx, 1); }
+    finally { this.plateOnly = false; ctx.restore(); }
+    this.glide.capture(this.game.canvas, this.worldView(), next);
+  }
+
   // ───────────── Рендер ─────────────
   render(ctx: CanvasRenderingContext2D, alpha: number): void {
     renderProfile.begin(this.def.id, HD.s);
@@ -4217,15 +4323,29 @@ export class Play implements Scene, PlayerHost {
     this.prepareSeamCamera();
     // камера дробная: целая часть идёт в координаты, остаток — общим сдвигом мира
     this.cam.fit();
-    const { zoom, viewW, viewH } = this.cam;
+    let { zoom, viewW, viewH } = this.cam;
     const rx = snap(this.cam.rx(a) * zoom) / zoom;
     const ry = snap(this.cam.ry(a) * zoom) / zoom;
-    const fcx = this.cam.extendsView
+    let fcx = this.cam.extendsView
       ? Math.max(this.cam.minX, Math.min(this.cam.maxX, rx))
       : Math.min(this.map.pw - viewW, rx);
-    const fcy = this.cam.extendsView
+    let fcy = this.cam.extendsView
       ? Math.max(this.cam.minY, Math.min(this.cam.maxY, ry))
       : Math.min(this.map.ph - viewH, ry);
+    // Проезд из соседней комнаты: вид ещё едет от старого места к своему.
+    const gliding = this.plateOnly ? 0 : this.glide.left(a);
+    let glideView: WorldView | null = null;
+    if (gliding > 0) {
+      const ox = this.def.x * ROOM_PX_W, oy = this.def.y * ROOM_PX_H;
+      const v = this.glide.view({ x: ox + fcx, y: oy + fcy, w: viewW }, gliding);
+      zoom = VIEW_W / v.w;
+      viewW = v.w;
+      viewH = VIEW_H / zoom;
+      fcx = snap((v.x - ox) * zoom) / zoom;
+      fcy = snap((v.y - oy) * zoom) / zoom;
+      glideView = { x: ox + fcx, y: oy + fcy, w: viewW };
+    }
+    if (!this.plateOnly) this.drawnRoom = this.def.id;
     ctx.save();
     ctx.scale(zoom, zoom);
     const camX = Math.floor(fcx);
@@ -4279,7 +4399,7 @@ export class Play implements Scene, PlayerHost {
     this.renderGhost(ctx, camX, camY);
     this.renderCorpses(ctx, camX, camY);
     const submerged = expedition && this.def.zone === 'lake' && this.player.swimming;
-    if (!submerged) this.renderPlayer(ctx, camX, camY, a);
+    if (!submerged && !this.plateOnly) this.renderPlayer(ctx, camX, camY, a);
     for (const e of this.ents) {
       if (e.z < 0 || e.dead) continue;
       e.render(ctx, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
@@ -4288,7 +4408,7 @@ export class Play implements Scene, PlayerHost {
     renderProfile.mark('liquids');
     this.liquids.render(ctx, camX, camY, this.time);
     if(expedition&&!atlas&&!this.rush)drawWillowPoolRipples(ctx,this.def,camX,camY,this.time);
-    if (submerged) this.renderPlayer(ctx, camX, camY, a);
+    if (submerged && !this.plateOnly) this.renderPlayer(ctx, camX, camY, a);
     renderProfile.mark('world-front');
     ctx.save();
     this.adjacent?.clip(ctx, camX, camY);
@@ -4356,7 +4476,7 @@ export class Play implements Scene, PlayerHost {
     renderProfile.mark('emissive');
     ctx.save();
     ctx.translate(camX - fcx, camY - fcy);
-    this.heroView.renderGlow(ctx, this, a);
+    if (!this.plateOnly) this.heroView.renderGlow(ctx, this, a);
     if (L.darkness >= 0.45) drawEdges(ctx, this.layers, camX, camY, L.darkness, VIEW_W, VIEW_H);
     // свечение врагов поверх темноты: глаза, ядра, телеграф
     for (const e of this.ents)
@@ -4385,8 +4505,28 @@ export class Play implements Scene, PlayerHost {
     getPost().bloom(ctx, this.def.zone);
     if (!graded) getPost().vignette(ctx, this.def.zone);
     if (glitch > 0 && glitch <= 0.75) drawGlitch(ctx, glitch, this.time);
+    if (this.plateOnly) {
+      this.labels.length = 0;
+      renderProfile.end();
+      return;
+    }
+    if (glideView) {
+      this.glide.draw(ctx, glideView, {
+        x: this.def.x * ROOM_PX_W + Math.min(0, this.cam.minX), y: this.def.y * ROOM_PX_H + Math.min(0, this.cam.minY),
+        w: Math.max(this.map.pw, this.cam.maxX + this.cam.viewW) - Math.min(0, this.cam.minX),
+        h: Math.max(this.map.ph, this.cam.maxY + this.cam.viewH) - Math.min(0, this.cam.minY),
+      }, gliding);
+      // герой ещё у самого порога: старый вид лёг и на него — рисуем героя поверх
+      if (this.player.cx < TILE * 2 || this.player.cx > this.map.pw - TILE * 2 || this.player.cy < TILE * 3 || this.player.cy > this.map.ph - TILE * 3 || this.def.footprint) {
+        ctx.save();
+        ctx.scale(zoom, zoom);
+        ctx.translate(camX - fcx, camY - fcy);
+        this.renderPlayer(ctx, camX, camY, a);
+        ctx.restore();
+      }
+    }
     renderProfile.mark('ui');
-    if (this.labels.length && !this.modal?.hidesHud && !this.modal?.quietHud) {
+    if (this.labels.length && gliding < 0.2 && !this.modal?.hidesHud && !this.modal?.quietHud) {
       ctx.save();
       ctx.translate((camX - fcx) * zoom + FRAME.il, (camY - fcy) * zoom + FRAME.it);
       for (const draw of this.labels) draw(ctx);
@@ -4407,7 +4547,7 @@ export class Play implements Scene, PlayerHost {
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       ctx.globalAlpha = 1;
     }
-    drawRoomFade(ctx, this, this.fadeDir);
+    if (!this.glide.active) drawRoomFade(ctx, this, this.fadeDir);
     if (!this.cinematic && !this.modal?.hidesHud) drawHud(ctx, this);
     // сильный сбой задевает и сердца с полосой стража
     if (glitch > 0.75) drawGlitch(ctx, glitch, this.time);

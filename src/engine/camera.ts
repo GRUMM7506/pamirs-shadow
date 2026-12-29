@@ -2,6 +2,9 @@ import { VIEW_H, VIEW_W } from '../config';
 import { clamp } from './math';
 import type { Rng } from './rng';
 
+/** Мёртвая зона по горизонтали и отставание на бегу: на столько камера не доезжает до упреждения. */
+const LOOK_SLACK = 25;
+
 /** Камера с мёртвой зоной, упреждением, ограничением по краям комнаты и тряской. */
 export class Camera {
   x = 0;
@@ -68,14 +71,15 @@ export class Camera {
     this.py = this.y = this.clampY(cy - this.viewH / 2);
   }
 
-  snap(tx: number, ty: number): void {
+  /** look — упреждение, с которым герой уже бежит (проход между комнатами): камера сразу там, куда бы доехала. */
+  snap(tx: number, ty: number, look = 0): void {
     this.fit();
-    this.x = this.clampX(tx - this.viewW / 2);
+    this.x = this.clampX(tx + Math.sign(look) * Math.max(0, Math.abs(look) - LOOK_SLACK) - this.viewW / 2);
     this.biasNow = this.bias;
     this.y = this.clampY(ty - this.viewH / 2 + this.bias);
     this.px = this.x;
     this.py = this.y;
-    this.look = 0;
+    this.look = look;
   }
 
   private clampX(x: number): number {

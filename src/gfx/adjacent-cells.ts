@@ -122,9 +122,11 @@ import { drawBackground, getBackground } from './backgrounds';
 import { Tilemap } from '../engine/tilemap';
 import { boundaries, CELL_W, CELL_H, ownsCell, parseRoom, type RoomDef } from '../world/room';
 import { ZONES } from '../world/zones';
-import { getRoom, roomAtCell } from '../world/world';
+import { getRoom, roomAtCell, worldRevision } from '../world/world';
 import { openSeams } from '../world/threshold';
-import { bakeRoom } from './tiles';
+import { bakeRoom, roomPixelJob } from './tiles';
+import type { PixelJob } from './room-pixels';
+import { ByteBudgetCache, canvasBytes } from './resource-cache';
 import { neonStreet } from './expedition-city';
 import { varzobStreet } from './expedition-varzob';
 import { expeditionReliefWinchArchitecture, pamirArchitecture } from './pamir-architecture';
@@ -167,11 +169,12 @@ export function hasStepSpurFoot(step:RoomDef,spur:RoomDef,i:number,j:number,occu
 }
 
 /** The Cloud's upper east view borrows Horn's top-left cell while the
- * source itself continues with solid stone beneath the shared opening. */
+ * source itself continues with solid stone beneath the shared opening.
+ * That stone need not be an owned cell: the rows below are what is painted. */
 export function hasCloudHornFoot(cloud:RoomDef,horn:RoomDef,i:number,j:number,occupiedBelow:boolean):boolean {
   if(i!==5||j!==0||occupiedBelow||cloud.indoor||horn.indoor||!hornLinked(horn,cloud,'cloud'))return false;
   const u=cloud.x+i-horn.x,v=cloud.y+j-horn.y;
-  if(u!==0||v!==0||!ownsCell(horn,u,v)||ownsCell(horn,u,v+1)||!ownsCell(cloud,i-1,j+1))return false;
+  if(u!==0||v!==0||!ownsCell(horn,u,v)||ownsCell(horn,u,v+1))return false;
   const width=MAX_MARGIN/TILE,base=(v+1)*CELL_H,stone='#'.repeat(width);
   for(let y=HORN_LAYOUT.cloud.horn[2]+1;y<base;y++)
     if(horn.rows[y]?.slice(0,width)!==stone)return false;
@@ -235,9 +238,8 @@ export function drawYardLineFoot(c:CanvasRenderingContext2D,img:HTMLCanvasElemen
   c.restore();
 }
 
-// One composited static cell with a one-tile apron. No second simulation,
-// neighboring NPCs, reflected actors, collection, or map discovery.
-function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, authoredFrom?: RoomDef, dryFoldSkirt = false) {
+/** The cropped neighbour strip: tiles, wall mask and offsets, no pixels yet. */
+function strip(room: RoomDef, i: number, j: number, dx: number, dy: number, authoredFrom?: RoomDef) {
   // At an exterior threshold only the nearest four tiles can enter frame. A
   // narrow strip can cover an extra cell along each side of the same room
   // without drawing empty bands where the camera straddles two map cells.
@@ -253,7 +255,6 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
   const { map, back } = parseRoom(room);
   openSeams(room, map);
   const cell = new Tilemap(cols + 2, rows + 2);
-  const wetSpikeVisuals = !!authoredFrom && hasExpeditionSubmergedSpikes(room);
   const wall = new Uint8Array(cell.data.length);
   const ox = i * CELL_W + shiftX - 1, oy = j * CELL_H + shiftY - 1;
   for (let y = 0; y < cell.h; y++) for (let x = 0; x < cell.w; x++) {
@@ -262,6 +263,22 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
     if (room.indoor || (sx >= 0 && sx < map.w && sy >= 0 && sy < map.h && back[sy * map.w + sx]))
       wall[y * cell.w + x] = 1;
   }
+  return { cell, wall, cols, rows, ox, oy, shiftX, shiftY, seed: room.x * 31 + room.y * 17,
+    treads: authoredFrom ? masonsTreadVeils(room, ox, oy) : undefined };
+}
+
+interface Snapshot { img: HTMLCanvasElement; shiftX: number; shiftY: number }
+/** Strips of the last doorways: walking back and forth never repaints them. */
+const SNAPSHOTS = new ByteBudgetCache<string, Snapshot & { room: RoomDef; from?: RoomDef }>('door-strips', 4 * 1024 * 1024, { track: true });
+
+// One composited static cell with a one-tile apron. No second simulation,
+// neighboring NPCs, reflected actors, collection, or map discovery.
+function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, authoredFrom?: RoomDef, dryFoldSkirt = false): Snapshot {
+  const key = `${worldRevision}:${room.id}:${i}:${j}:${dx}:${dy}:${authoredFrom?.id ?? ''}:${dryFoldSkirt ? 1 : 0}`;
+  const kept = SNAPSHOTS.get(key);
+  if (kept && kept.room === room && kept.from === authoredFrom) return kept;
+  const { cell, wall, cols, rows, ox, oy, shiftX, shiftY, seed, treads } = strip(room, i, j, dx, dy, authoredFrom);
+  const wetSpikeVisuals = !!authoredFrom && hasExpeditionSubmergedSpikes(room);
   const apron = dy === -1 ? expeditionLookoutForkApron(room,authoredFrom) : undefined;
   const basePaint = apron ?? expeditionAshtFoldApron(room,authoredFrom,dx) ?? expeditionAshtOrchardApron(room,authoredFrom,dy) ?? expeditionAshtSaltApron(room,authoredFrom,dx) ?? expeditionAshtCampApron(room,authoredFrom,dx) ?? expeditionPastureTrailApron(room,authoredFrom,dx) ?? expeditionHeartApron(room,authoredFrom,dx) ?? expeditionOxbowApron(room,authoredFrom,dy) ?? expeditionDenDoorPreview(room,authoredFrom,dx) ?? stairArchitecture(room) ?? watchArchitecture(room) ?? yardArchitecture(room) ?? hallArchitecture(room) ?? shrineArchitecture(room) ?? courtArchitecture(room) ?? templeArchitecture(room) ?? railArchitecture(room) ?? daylightArchitecture(room) ?? marketArchitecture(room) ?? cryptArchitecture(room) ?? bronzeArchitecture(room) ?? deepRuinArchitecture(room) ?? edictArchitecture(room) ?? clothVaultArchitecture(room) ?? westGateArchitecture(room) ?? gateInsideArchitecture(room) ?? cisternArchitecture(room) ?? namesArchitecture(room) ?? caveMouthArchitecture(room) ?? crystalGalleryArchitecture(room) ?? wingSanctuaryArchitecture(room) ?? fannMazeArchitecture(room) ?? fannRootsArchitecture(room) ?? fannAscentArchitecture(room) ?? fannGalleryArchitecture(room) ?? fannEchoArchitecture(room) ?? fannWellArchitecture(room) ?? fannDarkArchitecture(room) ?? fannDrainArchitecture(room) ?? expeditionReliefWinchArchitecture(room) ?? pamirArchitecture(room.id, true)
     ?? (room.zone === 'city' ? neonStreet(room)
@@ -299,7 +316,7 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
   scenery.items = scenery.items
     .map(e => ({ ...e, x: e.x - ox * TILE, gy: e.gy - oy * TILE, tx: e.tx - ox, ty: e.ty - oy }))
     .filter(e => e.x + e.st.hw >= 0 && e.x - e.st.hw < cell.pw && e.gy + e.st.h >= 0 && e.gy - e.st.h < cell.ph);
-  const layers = bakeRoom(cell, room.zone, wall, room.x * 31 + room.y * 17, scenery, false, undefined, wetSpikeVisuals, authoredFrom?masonsTreadVeils(room,ox,oy):undefined);
+  const layers = bakeRoom(cell, room.zone, wall, seed, scenery, false, undefined, wetSpikeVisuals, treads);
   // Below the joined fold neither destination has an owned continuation cell.
   // Continue the already painted bottom stone into the camera margin, not the
   // neighboring room map (which would expose a false window in the rock).
@@ -333,8 +350,13 @@ function snapshot(room: RoomDef, i: number, j: number, dx: number, dy: number, a
     c.imageSmoothingEnabled = false;
     c.drawImage(img, 0, bodyH - 1, img.width, 1, 0, bodyH, img.width, skirtH);
   }
-  return { img, shiftX: shiftX * TILE, shiftY: shiftY * TILE };
+  const made = { img, shiftX: shiftX * TILE, shiftY: shiftY * TILE };
+  SNAPSHOTS.set(key, { ...made, room, from: authoredFrom }, canvasBytes(img));
+  return made;
 }
+
+/** Wall pixels one doorway will ask for: the strip seen now and the one seen looking back after crossing. */
+export interface DoorwayJobs { room: RoomDef; x: number; y: number; jobs: (() => PixelJob)[] }
 
 type GateReader = (flag: string) => boolean;
 
@@ -415,6 +437,21 @@ export class AdjacentCells {
         dx: i < 0 ? -1 : i >= room.w ? 1 : 0, dy: j < 0 ? -1 : j >= room.h ? 1 : 0,
       });
     }
+  }
+
+  /** What can be painted ahead for every neighbour, with the doorway centre in room pixels. */
+  forecast(): DoorwayJobs[] {
+    const from = this.authoredRouteScenery;
+    const job = (room: RoomDef, i: number, j: number, dx: number, dy: number, view: RoomDef) => (): PixelJob => {
+      const { cell, wall, seed, treads } = strip(room, i, j, dx, dy, from ? view : undefined);
+      return roomPixelJob(cell, room.zone, wall, seed, false, treads);
+    };
+    return this.cells.map((cell) => {
+      const route = cell.routes[0]!, i = cell.x / W, j = cell.y / H;
+      const jobs = [job(cell.room, this.room.x + i - cell.room.x, this.room.y + j - cell.room.y, cell.dx, cell.dy, this.room)];
+      if (cell.dx || cell.dy) jobs.push(job(this.room, i - cell.dx, j - cell.dy, -cell.dx, -cell.dy, cell.room));
+      return { room: cell.room, x: (route.x + route.w / 2) * TILE, y: (route.y + route.h / 2) * TILE, jobs };
+    });
   }
 
   private known(cell: Cell, visited: readonly string[]): boolean {

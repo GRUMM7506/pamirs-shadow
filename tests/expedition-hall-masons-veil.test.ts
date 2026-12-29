@@ -7,7 +7,13 @@ import {parseRoom} from '../src/world/room';
 
 class Pixels {
   readonly data:Uint8ClampedArray;
-  constructor(readonly width:number,readonly height:number){this.data=new Uint8ClampedArray(width*height*4);}
+  readonly width:number;
+  readonly height:number;
+  // Both standard signatures: (width, height) and (data, width, height).
+  constructor(a:number|Uint8ClampedArray,b:number,c=0){
+    [this.width,this.height]=typeof a==='number'?[a,b]:[b,c];
+    this.data=typeof a==='number'?new Uint8ClampedArray(a*b*4):a;
+  }
 }
 // Collect the actual dense pixel mask put into each canvas and the actual
 // plank draw calls. No graphics device, broad room bake or browser needed.
