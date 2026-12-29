@@ -23,7 +23,9 @@ import { fitBottomToast, type BottomToastFit } from './toastfit';
 import type { Play } from '../game/play';
 import { formatTime } from '../game/completion';
 import { breadLeft } from '../game/quests';
-import { drawRooms } from './worldmap';
+import { drawMinimap } from './minimap';
+import { captionAlpha, captionMem, fadeStep } from './hudfade';
+import { t as tr } from './i18n';
 import { makeCanvas } from '../gfx/canvas';
 import { bakeScale, HD } from '../gfx/hd';
 import { drawGlow } from '../gfx/light';
@@ -210,7 +212,16 @@ const L = {
   hy: 0,
   hw: 0,
   hh: 0,
+  /** Подпись комнаты под мини-картой. */
+  capText: '',
+  capX: 0,
+  capY: 0,
+  capA: 0,
 };
+
+/** Блоки, уходящие в полупрозрачность, когда под ними герой. */
+const fade = { save: null as object | null, at: 0, status: 1, map: 1 };
+const caption = captionMem();
 
 /** Подсказка: последняя из `p.toast` (не достижение); после ухода тоста гаснет сама. */
 const hint = { src: null as object | null, text: '', icon: '' as HintIcon, color: '', alpha: 0, t: 0, keep: false, dim: 1 };
@@ -340,6 +351,8 @@ export function hudLayout(p: Play): void {
     if (f) reserve(f.x - 4, f.y - 4, f.w + 8, f.h + 8);
   }
 
+  placeCaption(p);
+
   // Keep legacy conservative touch-cluster reservations for world labels and
   // other floating cards; only the lesson strip uses individual controls.
   if (L.touch && detailedHint) reserveTouch();
@@ -367,6 +380,51 @@ export function hudLayout(p: Play): void {
     L.questY = pickY(x, w, 34, [VIEW_H - 70, VIEW_H - 104, Math.max(laneBottom + 4, 60)]) + 8;
     reserve(x, L.questY - 8, w, 34);
   }
+}
+
+/**
+ * Подпись «где я» после перехода в другую комнату той же зоны. Только текущая комната — тайны не выдаются.
+ * Места ей нет (герой, уведомление, кнопки) — её просто нет: это украшение, а не сообщение.
+ */
+function placeCaption(p: Play): void {
+  L.capA = 0;
+  const def = p.def;
+  if (!def) return;
+  const a = captionAlpha(caption, p.save, def.id, def.zone, p.time);
+  if (a <= 0 || !def.name || !L.mapOn || p.rush || p.banner || p.bossIntro) return;
+  const text = tr(def.name);
+  const w = textWidth(text) + 10;
+  const x = L.mapX + 78 - w;
+  // секундомер занимает первую строку под картой
+  const y = L.timerOn ? L.timerY + 13 : L.mapY + 47;
+  if (hitZone(x, y, w, 13) >= 0 || onHero(x, y, w, 13)) return;
+  L.capText = text;
+  L.capX = x;
+  L.capY = y;
+  L.capA = a;
+  reserve(x, y, w, 13);
+}
+
+function drawCaption(ctx: CanvasRenderingContext2D, A: number): void {
+  if (L.capA <= 0) return;
+  ctx.globalAlpha = A * L.capA;
+  const w = L.mapX + 78 - L.capX;
+  drawBand(ctx, L.capY - 1, 15, 0.8, w / 2 + 10, L.capX + w / 2);
+  drawCached(ctx, L.capText, L.mapX + 74, L.capY, { align: 'right', color: '#e8d6a8', outline: '#05020a' });
+  diamond(ctx, L.mapX + 77, L.capY + 6, '#d8a84a');
+  ctx.globalAlpha = A;
+}
+
+/** Плавно убрать блоки, под которыми оказался герой. Здоровье не прячется, когда оно важно. */
+function updateFade(p: Play): void {
+  const ticks = fade.save === p.save ? p.time - fade.at : -1;
+  fade.save = p.save;
+  fade.at = p.time;
+  const important = p.hp === 1 || p.time - mem.popAt < 90 || p.time - mem.growAt < 90 ||
+    (!!L.rowAir && p.player.air <= MOVE.airMax * 0.3);
+  const sc = L.sc;
+  fade.status = important ? 1 : fadeStep(fade.status, onHero(0, 0, L.statusW * sc, L.statusH * sc), ticks);
+  fade.map = fadeStep(fade.map, L.mapOn && onHero(L.mapX, L.mapY, 78, 44), ticks);
 }
 
 function updateNotes(p: Play): void {
@@ -499,9 +557,16 @@ function drawHudSafe(ctx: CanvasRenderingContext2D, p: Play): void {
   // заставка стража — кино: блок здоровья и карта уходят вместе с появлением чёрных полос
   const bi = p.bossIntro;
   const S = A * (bi ? 1 - clamp01(bi.t < 20 ? bi.t / 20 : (150 - bi.t) / 20) : 1);
+  updateFade(p);
+  if (S > 0.01) {
+    ctx.globalAlpha = S * fade.status;
+    drawStatus(ctx, p, S * fade.status);
+  }
+  if (L.mapOn && S > 0.01) {
+    ctx.globalAlpha = S * fade.map;
+    drawMinimap(ctx, p, L.mapX, L.mapY);
+  }
   ctx.globalAlpha = S;
-  if (S > 0.01) drawStatus(ctx, p, S);
-  if (L.mapOn && S > 0.01) drawMinimap(ctx, p);
   if (L.timerOn) {
     const f = p.save.time;
     const cs = Math.floor(((f % 60) / 60) * 100);
@@ -509,6 +574,7 @@ function drawHudSafe(ctx: CanvasRenderingContext2D, p: Play): void {
     drawText(ctx, `${formatTime(f)}.${String(cs).padStart(2, '0')}`, L.timerX, L.timerY, { align: 'right', color: '#9aff9a', outline: '#05020a' });
   }
   ctx.globalAlpha = A;
+  drawCaption(ctx, A);
   drawBanner(ctx, p, A);
   drawBossUi(ctx, p, { barY: L.bossBarY, victoryY: L.victoryY, lift: L.touch ? 44 : 0 });
   ctx.globalAlpha = A;
@@ -837,40 +903,4 @@ interface BossLike {
   awake: boolean;
   introT: number;
   dyingT: number;
-}
-
-function drawMinimap(ctx: CanvasRenderingContext2D, p: Play): void {
-  const w = 78;
-  const h = 44;
-  const x = L.mapX;
-  const y = L.mapY;
-  const cw = 12;
-  const ch = 8;
-  const a0 = ctx.globalAlpha;
-  ctx.fillStyle = 'rgba(7,4,13,0.6)';
-  ctx.fillRect(x + 1, y, w - 2, h);
-  ctx.fillRect(x, y + 1, w, h - 2);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x + 2, y + 2, w - 4, h - 4);
-  ctx.clip();
-  const d = p.def;
-  const pcx = d.x + (p.player.cx / p.map.pw) * d.w;
-  const pcy = d.y + (p.player.cy / p.map.ph) * d.h;
-  drawRooms(ctx, p, Math.round(x + w / 2 - pcx * cw), Math.round(y + h / 2 - pcy * ch), cw, ch, p.time, false);
-  ctx.restore();
-  ctx.globalAlpha = a0;
-  // рамка: тонкая золотая кромка со скошенными углами и бусинами по углам
-  ctx.fillStyle = 'rgba(216,168,74,0.7)';
-  ctx.fillRect(x + 2, y, w - 4, 1);
-  ctx.fillRect(x + 2, y + h - 1, w - 4, 1);
-  ctx.fillRect(x, y + 2, 1, h - 4);
-  ctx.fillRect(x + w - 1, y + 2, 1, h - 4);
-  ctx.fillStyle = '#ffd46b';
-  ctx.fillRect(x + 1, y + 1, 1, 1);
-  ctx.fillRect(x + w - 2, y + 1, 1, 1);
-  ctx.fillRect(x + 1, y + h - 2, 1, 1);
-  ctx.fillRect(x + w - 2, y + h - 2, 1, 1);
-  // ромбик-застёжка снизу по центру
-  diamond(ctx, x + w / 2, y + h - 1, '#d8a84a');
 }

@@ -283,13 +283,38 @@ export const MAP_DOOR = '#fff3c4';
 export const MAP_NEW = '#7dffb0';
 export const MAP_SECRET = '#ff8ad0';
 
+/** Прямоугольник выхода текущей комнаты: мини-карта рисует его поверх кэша (ведущий в новое — мигает). */
+export interface MiniExit {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  kind: 'known' | 'fresh' | 'secret';
+}
+
+/**
+ * Спокойный режим для мини-карты: соседние комнаты приглушены, текущая — в белой рамке, героя и мигания нет
+ * (это живое, оно рисуется поверх кэша). Комнаты вне `view` пропускаются целиком.
+ */
+export interface MiniMap {
+  view: { x0: number; y0: number; x1: number; y1: number };
+  /** Заполняется при рисовании: выходы текущей комнаты. */
+  exits: MiniExit[];
+}
+
 /**
  * Нарисовать карту. ox/oy — экранная позиция клетки (0,0) мира, cw/ch — размер клетки в пикселях.
  * Между комнатами — тёмный зазор в 2 px; проходы — светлые перемычки через него, ровно там, где они в комнате.
  * Выход туда, где герой ещё не был, мигает зелёным.
  */
-export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy: number, cw: number, ch: number, t: number, markers: boolean): void {
+export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy: number, cw: number, ch: number, t: number, markers: boolean, mini?: MiniMap): void {
   const cur = p.def.id;
+  const outside = (d: RoomDef): boolean => {
+    if (!mini) return false;
+    const x = ox + d.x * cw;
+    const y = oy + d.y * ch;
+    return x > mini.view.x1 + 4 || y > mini.view.y1 + 4 || x + d.w * cw < mini.view.x0 - 4 || y + d.h * ch < mini.view.y0 - 4;
+  };
   const all = roomInfos();
   const under=expedition&&!atlas&&!p.rush;
   const hallDiscovered=under&&p.save.visited.includes(UNDER_DROP_ROOM)&&p.save.visited.includes(UNDER_HALL_ROOM)&&
@@ -299,6 +324,7 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
   const underSeam=under?underDropSeamKey(all.get(FANN_ROOTS_ROOM)?.def,all.get(UNDER_DROP_ROOM)?.def):undefined;
   for (const info of all.values()) {
     const d = info.def;
+    if (outside(d)) continue;
     const k = known(p, d);
     if (!k) continue;
     const z = ZONES[d.zone];
@@ -306,10 +332,15 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
     const y = Math.round(oy + d.y * ch) + 1;
     const w = d.w * cw - 2;
     const h = d.h * ch - 2;
-    ctx.fillStyle = k === 'visited' ? mixA(z.accent, cur === d.id ? 0.42 : 0.28) : 'rgba(120,100,150,0.12)';
+    const here = cur === d.id;
+    const fill = k !== 'visited' ? (mini ? 'rgba(120,100,150,0.1)' : 'rgba(120,100,150,0.12)')
+      : mixA(z.accent, mini ? (here ? 0.85 : 0.2) : here ? 0.42 : 0.28);
+    const edge = k !== 'visited' ? (mini ? 'rgba(160,140,190,0.25)' : 'rgba(160,140,190,0.4)')
+      : here ? '#ffffff' : mini ? mixA(z.accent, 0.45) : z.accent;
+    ctx.fillStyle = fill;
     if (d.footprint) {
       for (let j=0;j<d.h;j++) for(let i=0;i<d.w;i++) if(d.footprint[j]?.[i]==='1') ctx.fillRect(x+i*cw-1,y+j*ch-1,cw,ch);
-      ctx.fillStyle=k==='visited'?(cur===d.id?'#ffffff':z.accent):'rgba(160,140,190,0.4)';
+      ctx.fillStyle=edge;
       for(const b of boundaries(d)) {
         const u=x+b.i*cw,v=y+b.j*ch;
         ctx.fillRect(u+(b.dx>0?cw-3:0),v+(b.dy>0?ch-3:0),b.dx?1:cw-2,b.dy?1:ch-2);
@@ -317,8 +348,21 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       continue;
     }
     ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = k === 'visited' ? (cur === d.id ? '#ffffff' : z.accent) : 'rgba(160,140,190,0.4)';
+    ctx.fillStyle = edge;
     // рамка
+    ctx.fillRect(x, y, w, 1);
+    ctx.fillRect(x, y + h - 1, w, 1);
+    ctx.fillRect(x, y, 1, h);
+    ctx.fillRect(x + w - 1, y, 1, h);
+  }
+  // текущая комната на мини-карте: тёмный ореол вокруг белой рамки, чтобы не сливалась с соседями
+  const here = mini ? all.get(cur)?.def : undefined;
+  if (here && !here.footprint) {
+    const x = Math.round(ox + here.x * cw);
+    const y = Math.round(oy + here.y * ch);
+    const w = here.w * cw;
+    const h = here.h * ch;
+    ctx.fillStyle = '#0a0512';
     ctx.fillRect(x, y, w, 1);
     ctx.fillRect(x, y + h - 1, w, 1);
     ctx.fillRect(x, y, 1, h);
@@ -329,9 +373,24 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
   const blink = 0.45 + 0.55 * Math.abs(Math.sin(t * 0.07));
   for (const info of all.values()) {
     const d = info.def;
+    if (outside(d)) continue;
     const k = known(p, d);
     if (!k) continue;
+    const own = !!mini && d.id === cur;
+    let kind: MiniExit['kind'] = 'known';
     const bridge = (dr: Door): void => {
+      // выходы текущей комнаты крупнее и рисуются поверх кэша
+      if (own) {
+        const horiz = dr.side === 'l' || dr.side === 'r';
+        const along = horiz ? oy + (d.y + dr.pos * d.h) * ch : ox + (d.x + dr.pos * d.w) * cw;
+        const across = horiz
+          ? ox + (d.x + (dr.edge ?? (dr.side === 'l' ? 0 : d.w))) * cw
+          : oy + (d.y + (dr.edge ?? (dr.side === 'u' ? 0 : d.h))) * ch;
+        const a = Math.round(along - 1.5);
+        const c = Math.round(across) - 2;
+        mini!.exits.push(horiz ? { x: c, y: a, w: 4, h: 3, kind } : { x: a, y: c, w: 3, h: 4, kind });
+        return;
+      }
       const horiz = dr.side === 'l' || dr.side === 'r';
       if (horiz) {
         const yy = Math.round(oy + (d.y + dr.pos * d.h) * ch - th / 2);
@@ -348,7 +407,8 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       if(expedition&&!atlas&&!p.rush&&dr.key===neonCachePassKey()){if(!neonCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===echoCachePassKey()){if(!echoCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===cloudCachePassKey()){if(!cloudCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===riverCachePassKey()){if(!riverCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===courtCachePassKey()){if(!courtCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===windCachePassKey()){if(!windCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===shiftCachePassKey()){if(!shiftCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===kilnCachePassKey()){if(!kilnCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===mirrorCachePassKey()){if(!mirrorCacheDiscovered(p.save))continue;}else if(expedition&&!atlas&&!p.rush&&dr.key===ridgeCachePassKey()){if(!ridgeCacheDiscovered(p.save))continue;}else if(under&&isUnderDropPair(d.id,dr.to)){
         if(dr.key!==underSeam||!underDropPassKnown(p.save.flags,underSeam))continue;
       }else if(!p.save.flags[dr.key??passKey(d.id,dr.to)])continue;
-      ctx.fillStyle = MAP_SECRET;
+      ctx.fillStyle = mini ? mixA(MAP_SECRET, 0.6) : MAP_SECRET;
+      kind = 'secret';
       bridge(dr);
     }
     for (const dr of info.doors) {
@@ -396,10 +456,11 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       const fresh = k === 'visited' && ko !== 'visited';
       if (k !== 'visited' && ko !== 'visited') {
         if (!ko) continue;
-        ctx.fillStyle = 'rgba(200,185,225,0.55)';
-      } else if (fresh) ctx.fillStyle = mixA(MAP_NEW, blink);
+        ctx.fillStyle = mini ? 'rgba(200,185,225,0.3)' : 'rgba(200,185,225,0.55)';
+      } else if (fresh) ctx.fillStyle = mixA(MAP_NEW, mini ? 0.55 : blink);
       else if (k !== 'visited') continue; // эту перемычку нарисует пройденный сосед
-      else ctx.fillStyle = MAP_DOOR;
+      else ctx.fillStyle = mini ? mixA(MAP_DOOR, 0.45) : MAP_DOOR;
+      kind = fresh ? 'fresh' : 'known';
       bridge(dr);
     }
   }
@@ -451,6 +512,8 @@ export function drawRooms(ctx: CanvasRenderingContext2D, p: Play, ox: number, oy
       ctx.fillRect(x + 2, y + h - 4, 2, 2);
     }
   }
+  // героя мини-карта рисует сама, поверх кэша
+  if (mini) return;
   // герой
   const d = p.def;
   const px = ox + d.x * cw + (p.player.cx / p.map.pw) * d.w * cw;

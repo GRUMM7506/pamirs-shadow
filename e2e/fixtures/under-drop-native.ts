@@ -131,7 +131,19 @@ export async function mapEvidence(page:Page,j:WellNative,modal=false){
       set(t,k,v){return Reflect.set(t,k,v,t);},
     });
     if(!modal){
-      p.render(ctx,1);
+      // Мини-карта печёт комнаты в свой холст и копирует его в кадр: слушаем и эти прямоугольники,
+      // иначе проверка «закрытый ход не виден» прошла бы впустую. Новый холст кадра заставляет слой перепечься.
+      const protos=[CanvasRenderingContext2D.prototype,
+        ...(typeof OffscreenCanvasRenderingContext2D==='undefined'?[]:[OffscreenCanvasRenderingContext2D.prototype])];
+      const originals=protos.map(proto=>proto.fillRect);
+      let layer=0;
+      protos.forEach((proto,i)=>{proto.fillRect=function(this:CanvasRenderingContext2D,x:number,y:number,w:number,h:number){
+        if(this!==target&&this.canvas.width<200&&this.canvas.height<120){layer++;
+          rows.push({x,y,w,h,fill:String(this.fillStyle),alpha:this.globalAlpha});}
+        originals[i]!.call(this,x,y,w,h);
+      } as typeof proto.fillRect;});
+      try{p.render(ctx,1);}finally{protos.forEach((proto,i)=>{proto.fillRect=originals[i] as typeof proto.fillRect;});}
+      if(!layer)throw Error('The minimap layer was not observed');
       return {bridge:rows.filter(r=>r.fill==='#ff8ad0'&&(r.w===2||r.w===3)&&r.h===4).length,
         underCells:rows.filter(r=>r.fill.startsWith('rgba(226, 58, 75,')&&r.w===12&&r.h===8).length};
     }
