@@ -1,3 +1,7 @@
+import { hasShearsTally, SHEARS_TALLY } from '../src/world/expedition-shears';
+import { SHELTER_REPAIR_NOOK } from '../src/world/expedition-stone-shelter';
+import { DAYLIGHT_REST } from '../src/world/expedition-daylight';
+import { HALL_MASONS_PURSE, hasMasonsRest } from '../src/world/expedition-hall';
 import {PAMIR_TRACK10_LAYOUT,isAuthoredPamirTrack10} from '../src/world/pamir-track10-route';
 import {PAMIR_TRACK09_LAYOUT,isAuthoredPamirTrack09} from '../src/world/pamir-track09-route';
 import {PAMIR_TRACK07_LAYOUT,isAuthoredPamirTrack07} from '../src/world/pamir-track07-route';
@@ -48,7 +52,7 @@ import { isSolid, T } from '../src/engine/tilemap';
 // enemies, suspended machinery and upgrades need free space, but no floor.
 const regions = new Set(['hint', 'secret', 'gate', 'neon', 'cloth', 'rocks', 'current', 'bubbles', 'millRoofRig', 'fabricSail', 'watchGullyFlap', 'reedRustle']);
 const suspended = new Set(['enemy', 'heart', 'vessel', 'qitem', 'anchor', 'rescueAnchor', 'reliefReturnAnchor', 'crystal',
-  'flagspot', 'cityName', 'postBasket', 'platform', 'marketLift', 'fannBellows', 'fannSaltCage', 'beachShoreWindow', 'windWhistleVeil', 'turnDeck', 'returnVane']);
+  'flagspot', 'cityName', 'postBasket', 'platform', 'marketLift', 'fannBellows', 'bellowsHaulRail', 'fannSaltCage', 'beachShoreWindow', 'windWhistleVeil', 'turnDeck', 'returnVane']);
 
 test('Expedition objects occupy free tiles and grounded objects have support', () => {
   for (const room of EXPEDITION) {
@@ -285,7 +289,12 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
         expect([map.get(3,26),map.get(3,27),map.get(3,28)],label).toEqual([T.BREAK,T.BREAK,T.SOLID]);
         continue;
       }
-      for (const y of [e.y - 1, e.y]) {
+      // Метки ремонта — рисунок на стене укрытия, упирается в потолок ниши (stone-shelter-layout).
+      const repairMarks=room.id==='p_shelter'&&e.type==='shelterRibbons'&&e.part==='repair-marks'&&e.x===SHELTER_REPAIR_NOOK.art[0]&&e.y===SHELTER_REPAIR_NOOK.art[1];
+      // Жалюзи разгрузки в жёлобе свисают с настоящего потолка (gully-relief-draft).
+      const ceilingVent=e.type==='gullyReliefVent';
+      if(ceilingVent)expect(map.get(e.x,e.y-1),label).toBe(T.SOLID);
+      for (const y of repairMarks||ceilingVent?[e.y]:[e.y - 1, e.y]) {
         const tile = map.get(e.x, y);
         expect(isSolid(tile), label).toBe(false);
         if (tile === T.FAKE) {
@@ -318,7 +327,14 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
           const hallPurse=isAuthoredUnderHall(room)&&e.type==='coins'&&e.purse===true&&e.concealed===true&&e.amount===15&&
             e.key===UNDER_HALL_PURSE&&e.x===hallX&&e.y===hallY&&
             map.get(e.x,e.y-1)===T.FAKE&&map.get(e.x,e.y)===T.FAKE&&map.get(e.x,e.y+1)===T.SOLID;
-          expect(reedPurse||millPurse||shaftPurse||pasturePurse||saltPurse||orchardPurse||hallPurse||ents.some(s => s.type === 'secret' && e.x >= s.x &&
+          // Письмо в погребе деревни скрыто ложным камнем намеренно (expedition-rafik-letters-placement).
+          const cellarLetter=room.id==='l_village'&&e.type==='qitem'&&e.id==='let_sogdian'&&e.concealed===true&&e.x===7&&e.y===26;
+          // Кошелёк и надпись отдыха каменщиков в Колонном зале тоже лежат за ложной кладкой (masonsRest).
+          const masonsRest=hasMasonsRest(room)&&e.y===30&&(e.type==='coins'&&e.purse===true&&e.key===HALL_MASONS_PURSE&&e.x===167||e.type==='sign'&&e.wall===true&&e.x===165);
+          // Старый счёт у стригалей: кошелёк и зарубки за ломкой стенкой.
+          const shearsTally=hasShearsTally(room)&&(e.type==='coins'&&e.key===SHEARS_TALLY.key&&e.x===SHEARS_TALLY.purse[0]&&e.y===SHEARS_TALLY.purse[1]||
+            e.type==='sign'&&e.shearsTallyInside===true&&e.x===SHEARS_TALLY.note[0]&&e.y===SHEARS_TALLY.note[1]);
+          expect(shearsTally||masonsRest||cellarLetter||reedPurse||millPurse||shaftPurse||pasturePurse||saltPurse||orchardPurse||hallPurse||ents.some(s => s.type === 'secret' && e.x >= s.x &&
             e.x < s.x + Number(s.w) && y >= s.y && y < s.y + Number(s.h)), label).toBe(true);
         }
       }
@@ -403,7 +419,9 @@ test('Expedition objects occupy free tiles and grounded objects have support', (
         expect(map.get(r+1,f),label).toBe(T.SOLID);
         continue;
       }
-      if (!suspended.has(e.type))
+      // Записка в нише отдыха приколота к стене на высоте глаз (expedition-daylight-rest).
+      const restNote=room.id==='r_sogd_daylight'&&e.type==='sign'&&e.wall===true&&e.x===DAYLIGHT_REST.note[0]&&e.y===DAYLIGHT_REST.note[1];
+      if (!restNote&&!repairMarks&&!ceilingVent&&!suspended.has(e.type))
         expect([T.SOLID, T.ONEWAY], label).toContain(map.get(e.x, e.y + 1));
     }
   }

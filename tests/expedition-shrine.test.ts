@@ -22,7 +22,8 @@ test('the dry fire-shaft opens both ways without a permission gate', () => {
   for (const f of HALL_FIRE_TREADS) {
     expect(h.map.get(138,f)).toBe(T.ONEWAY);
     expect(h.map.get(134,f)).toBe(T.EMPTY);
-    expect(h.map.get(142,f)).toBe(T.SOLID);
+    // с правой лестницы на уровне 20 открывается ниша каменщиков (masonsRest)
+    expect(h.map.get(142,f)).toBe(f===20?T.EMPTY:T.SOLID);
   }
   const live=EXPEDITION.find(r=>r.id===shrine.id)!,palm=EXPEDITION.find(r=>r.id===RUINS_PALM_ROOM)!;
   const [x,t,b]=PALM.shrine,[ex,et,eb]=PALM.east;

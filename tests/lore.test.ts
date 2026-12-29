@@ -98,6 +98,8 @@ describe('лор', () => {
     s.amulets.push('quiet_water','unknown-id');
     expect(completion(s)).toBe(100);expect(completion(s,true)).toBe(99);
     s.amulets.push('warm_clay');
+    expect(completion(s,true)).toBe(99);
+    s.amulets.push('copper_glint');
     expect(completion(s)).toBe(100);expect(completion(s,true)).toBe(100);
   });
   it('песня: семь строк, каждую дарит свой персонаж', () => {
