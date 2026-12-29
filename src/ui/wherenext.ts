@@ -394,7 +394,7 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
             return !room||!isAuthoredPamirCamp(room);
           })) {
         if (!s.flags['sogd_edict:open'])
-          return { zone: 'ruins', room: 'r_sogd_edict', text: !atlas && getRoom('r_sogd_edict')
+          return { zone: 'ruins', room: 'r_sogd_edict', text: expedition && !atlas && getRoom('r_sogd_edict')
             ? local('С Провала налево. В нижней палате держи Свет у печати.',
               'Аз Чуқурӣ ба чап рав. Дар толори поён назди мӯҳр Нурро нигоҳ дор.',
               'Go left from the Drop. In the lower hall, hold Light at the seal.')
@@ -406,7 +406,7 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
             'You can reread the order in the Hall of Seals. The onward way west is still sealed.'),
         };
         if (!s.flags['sogd_cloth:open'])
-          return { zone: 'ruins', room: 'r_sogd_cloth', text: !atlas && getRoom('r_sogd_cloth')
+          return { zone: 'ruins', room: 'r_sogd_cloth', text: expedition && !atlas && getRoom('r_sogd_cloth')
             ? local('Обойди раму и держи Свет изнутри.', 'Аз гирди чорчӯба гузар ва аз дарун Нурро нигоҳ дор.', 'Go round the frame and hold Light on its inner side.')
             : 'В Красильных сводах поднимись к полотну и посвети на него.' };
         if (!atlas && getRoom('r_sogd_cloth') && !getRoom('r_sogd_gate_top')) return {
