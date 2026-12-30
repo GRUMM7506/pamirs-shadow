@@ -10,14 +10,14 @@ export const cliff: RoomDef[] = [
     piers: [],
     blocks: [
       [30,45,35,47], [42,45,51,48], [57,45,68,50], [69,42,88,50],
-      [54,52,58,66], [31,66,39,67], [46,66,59,67], // outer rock shelf above the camp approach
+      [54,52,58,66], [31,66,39,66], [31,67,33,67], [46,66,59,67], // keep the upper floor, allow two-tile clearance over the f69 recovery step
       [0,79,9,83], [20,79,29,83], [30,79,59,83], // seal the blind one-tile seam between the two foundations
       [60,75,88,83], [1,69,9,70], [16,69,29,73],
       [1,76,9,76], [14,73,17,74],
     ],
     steps: [
       [36,41,45], // drop-through joint to the recovery stair
-      [35,40,63], [43,48,60], [35,40,57], [43,48,54], [35,40,51], [43,48,48],
+      [35,40,63], [43,48,60], [35,40,57], [43,48,54], [35,40,51], [36,41,48], // step in the open shaft, not inside the upper rock pier
       [40,45,66], [34,39,69], [42,47,72], [34,40,75],
       [25,30,76], [10,12,79], [13,19,81],
       [60,63,42], [63,67,39], [70,76,36], [63,67,33], [70,76,30],

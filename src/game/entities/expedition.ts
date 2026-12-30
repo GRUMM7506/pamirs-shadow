@@ -1,6 +1,7 @@
 import { TILE } from '../../config';
 import { drawText } from '../../gfx/font';
 import { carriageMotor } from '../../gfx/city-hardware';
+import { lowApproach,ROAD_DOCK,varzobRoadDock,varzobLiftTrack } from '../../gfx/varzob-route-readability';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { MovingPlatform } from './mech';
@@ -68,7 +69,48 @@ export class MarketLift extends MovingPlatform {
 // Rollers ride the fixed track at y=5. Use the interpolated carriage
 // position so the suspension never moves ahead of the collision surface.
 export class PostCradle extends MovingPlatform {
+  private readonly routeTrack: ReturnType<typeof varzobLiftTrack>;
+  private readonly roadDock: boolean;
+  constructor(p:Play,tx:number,ty:number,tw:number,dx:number,dy:number,period:number){
+    super(p,tx,ty,tw,dx,dy,period);
+    // Resolve once per actor creation, never allocate/scan RoomDef per frame.
+    this.routeTrack=p.def?varzobLiftTrack(p.def,this.ox,this.oy,this.w,dy,period):undefined;
+    this.roadDock=!!this.routeTrack&&varzobRoadDock(p.def);
+  }
   override render(c: CanvasRenderingContext2D, p: Play, x: number, y: number) {
+    const track=this.routeTrack;
+    if(track){
+      // Fixed suspension runs from the upper guide to the actual interpolated
+      // cradle; the old motor must not appear to float up and down the shaft.
+      const top=y-this.y+(track.y+track.dy-1)*TILE;
+      for(const u of [x+7,x+this.w-8]){
+        c.fillStyle='#34454c';c.fillRect(u-1,top,3,Math.max(0,y-top));
+        c.fillStyle='#93a7a0';c.fillRect(u,top,1,Math.max(0,y-top));
+        c.fillStyle='#354247';c.fillRect(u-4,y-10,8,12);
+        c.fillStyle='#c09d72';c.fillRect(u-3,y-8,6,2);
+      }
+      super.render(c,p,x,y);
+      // The real collision bed retains the continuous landing top.
+      c.fillStyle='#8daba7';c.fillRect(x+1,y,this.w-2,1);
+      for(const u of [x+4,x+this.w-7]){
+        c.fillStyle='#202c34';c.fillRect(u-2,y+1,5,6);
+        c.fillStyle='#dbb37c';c.fillRect(u-1,y+2,3,2);
+      }
+      // Travel direction and lower approach read from the real solid,
+      // not an invented schedule or a guarantee of a successful jump.
+      if(this.roadDock){
+        const dockX=x-this.x+ROAD_DOCK.markX*TILE+9,dockY=y-this.y+ROAD_DOCK.y*TILE;
+        const near=lowApproach(this.oy,this.y,this.solid.dy);
+        c.fillStyle=near?'#ffca7f':'#876d50';c.fillRect(dockX-2,dockY-17,4,3);
+      }
+      const direction=Math.sign(this.solid.dy);
+      if(direction){
+        const mid=x+this.w/2,tip=y+3*direction-6;
+        c.fillStyle='#d1b88d';
+        for(let i=0;i<3;i++)c.fillRect(mid-i,tip-i*direction,1+i*2,1);
+      }
+      return;
+    }
     const top = y - 6 * TILE;
     for (const u of [x + 4, x + this.w - 5]) {
       carriageMotor(c,u,top,Math.abs(Math.round(this.x/2))%4);
