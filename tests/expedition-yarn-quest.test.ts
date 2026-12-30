@@ -19,7 +19,10 @@ test('Yarn: live camp, both physical stops, independent proofs and explicit repo
     return {...room,rows};
   })).toBe(false);
   const journal=questsForJournal(),q=journal.find(v=>v.id==='yarn')!;
-  expect(journal).toHaveLength(21);
+  expect(journal).toHaveLength(22);expect(journal.filter(q=>q.id==='letters')).toHaveLength(1);
+ const archiveOnly=newSave();archiveOnly.flags['q:letters']=2;
+ expect(journal.find(q=>q.id==='letters')!.done(archiveOnly)).toBe(true);
+ expect(questsDone(archiveOnly)).toEqual([0,21]);
   expect(journal.filter(v=>v.id==='yarn')).toHaveLength(1);
   const s=newSave(),state=()=>questState(s,q),progress=()=>q.progress!(s);
   const old={a_wool_canopy:1,a_shears_settled:1,'q:satchel':1,a_satchel_freed:1,'q:asht_water':2,

@@ -154,7 +154,8 @@ test('Fifth Rating waits for line four, records only walking, and pays once afte
   r.up();r.finish();r.up();r.finish();
   expect(s.coins).toBe(7+FIFTH_REWARD);
   r.stand(FIFTH_LAYOUT.board);r.up();expect(toast(r.p)).toContain('Ошибся я');
-  const meet=expeditionConversation(s,'rafik','ru','c_bazaar')!;
+  const rafikStop=s.abilities.includes('dash')?'v_camp':'c_bazaar';
+  const meet=expeditionConversation(s,'rafik','ru',rafikStop)!;
   expect(meet.key).toBe(FIFTH_TALK);expect(meet.lines[0]![1]).toContain('Под ошибкой');
   s.flags[FIFTH_TALK]=1;s.flags['boss:dev']=1;
   expect(expeditionConversation(s,'rafik','ru','c_bazaar')).toBeNull();

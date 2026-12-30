@@ -11,7 +11,7 @@ afterEach(() => {
   vi.resetModules();
 });
 
-test('expedition journal hides classic errands, including stale imported flags', async () => {
+test('expedition journal restores only the live letters note, not unavailable Classic errands', async () => {
   vi.stubEnv('PAMIR_WORLD', 'expedition');
   vi.resetModules();
   const { questsForJournal, questsDone } = await import('../src/game/quests');
@@ -24,9 +24,14 @@ test('expedition journal hides classic errands, including stale imported flags',
     'expedition_price_of_light', 'expedition_house_four', 'expedition_first_bus',
     'expedition_day_flag', 'expedition_blue_float', 'expedition_last_boat', 'expedition_three_knocks',
     'market_measure', 'flooded_home', 'flood_record', 'mill_flour',
-    'rafik_rating', 'stone', 'line', 'fann_trail', 'boot', 'yarn', 'observatory',
+    'rafik_rating', 'stone', 'line', 'letters', 'fann_trail', 'boot', 'yarn', 'observatory',
     'tugai_survey', 'lambs', 'asht_water',
   ]);
+  const letters=journal.find(q=>q.id==='letters')!;
+  expect(questState(s,letters)).toBe('active');expect(letters.progress!(s)).toEqual([0,8]);
+  s.flags['talk:q_let_bobo']=1;expect(letters.progress!(s)).toEqual([1,8]);
+  s.flags['q:letters']=2;expect(questState(s,letters)).toBe('done');
+  expect(journal.some(q=>q.id==='hunt')).toBe(false);
   const mill = journal.find((q) => q.id === 'mill_flour')!;
   const observatory = journal.find((q) => q.id === 'observatory')!;
   expect(mill.known(s)).toBe(false);
@@ -254,7 +259,10 @@ test('live authored Fann journal follows canonical earned steps and historical r
   expect(fannJournalLinked(id=>id===missing?undefined:getRoom(id))).toBe(false);
  expect(fannJournalLinked(id=>{const r=getRoom(id);return r&&id==='k_trail_rope'?{...r,x:r.x+1}:r;})).toBe(false);
  const journal=questsForJournal(),q=journal.find(q=>q.id==='fann_trail')!,s=newSave();
- expect(journal).toHaveLength(21);
+ expect(journal).toHaveLength(22);expect(journal.filter(q=>q.id==='letters')).toHaveLength(1);
+ const archiveOnly=newSave();archiveOnly.flags['q:letters']=2;
+ expect(journal.find(q=>q.id==='letters')!.done(archiveOnly)).toBe(true);
+ expect(questsDone(archiveOnly)).toEqual([0,21]);
  expect(journal.filter(q=>q.id==='fann_trail')).toHaveLength(1);
  expect(questState(s,q)).toBe('unknown');expect(q.progress!(s)).toEqual([0,4]);
  s.flags[F.rope]=1;s.flags[F.aligned]=1;

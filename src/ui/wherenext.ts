@@ -2,7 +2,7 @@ import { tugaiReturnLeg,tugaiReturnWords } from '../story/expedition-tugai-retur
 import {isAuthoredPamirCamp} from '../world/pamir-camp-route';
 import { HISOR_THRONE_ROOM,isAuthoredHisorThrone } from '../world/expedition-hisor-throne';
 import { hisorShadowWon } from '../world/hisor-throne-combat';
-import { HISOR_THRONE_HATCH,hisorThroneReady } from '../game/hisor-throne-ending';
+import { HISOR_THRONE_HATCH,hisorThroneHatchPaired,hisorThroneReady } from '../game/hisor-throne-ending';
 import { HISOR_DUNGEON_ROOM,isAuthoredHisorDungeon } from '../world/expedition-hisor-dungeon';
 import { HISOR_HALL_ROOM,HISOR_HALL_OPEN,hisorHallDungeonReady,hisorHallLampCount,isAuthoredHisorHall } from '../world/expedition-hisor-hall';
 import { HISOR_OPEN_LEDGER_ROOM,isAuthoredHisorOpenLedger } from '../world/expedition-hisor-ledger';
@@ -31,7 +31,8 @@ import { expeditionWestGoal } from '../story/expedition-west-route';
 import { getRoom } from '../world/world';
 import { SOGD_EVACUATION_LEGACY, SOGD_PUBLIC } from '../world/sogd-evacuation';
 import { THRESHOLD, THRESHOLD_LEGACY } from '../world/panjakent-threshold';
-import { afterwatchGoal } from '../game/afterwatch';
+import { afterwatchCopy, afterwatchGoal, canSeeAfterwatch } from '../game/afterwatch';
+import { getLang } from './i18n';
 import { HISOR_LEDGER as HL, HISOR_LEDGER_LEGACY } from '../world/hisor-ledger';
 import { PAMIR_RETURN as R, PAMIR_RETURN_LEGACY } from '../world/pamir-return';
 /** «Куда идти»: следующий шаг песни — святилище или страж — без спойлеров. Для журнала и карты. */
@@ -120,6 +121,35 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
     const hall=getRoom(HISOR_HALL_ROOM),hallLinked=!!hall&&isAuthoredHisorHall(hall);
     const dungeon=getRoom(HISOR_DUNGEON_ROOM),dungeonLinked=!!dungeon&&isAuthoredHisorDungeon(dungeon);
     const throne=getRoom(HISOR_THRONE_ROOM),throneLinked=!!throne&&isAuthoredHisorThrone(throne);
+    // Once the ending was chosen the coda has priority over replay, and over
+    // earlier chapters. At the throne preserve the actual paired hatch/lever route.
+    if (!atlas && canSeeAfterwatch(s)) {
+      const gate = getRoom(HISOR_GATE_ROOM);
+      if (gate?.ents?.filter(e => e.type === 'hisorAfterwatch').length === 2) {
+        const coda = afterwatchGoal(s, here);
+        if (coda && here === HISOR_THRONE_ROOM && throneLinked && throne) {
+          if (hisorThroneHatchPaired(throne, gate)) {
+            if ((s.flags[HISOR_THRONE_HATCH] ?? 0) > 0)
+              return { zone: 'hisor', room: HISOR_GATE_ROOM, detailed: true, text: local(
+                'Через открытый люк над скобами поднимись к Воротам. Там можно закончить знак стража.',
+                'Аз даричаи кушода болои зинаҳо ба Дарвоза баро. Нишонаи посбонро он ҷо ба анҷом мерасонӣ.',
+                'Climb through the open hatch above the treads to the Gate. The guard\'s sign is there.') };
+            if (hisorThroneReady(s))
+              return { zone: 'hisor', room: HISOR_GATE_ROOM, detailed: true, text: local(
+                'У лестницы подними засов люка к Воротам. Наверху ждёт знак стража.',
+                'Назди зина засоваки даричаи Дарвозаро бардор. Нишонаи посбон дар болост.',
+                'Lift the hatch bolt by the stairs to the Gate. The guard\'s sign awaits above.') };
+          }
+          // Imported endings may not have the authored hatch proof; use the old exit.
+          return { zone: 'hisor', room: HISOR_DUNGEON_ROOM, detailed: true, text: local(
+            'Люк к Воротам закрыт. Через нижнюю галерею вернись в Подземелье, затем к Воротам.',
+            'Даричаи Дарвоза баста аст. Аз долони поён ба Зиндон ва сипас ба Дарвоза баргард.',
+            'The Gate hatch is closed. Take the lower gallery back to the Dungeon, then return to the Gate.') };
+        }
+        if (coda) return { zone: 'hisor', room: HISOR_GATE_ROOM, detailed: true, text: coda };
+        if (here === HISOR_GATE_ROOM) return { zone: 'hisor', room: null, detailed: true, text: afterwatchCopy('finished', getLang()) };
+      }
+    }
     if(!atlas && hisorSixWon(s.flags,s.bosses) && getRoom(HISOR_SEAL_TRIAL_ROOM)){
       if(here===HISOR_GATE_ROOM&&throneLinked&&(s.flags[HISOR_THRONE_HATCH]??0)>0)
         return {zone:'hisor',room:HISOR_THRONE_ROOM,detailed:true,text:local(
@@ -355,7 +385,7 @@ export function whereNext(s: SaveData, currentRoom?: string): NextGoal {
     }
     return { zone: 'varzob', room: next.room, text: next.text };
   }
-  const coda = afterwatchGoal(s);
+  const coda = afterwatchGoal(s, currentRoom ?? s.room);
   if (coda) return { zone: 'hisor', room: 'h_gate', text: coda };
   if (priceEndingPending(s)) {
     const { lines, total } = priceEndingReadiness(s);

@@ -1,7 +1,7 @@
 import {EXPEDITION_YARN_JOURNAL,yarnJournalLinked} from '../story/expedition-yarn-quest';
 import {EXPEDITION_FANN_JOURNAL,fannJournalLinked} from '../story/expedition-fann-journal';
 import {EXPEDITION_SHARIF_JOURNAL,sharifJournalLinked} from '../story/expedition-sharif-journal';
-import {deliveredEnvelopeCount,foundEnvelopeCount} from '../story/expedition-rafik-letters';
+import {deliveredEnvelopeCount,foundEnvelopeCount,lettersQuestName} from '../story/expedition-rafik-letters';
 import {ASHT_SALT_JOURNAL} from '../story/expedition-asht-salt';
 import {ASHT_CAMP_JOURNAL,ASHT_CAMP_WORDS,ashtSaltLinked} from '../story/expedition-asht-camp';
 import {ASHT_CAMP_ROOM,isAuthoredAshtCamp} from '../world/asht-camp-route';
@@ -721,6 +721,26 @@ const EXPEDITION_ASHT_CAMP_JOURNAL:QuestDef[]=[
   },
 ];
 
+// The restored eight-envelope chain is playable again, but its archived
+// note must not retroactively revoke 100% or the old errands achievement.
+const EXPEDITION_LETTERS_NOTE:QuestDef={
+  id:'letters',giver:'rafik',
+  get name(){return lettersQuestName(getLang());},
+  known:s=>errandState(s,'q:letters')===1,
+  done:s=>errandState(s,'q:letters')===2,
+  progress:s=>[deliveredEnvelopeCount(s),LETTERS.length],
+  hint:s=>{
+    const n=deliveredEnvelopeCount(s);
+    return n===LETTERS.length?local('Все восемь писем вручены. Найди Рафика и расскажи ему об этом.',
+      'Ҳар ҳашт нома расид. Рафиқро ёфта ба ӯ хабар деҳ.','All eight letters delivered. Find Rafik and tell him.'):
+      local(`Вручено ${n} из 8. Ищи потерянные письма и вручай их лично адресатам; после восьмого найди Рафика.`,
+        `${n} аз 8 расид. Номаҳои гумшударо ёфта ба соҳибонашон расон; баъди ҳаштум Рафиқро ёб.`,
+        `${n}/8 delivered. Find the lost letters and hand them to their addressees; report to Rafik after the eighth.`);
+  },
+  get after(){return local('Все восемь писем дошли. Рафик выдал обещанное сердце.',
+    'Ҳар ҳашт нома расид. Рафиқ дили ваъдакардаашро дод.','All eight letters arrived. Rafik gave the promised heart.');},
+  get reward(){return local('+1 сердце · архивное поручение','+1 дил · супориши бойгонӣ','+1 heart · archived errand');},
+};
 /** Название для всплывающей карточки: как в журнале текущего мира. */
 export function questTitle(id:string):string{
   return (expedition?questsForJournal().find(q=>q.id===id):undefined)?.name??questById(id)?.name??id;
@@ -733,7 +753,7 @@ export function questsForJournal(): QuestDef[] {
   const observatory=linkedObservatoryGallery();
   const camp=getRoom(ASHT_CAMP_ROOM);
   const asht=!!camp&&isAuthoredAshtCamp(camp);
-  return [...EXPEDITION_QUESTS,...EXPEDITION_SIDE_JOURNAL,
+  return [...EXPEDITION_QUESTS,...EXPEDITION_SIDE_JOURNAL,EXPEDITION_LETTERS_NOTE,
     ...(fannJournalLinked()?[EXPEDITION_FANN_JOURNAL]:[]),...(sharifJournalLinked()?[EXPEDITION_SHARIF_JOURNAL]:[]),...(yarnJournalLinked()?[EXPEDITION_YARN_JOURNAL]:[]),...(observatory?[EXPEDITION_OBSERVATORY_JOURNAL]:[]),
     ...(survey?[EXPEDITION_SURVEY_FORK_JOURNAL]:[]),...(asht?EXPEDITION_ASHT_CAMP_JOURNAL:[])];
 }
@@ -745,7 +765,8 @@ export function questState(s: SaveData, q: QuestDef): QuestState {
 }
 /** Выполнено и всего. */
 export function questsDone(s: SaveData): [number, number] {
-  const quests = questsForJournal();
+  // Preserve Expedition completion/achievement semantics for existing worlds.
+  const quests = questsForJournal().filter(q=>q!==EXPEDITION_LETTERS_NOTE);
   return [quests.filter((q) => q.done(s)).length, quests.length];
 }
 registerCounter('letters', 'доставлено писем', lettersDelivered);

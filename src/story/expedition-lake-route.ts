@@ -50,6 +50,20 @@ export function expeditionLakeGoal(s: SaveData, room?: string, stepsBuilt = fals
     'К башне — вниз через решётку под нижним воздушным колоколом. К Бухте — вправо вверху.',
     'Ба бурҷ аз панҷараи зери занги поёнии ҳавоӣ фуро. Халиҷ аз тарафи рости болост.',
     'For the Watchtower, dive below the lower air bell and through the grille. The Cove is upper right.');
+  // This is a promised handover, not a new gate. After the actual pump receipt,
+  // route to Saodat before the optional departure. Once the log is received,
+  // the already-existing exits resume their ordinary guidance.
+  if (stepsBuilt && won && (f.l_hold_drained ?? 0) > 0 &&
+      (f['talk:expedition:trapped'] ?? 0) > 0 && !(f.l_boat_log > 0)) {
+    if (room === 'l_wreck') return goal('l_wreck',
+      'Насос сработал. Поговори с Саодат наверху: она обещала достать сумку Манижи.',
+      'Насос кор кард. Дар боло бо Саодат гап зан: ӯ ваъда дод, ки халтаи Манижаро мегирад.',
+      'The pump worked. Talk to Saodat above: she promised to fetch Manizha\'s bag.');
+    if (room === 'l_deep' || room === 'l_tunnel') return goal('l_wreck',
+      'Насос сработал. Вернись к Саодат в верхнюю рубку Катера.',
+      'Насос кор кард. Ба назди Саодат, ба рубкаи болои Қаиқ баргард.',
+      'The pump worked. Return to Saodat in the wreck\'s upper cabin.');
+  }
   if (stepsBuilt) {
     if (won) {
       if (room === 'l_tunnel') return ruinsGoal('r_stair',

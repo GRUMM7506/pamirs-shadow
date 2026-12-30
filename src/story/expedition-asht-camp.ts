@@ -49,7 +49,17 @@ const SCENES = {
 } satisfies Record<string,Record<Lang,Talk>>;
 
 export type AshtCampBeat=keyof typeof SCENES;
-export const ashtCampLines=(beat:AshtCampBeat,lang:Lang):Talk=>SCENES[beat][lang];
+export const ashtCampLines=(beat:AshtCampBeat,lang:Lang,returned=0):Talk=>{
+  if(beat!=='first'||returned===0)return SCENES[beat][lang];
+  const lines:Talk=SCENES.first[lang].map(line=>[...line]);
+  const left=Math.max(0,5-returned);
+  lines[2]=['umed',({
+    ru:left?`Разбежались пятеро. Уже вернулись: ${returned}. Жду ещё ${left}. Коснись ягнёнка — дорогу домой он знает.`:'Стадо пересчитал дважды. Все пятеро дома! Это ты их нашёл?',
+    tg:left?`Панҷто гурехтанд. Баргаштанд: ${returned}. Боз ${left} барраро интизорам. Ба барра даст расон — роҳи хонаро медонад.`:'Рамаро ду бор шумурдам. Ҳар панҷто дар хонаанд! Ту онҳоро ёфтӣ?',
+    en:left?`Five scattered. Back already: ${returned}. I’m waiting for ${left} more. Touch a lamb and it’ll find its way home.`:'I counted the flock twice. All five are home! Did you find them?',
+  })[lang]];
+  return lines;
+};
 
 
 export function ashtSaltLinked(camp:RoomDef|undefined,salt:RoomDef|undefined):boolean {

@@ -47,8 +47,34 @@ const rows = {
     ['baliqchi','А Бибигул с порога: «Пирс сам себя не починит». Ни «здравствуй», ни «похудел». Сразу молоток.','Бибигул аз остона гуфт: «Бандар худашро таъмир намекунад». На салом, на «лоғар шудаӣ». Рост ба дастам гурз дод.','First thing Bibigul said: “This pier won’t mend itself.” No hello, no “you’ve lost weight.” Straight to the hammer.'],
     ['baliqchi','Вот и моя очередь тебе помочь. На, возьми немного на дорогу.','Ҳоло навбати ман аст, ки ба ту ёрӣ диҳам. Ана, барои роҳат бигир.','My turn to lend you a hand. Here, take a little for the road.'],
   ],
+  fareMemory: [
+    ['hero','Что вы видели из окна «Сомона», когда автобус останавливался у фонаря?','Аз тирезаи «Сомон» ҳангоми назди чароғ истодани автобус чиро медидед?','What could you see from Somon’s window when the bus stopped at the lamp?'],
+    ['bobo','Манижа рисовала окошко на запотевшем стекле. Она узнавала наше окно из автобуса по синей каёмке пиалы.','Манижа рӯи шишаи буғгирифта тирезача мекашид. Аз автобус тирезаи моро аз рӯи ҳошияи кабуди пиёла мешинохт.','Manizha drew a little window on the misted glass. From the bus she knew our window by the blue rim of the tea bowl.'],
+    ['hero','Значит, это была её остановка. Спасибо, что вспомнили.','Пас ин истгоҳи ӯ будааст. Раҳмат, ки ба ёд овардед.','So that really was her stop. Thank you for remembering.'],
+  ],
+  lettersLate: [
+    ['rafik','Конверт Сафара уже дошёл. Спасибо, что не побоялся идти по имени. Осталось найти остальные письма и вручить их адресатам.','Номаи Сафар расид. Раҳмат, ки аз рӯи ном касро ёфтӣ. Акнун номаҳои боқимондаро ёфта ба соҳибонашон расон.','Safar’s envelope made it. Thank you for following a name. Find the remaining letters and put them in the right hands.'],
+  ],
+  lettersCarried: [
+    ['rafik','Конверт Сафара уже у тебя. Найди его самого, а не почтовые ящики. Остальные письма тоже ждут адресатов.','Лифофаи Сафар аллакай назди туст. Худи Сафарро ёб, на қуттии почтаро. Номаҳои дигар ҳам соҳибонашонро интизоранд.','You already have Safar’s envelope. Find Safar himself, not the mailboxes. The other letters have people waiting for them too.'],
+  ],
+  fireSong: [
+    ['sogdian','Вахшувар пел эту песню над каждой лампой. Я запомнил строку из жадности: думал, продам.','Вахшувар ин сурудро назди ҳар чароғ мехонд. Як мисраъро аз рӯи тамаъ ёд гирифтам: гумон кардам, мефурӯшам.','Vakhshuvar sang it over every lamp. I kept one line out of greed; thought I might sell it.'],
+    ['sogdian','Кто свет зажёг, тот за него в ответе.','Ҳар кӣ чароғ афрӯхт, ҷавобгӯи он аст.','Whoever lights a flame must answer for its light.'],
+    ['sogdian','Никто не купил. Бери даром.','Касе нахарид. Муфт бигир.','Nobody bought it. Take it freely.'],
+  ],
+  windSong: [
+    ['chopon','Овцам пою, чтоб не разбегались. Им интересно, чем песня кончится.','Ба гӯсфандон суруд мехонам, то пароканда нашаванд. Мехоҳанд донанд, суруд чӣ хел тамом мешавад.','I sing to keep the sheep together. They want to hear how a song ends.'],
+    ['chopon','Иди на ветер, если ночь длинна.','Агар шаб дароз бошад, ба пешвози бод рав.','Walk into the wind when the night runs long.'],
+    ['chopon','Дед учил. Я думал, про перегон. Теперь гляжу на тебя: нет, не про перегон.','Бобоям ёд дода буд. Гумон мекардам, сухан аз кӯчондани рама аст. Ба ту нигариста, мефаҳмам, ки не.','My grandfather taught me that. I thought it was about moving the flock. Looking at you, I don’t think so now.'],
+  ],
+  starsSong: [
+    ['astronom','Отец пел над телескопом, когда думал, что я сплю.','Падарам назди дурбин суруд мехонд, вақте гумон мекард, ки ман хобам.','My father sang over the telescope when he thought I was asleep.'],
+    ['astronom','Считай не звёзды — рядом имена.','На ситораҳоро, номҳои наздиконро бишумор.','Count not the stars, but the names beside you.'],
+    ['astronom','Сорок лет считал звёзды. Понял наоборот. А теперь вокруг столько людей, что снова сбиваюсь. И хорошо.','Чил сол ситораҳоро шумурдам. Баръакс фаҳмида будам. Ҳоло дар гирдам он қадар одам ҳаст, ки боз аз ҳисоб мемонам. Ин хуб аст.','Forty years counting stars. I had it backwards. Now there are so many people around I lose count again. And that’s all right.'],
+  ],
   lastLine: [
-    ['bobo','Ты долго ждал. Иди домой. Я тут.','Дер боз интизор будӣ. Ба хона рав. Ман ин ҷоям.','You’ve waited long enough. Go home. I’m here.'],
+    ['bobo','Ты долго ждал. Иди домой. Я тут.','Дер боз интизор будӣ. Ба хона рав. Ман ин ҷоям.','You\'ve waited long enough. Go home. I\'m here.'],
   ],
   b_past: [
     ['hero','Чашма помнит, как вы носили к ней чароғ. Почему он оказался на крыше?','Чашма дар ёд дорад, ки шумо чароғро наздаш мебурдед. Чӣ шуд, ки он ба бом расид?','Chashma remembers you bringing her the lamp. How did it end up on the roof?'],
@@ -67,7 +93,7 @@ const rows = {
     ['bobo','Ты иди, я отдышусь. Нет, пиалу не доставай. Не в этот раз.','Ту рав, ман нафасамро рост мекунам. Не, пиёларо набарор. Ин дафъа не.','Go on, let me catch my breath. No, leave the cup in the bag. Not this time.'],
   ],
   b_late_song: [
-    ['bobo','У обода ты меня не слышал. Есть ещё одна строка. Она для того, кто держит пост.','Назди ҳалқа маро нашунидӣ. Боз як мисраъ ҳаст. Барои касе, ки дар пост истодааст.','You didn’t hear me at the rim. There’s one more line. It’s for the one who’s kept the watch.'],
+    ['bobo','Есть ещё одна строка. Послушай её, прежде чем решать, кто останется у печати.','Боз як мисраъ ҳаст. Пеш аз ҳал кардани он ки кӣ назди муҳр мемонад, онро гӯш кун.','There’s one more line. Listen before deciding who stays at the seal.'],
   ],
   b_wait_at_seal: [
     ['bobo','Хуршед ждёт у обода. Я раньше всё решал за него. Теперь хочу услышать, что он сам скажет.','Хуршед назди ҳалқа мунтазир аст. Пештар ҳама чизро ба ҷояш ҳал мекардам. Ҳоло мехоҳам сухани худашро бишнавам.','Khurshed is at the rim. I used to make up his mind for him. This time I want to hear what he has to say.'],
@@ -126,7 +152,7 @@ function finaleBeat(s: SaveData): 'wait'|'defer'|'relief'|null {
     if((f['ending:defer']??0)>0)return 'defer';
     if((f['ending:duty']??0)>0||(f['ending:dawn']??0)>0)return 'relief';
   }
-  return (f['boss:shadow']??0)>0&&((f.hisor_finale_ready??0)>0||(f.hisor_watch_kept??0)>0)?'wait':null;
+  return (f['boss:shadow']??0)>0?'wait':null;
 }
 /** Returns only a current scene, not the first old line with an unread ID. */
 export function gateConversation(s:SaveData,id:string,lang:string){
@@ -134,16 +160,20 @@ export function gateConversation(s:SaveData,id:string,lang:string){
   const beat=finaleBeat(s);
   const heard=(k:string)=> (s.flags['talk:'+k]??0)>0;
   const text=(k:ContinuityId,receipt:string=k)=>({lines:continuityLines(k,lang),key:heard(receipt)?null:'talk:'+receipt});
-  if(beat==='defer')return text(id==='bobo'?'b_end_defer':'g_new_defer');
-  if(beat==='relief')return text(id==='bobo'?'b_end_return':'g_new_relief');
+  const fare=id==='bobo'&&heard('line4:firstBus')&&!heard('expedition:fare');
+  const memory=()=>text('fareMemory','expedition:fare');
+  if(beat==='defer'||beat==='relief'){
+    const epilogue=id==='bobo'?(beat==='defer'?'b_end_defer':'b_end_return'):(beat==='defer'?'g_new_defer':'g_new_relief');
+    return fare&&heard(epilogue)?memory():text(epilogue);
+  }
   if(beat==='wait'){
     if(id==='guard')return text('g_pending','expedition:guardAtSeal');
     if(!(s.flags['song:last']>0))return {lines:[...continuityLines('b_late_song',lang),...continuityLines('lastLine',lang)],key:'talk:b_late_song'};
-    return text('b_wait_at_seal');
+    return fare&&heard('b_wait_at_seal')?memory():text('b_wait_at_seal');
   }
   if(id==='bobo'&&HISOR_GUARDIANS.every(b=>(s.flags['boss:'+b]??0)>0)&&!(s.flags['boss:shadow']>0)){
     if(!(s.flags['song:last']>0))return {lines:[...continuityLines('b_gate',lang),...continuityLines('lastLine',lang),...continuityLines('b_gate_return',lang)],key:'talk:b_gate'};
-    return {lines:continuityLines('b_gate_return',lang),key:null};
+    return fare?memory():{lines:continuityLines('b_gate_return',lang),key:null};
   }
   return null;
 }
@@ -151,6 +181,7 @@ export function gateConversation(s:SaveData,id:string,lang:string){
 const SPEAKER_NAMES: Record<string,readonly [string,string]> = {
   hero:['Қосид','Courier'],bobo:['Бобои Сафар','Bobo Safar'],guard:['Посбони охирин','Last Guard'],
   rafik:['Рафик','Rafik'],sitora:['Ситора','Sitora'],m_lake:['Саодат','Saodat'],
+  sogdian:['Тоҷири суғдӣ','Sogdian Merchant'],astronom:['Фарҳод','Farhod'],kampir:['Бибигул','Bibigul'],
   baliqchi:['Ҳамид','Hamid'],chashma:['Чашма','Chashma'],chopon:['Давлат','Davlat'],
 };
 /** The runtime cast stores Russian display names. The spoken language and the

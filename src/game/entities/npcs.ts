@@ -62,6 +62,7 @@ import { isAuthoredMillStore } from '../../world/expedition-mill-store';
 import { OBSERVATORY_EAVES_ROOM } from '../../world/expedition-observatory-eaves';
 import { isAuthoredObservatory,observatoryEavesOpen } from '../../world/expedition-observatory';
 import { HISOR_GATE_LAYOUT, isAuthoredHisorGate } from '../../world/expedition-hisor-gate';
+import { FIFTH_TALK } from '../../story/expedition-rating';
 import { continuityLines, continuitySpeaker, gateConversation } from '../../story/expedition-conversation-memory';
 import { expeditionConversation, expeditionQuestLines } from '../../story/expedition-dialogue';
 
@@ -85,10 +86,10 @@ function authoredAshtUmed(p:Play,id:string):boolean {
 }
 function ashtUmedTalk(p:Play,lang:'ru'|'tg'|'en'):ReturnType<typeof pickTalk> {
   const s=p.save,f=s.flags;
-  const flock=LAMB_IDS.every(id=>(f['lamb:'+id]??0)>0);
+  const returned=LAMB_IDS.filter(id=>(f['lamb:'+id]??0)>0).length;const flock=returned===LAMB_IDS.length;
   const water=f[A.quest]??0,flowing=(f[A.flowing]??0)>0;
   const line=(beat:Parameters<typeof ashtCampLines>[0],key:string|null=null,gift?:Gift)=>
-    ({lines:ashtCampLines(beat,lang),key,gift,commitOnFinish:!!key});
+    ({lines:ashtCampLines(beat,lang,returned),key,gift,commitOnFinish:!!key});
   const quest=(id:string)=>QUEST_TALKS.umed?.find(t=>t.id===id)?.gift;
   if(water===1&&flowing)return line('report','talk:q_asht_water_done',quest('q_asht_water_done'));
   if((f['talk:u1']??0)<=0)return line('first','talk:u1');
@@ -110,7 +111,7 @@ function authoredDavlat(p:Play,id:string):boolean {
 function ashtDavlatReplyReady(p:Play):boolean {
   const s=p.save,f=s.flags;
   return (f['talk:h1']??0)>0&&(f[ASHT_BROTHER_INVITED]??0)>0&&(f[ASHT_BROTHER_ANSWERED]??0)<=0&&
-    !NPCS.chopon!.talks.some(t=>t.gift?.song==='wind'&&test(t.when,s)&&!f['talk:'+t.id]);
+    !NPCS.chopon!.talks.some(t=>t.gift?.song==='wind'&&test(t.when,s)&&(!f['talk:'+t.id]||!f['song:wind']));
 }
 function foldedTea(p:Play,lang:'ru'|'tg'|'en'):ReturnType<typeof pickTalk> {
   const s=p.save,f=s.flags;
@@ -175,7 +176,10 @@ function restoredLetterTalk(p:Play,id:string,lang:'ru'|'tg'|'en'):ReturnType<typ
     if(!report&&!freshLettersOffer(s))return undefined;
     const key=report?LETTERS_REPORT:LETTERS_OFFER;
     const q=QUEST_TALKS.rafik!.find(t=>'talk:'+t.id===key)!;
-    return {lines:report?restoredLetterLines('report',lang,q.lines):expeditionQuestLines(q.id,lang)??q.lines,
+    const offer=expeditionQuestLines(q.id,lang)??q.lines;
+    if(!report&&legacyLetterProof(s.flags['talk:q_let_bobo']))offer.splice(1,1,...continuityLines('lettersLate',lang));
+    else if(!report&&legacyLetterProof(s.flags['qi:let_bobo']))offer.splice(1,1,...continuityLines('lettersCarried',lang));
+    return {lines:report?restoredLetterLines('report',lang,q.lines):offer,
       gift:q.gift,key,commitOnFinish:true};
   }
   if(!isRestoredLetterRecipient(id)||!freshLetterDelivery(s,id))return undefined;
@@ -194,7 +198,7 @@ function restoredLetterCommit(p:Play,npc:Npc,key:string|null):boolean{
 
 // An interrupted handover is not a delivery. Old talk:r5 receipts stay final;
 // nothing here reconstructs missing coins or rewrites an existing save.
-const courierBeats=new Set(['talk:r1','talk:r3','talk:r4','talk:r5','talk:r6']);
+const courierBeats=new Set(['talk:r1','talk:r3','talk:r4','talk:r5','talk:r6',FIFTH_TALK]);
 function courierCommit(p:Play,npc:Npc,key:string):boolean{
   if(npc.id!=='rafik'||!courierBeats.has(key))return false;
   const at=restoredLetterSite(p,'rafik');
@@ -207,9 +211,35 @@ function safarSite(p:Play):readonly [number,number]|null{
   return isAuthoredHisorGate(r)?HISOR_GATE_LAYOUT.bobo:null;
 }
 function safarCommit(p:Play,npc:Npc,key:string):boolean{
-  if(npc.id!=='bobo'||!['talk:b_gate','talk:b_late_song','talk:q_let_bobo'].includes(key))return false;
+  if(npc.id!=='bobo'||!['talk:b_gate','talk:b_late_song','talk:q_let_bobo','talk:expedition:fare'].includes(key))return false;
   const at=safarSite(p);
   return !!at&&npc.cx===(at[0]+.5)*TILE&&npc.y+npc.h===(at[1]+1)*TILE&&p.ents.includes(npc)&&npc.near(p);
+}
+// Only the four authored singers below can replay these song gifts. The
+// original prerequisite still applies; an opening receipt alone never grants a verse.
+function songMemory(p:Play,id:string,lang:'ru'|'tg'|'en'):ReturnType<typeof pickTalk>|undefined{
+  if(!(restoredLetterSite(p,id)||authoredDavlat(p,id)))return undefined;
+  const beats={kampir:'k3',sogdian:'s3',chopon:'h3',astronom:'o3'} as Record<string,string>;
+  const t=NPCS[id]?.talks.find(t=>t.id===beats[id]);
+  if(!t?.gift?.song||!test(t.when,p.save)||p.save.flags['song:'+t.gift.song])return undefined;
+  const lines=id==='kampir'?restoredBibiLines(t.id,lang,t.lines):
+    lang==='ru'?t.lines:continuityLines(id==='sogdian'?'fireSong':id==='chopon'?'windSong':'starsSong',lang);
+  // The partial legacy slot has already heard the scene; recover the song as a
+  // remembered line, not an instruction to repeat the old story.
+  if(p.save.flags['talk:'+t.id]){
+    const verse=id==='kampir'?lines[4]![1]:lines[1]![1];
+    const ru=SONG.find(row=>row.id===t.gift!.song)!.line;
+    return {lines:[[id,lang==='tg'?'Мисраъро боз як бор мешунавӣ?':lang==='en'?'Would you like to hear the line once more?':'Хочешь, повторю строку?'],[id,lang==='ru'?ru:verse]],key:'talk:'+t.id,gift:t.gift,commitOnFinish:true};
+  }
+  return {lines,key:'talk:'+t.id,gift:t.gift,commitOnFinish:true};
+}
+function songMemoryCommit(p:Play,npc:Npc,key:string):boolean{
+  const beat=songMemory(p,npc.id,p.game.settings.lang);
+  if(beat?.key!==key)return false;
+  const at=restoredLetterSite(p,npc.id)??p.def.ents?.find(e=>e.type==='npc'&&e.id===npc.id);
+  if(!at)return false;
+  const [x,y]='x' in at?[at.x,at.y]:at;
+  return npc.cx===(x+.5)*TILE&&npc.y+npc.h===(y+1)*TILE&&p.ents.includes(npc)&&npc.near(p);
 }
 function currentQuest(p: Play, id: string) {
   const s=p.save;
@@ -460,13 +490,16 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
     const gate=gateConversation(s,id,lang);
     if(gate){
       const gift=d.talks.find(t=>'talk:'+t.id===gate.key)?.gift;
-      return {...gate,gift,...(gift?.song?{commitOnFinish:true}:{})};
+      return {...gate,gift,...(gift?.song||gate.key==='talk:expedition:fare'?{commitOnFinish:true}:{})};
     }
   }
+  const verse=songMemory(p,id,lang);
+  if(verse)return verse;
   // Old greetings are not queued story beats. Follow the courier's actual stop;
   // a player may have skipped every earlier conversation.
   if(id==='rafik'&&restoredLetterSite(p,id)){
     const late=original.find(t=>['r5','r6','r3','r4'].includes(t.id)&&test(t.when,s)&&!s.flags['talk:'+t.id]);
+    if(adapted?.key===FIFTH_TALK&&!late)return {...adapted,commitOnFinish:true};
     if(late&&(late.id==='r3'||late.id==='r4'||late.id==='r5'||late.id==='r6')){
       const spoken=continuityLines(late.id,lang);
       if(late.id==='r4'&&s.flags['talk:r3']>0)spoken.splice(1,2,...continuityLines('r4Known',lang));
@@ -582,15 +615,17 @@ export function applyGift(p: Play, g: Gift | undefined, x: number, y: number): v
   if (g.song && !p.save.flags['song:' + g.song]) {
     p.save.flags['song:' + g.song] = 1;
     const n = songCount(p.save);
+    // Localize the expedition receipt, not the legacy Classic/Atlas/Rush notices.
+    const receipt = expedition && !atlas && !p.rush ? words : GIFT_WORDS.ru;
     if (n >= SONG.length && !p.save.flags['song:all']) {
       // песня собрана: её споют у ворот — сердце в подарок и подмога в последнем бою
       p.save.flags['song:all'] = 1;
       p.save.maxHp += 1;
       p.heal(99);
-      p.toastMsg('Песня собрана! +1 сердце', '#ffd46b');
+      p.toastMsg(receipt.songComplete, '#ffd46b');
       sound.sfx('upgrade');
     } else {
-      p.toastMsg(`Строка песни: ${n} из ${SONG.length}`, '#ffd46b');
+      p.toastMsg(receipt.songLine(n, SONG.length), '#ffd46b');
       sound.sfx('chest');
     }
     p.ring(x, y, 34, '#ffd46b', 24);
@@ -685,6 +720,7 @@ export class Npc extends Entity {
           const beat=gateConversation(p.save,this.id,'ru');
           if(beat){this.news=currentQuest(p,this.id)?2:beat.key?1:0;return;}
         }
+        if(songMemory(p,this.id,'ru')){this.news=currentQuest(p,this.id)?2:1;return;}
         if(this.id==='rafik'&&restoredLetterSite(p,this.id)){
           const chosen=pickTalk(p,this.id);
           this.news=chosen.key?(chosen.key.startsWith('talk:q_')?2:1):0;return;
@@ -817,14 +853,14 @@ export class Npc extends Entity {
               const farhod=this.id==='astronom'&&authoredObservatory(pl)&&
                 (t.key==='talk:q_observatory_start'||t.key==='talk:q_observatory_done'&&observatoryHasLiveBeacon());
               const ashtFold=authoredFoldTea(pl,this.id)||authoredDavlat(pl,this.id)&&(t.key===ASHT_BROTHER_REPLY_TALK||t.key==='talk:h1');
-              if(!(farhod||ashtFold||authoredVadim(pl,this.id)||authoredMadinaLetter(pl,this.id)||authoredCampNarrator(pl,this.id)||authoredAshtUmed(pl,this.id)||waterlineCommit(pl,this.id,t.key)||courierCommit(pl,this,t.key)||safarCommit(pl,this,t.key)||restoredLetterCommit(pl,this,t.key))||
+              if(!(farhod||ashtFold||authoredVadim(pl,this.id)||authoredMadinaLetter(pl,this.id)||authoredCampNarrator(pl,this.id)||authoredAshtUmed(pl,this.id)||waterlineCommit(pl,this.id,t.key)||songMemoryCommit(pl,this,t.key)||courierCommit(pl,this,t.key)||safarCommit(pl,this,t.key)||restoredLetterCommit(pl,this,t.key))||
                 pickTalk(pl,this.id).key!==t.key)return;
               if(t.key===WATERLINE_START)clearErrandProof(pl.save,WATERLINE.west,WATERLINE.east);
               pl.save.flags[t.key]=1;
             }
             applyGift(pl, t.gift, this.cx, this.y);
             if(umed&&!t.key&&!t.gift&&this.yarnHost(pl))this.yarnOfferReady=true;
-            if((camp||umed||fold||authoredDavlat(pl,this.id)||this.id==='rafik'&&t.key&&courierBeats.has(t.key))&&t.commitOnFinish&&t.key&&!t.gift)pl.autosave();
+            if((camp||umed||fold||authoredDavlat(pl,this.id)||this.id==='rafik'&&t.key&&courierBeats.has(t.key)||this.id==='bobo'&&t.key==='talk:expedition:fare')&&t.commitOnFinish&&t.key&&!t.gift)pl.autosave();
             if (echo) {
               pl.save.flags[echo === 'isk.apple' ? 'fj_isk_apple' : 'fj_isk_rumor'] = 1;
               pl.autosave();

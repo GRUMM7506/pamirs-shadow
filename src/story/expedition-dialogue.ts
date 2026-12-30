@@ -450,7 +450,7 @@ export function expeditionConversation(s: SaveData, id: string, lang = 'ru', roo
   if (id !== 'rafik' && id !== 'bobo') return null;
   const f = s.flags;
   // Одна встреча после поправки; прочитанная, она уступает прежним разговорам в любой главе.
-  if (id === 'rafik' && !atlas && room === 'c_bazaar' && f[FIFTH.quest] === 2 && f.c_house_lit && !f[FIFTH_TALK])
+  if (id === 'rafik' && !atlas && (room!=null&&room===rafikRoom(s)) && f[FIFTH.quest] === 2 && f.c_house_lit && !f[FIFTH_TALK])
     return { lines: fifthMeeting(lang), key: FIFTH_TALK };
   if (
     id === 'bobo' &&
@@ -562,6 +562,7 @@ export function cityQuote(s: SaveData, id: string, lang: string): string {
   const block = heard[id]?.find(([flag]) => f[flag])?.[1];
   // The float can be handed over at either of Hamid’s two stops. Quote the
   // line he says at both, not the old promise to board a bus back in Varzob.
+  if(id==='bobo'&&block==='fare')return continuityLines('fareMemory',lang)[1]![1];
   if(id==='baliqchi'&&block==='returnedFloat')return lines(block,lang)[1]![1];
   return block
     ? (lines(block, lang)

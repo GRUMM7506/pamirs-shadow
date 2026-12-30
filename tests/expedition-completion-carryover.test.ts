@@ -56,7 +56,9 @@ test('Expedition completion accounting preserves historical receipt and badge sn
   mem.set(badgeKey,JSON.stringify(['hundred','errands']));
   const old=deserialize(serialize(s));const original=structuredClone(old);
   expect(old).toEqual(s);expect(roomsSeen(old)[0]).toBe(roomsSeen(old)[1]);expect(secretsFound(old)[0]).toBe(secretsFound(old)[1]);
-  expect(questsForJournal().filter(q=>!q.done(old)).map(q=>q.id)).toEqual(missing);
+  expect(questsForJournal().filter(q=>!q.done(old)&&q.id!=='letters').map(q=>q.id)).toEqual(missing);
+  const lettersNote=questsForJournal().find(q=>q.id==='letters')!;
+  expect(lettersNote.known(old)).toBe(true);expect(lettersNote.progress!(old)).toEqual([3,8]);
   expect(questsDone(old)).toEqual([15,21]);expect(completion(old,true)).toBe(99);expect(lettersDelivered(old)).toBe(3);
   for(const id of missing)expect(old.flags['q:'+id]).toBeUndefined();
   for(const id of ['hundred','errands'])expect(ACHIEVEMENTS.find(a=>a.id===id)!.check!(old)).toBe(false);
@@ -117,6 +119,7 @@ test('Expedition completion accounting preserves historical receipt and badge sn
   // Imported valid old completed eight-letter save: restored quest does not change denominator or repay its existing heart.
   const mail=deserialize(serialize(old));mail.flags['q:letters']=2;
   for(const id of RAFIK_ENVELOPE_IDS)mail.flags[letterReceipt(id)]=1;
+  expect(lettersNote.done(mail)).toBe(true);expect(lettersNote.progress!(mail)).toEqual([8,8]);
   expect(lettersDelivered(mail)).toBe(8);expect(questsDone(mail)).toEqual([21,21]);expect(completion(mail,true)).toBe(100);
   expect(freshLettersReport(mail)).toBe(false);
   for(const id of RESTORED_LETTER_RECIPIENTS)expect(freshLetterDelivery(mail,id)).toBe(false);

@@ -1,3 +1,4 @@
+import { npcPlace } from '../game/lore';
 import type { SaveData } from '../game/save';
 import { getLang } from '../ui/i18n';
 
@@ -85,7 +86,10 @@ export function firstBusRoute(s: SaveData) {
       'Аз зиёратгоҳ ба чап рав. Дар бурҷи телевизион аз дастгоҳ нусха бигир.', 'Go left from the shrine. Use the press on the far ledge of the TV tower.')],
     ['talk:line4:firstBus', 'c_dispatch_room', local('Покажи Седе нижнюю копию с Телебашни.',
       'Нусхаи дуюмро ба Седа нишон деҳ.', 'Show Seda the carbon copy from the tower.')],
-    ['talk:expedition:fare', 'c_teahouse', local('Спроси Сафара, что видно из окна «Сомона».',
+    ['talk:expedition:fare', npcPlace(s,'bobo')?.room??'c_teahouse', npcPlace(s,'bobo')?.room==='h_gate'?local(
+      'Спроси Сафара у Ворот Хисора про окно «Сомона».',
+      'Аз Сафар назди Дарвозаи Ҳисор дар бораи тирезаи «Сомон» пурс.',
+      'Ask Safar at Hisor Gate about the window at Somon.'):local('Спроси Сафара, что видно из окна «Сомона».',
       'Аз Сафар пурс, ки аз тирезаи «Сомон» чӣ намоён аст.', 'Ask Safar what he can see from the window at Somon.')],
   ];
   const missing = stops.filter(([key]) => !f[key]);

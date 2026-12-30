@@ -123,3 +123,31 @@ test('Rafik original +1 heart once at legal Hisor stop: seven not enough, all ei
   expect(pickTalk(settled.p,'rafik').key).not.toBe(LETTERS_REPORT);
   expect(settled.s.maxHp).toBe(hp+1);
 });
+
+test.each([
+  ['bread','kampir','l_village',62.5,11,'k2','k3','Share as you share bread'],
+  ['fire','sogdian','r_market',9.5,28,'s2','s3','answer for its light'],
+  ['wind','chopon','p_kishlak',21.5,8,'h1','h3','night runs long'],
+  ['stars','astronom','p_star',56.5,42,'o1','o3','names beside you'],
+] as const)('incomplete old receipt song:%s needs the actual canonical singer and a completed dialogue',async(verse,id,room,x,floor,prior,heard,words)=>{
+  const s=newSave();s.abilities=['dash','pogo','swim','double','wall','light','hook'];
+  s.bosses=['serpent','dev','nahang','bronze','dark','leopard','shadow'];s.coins=42;
+  s.flags['talk:'+prior]=1;
+  s.flags['talk:'+heard]=1;s.flags['q:observatory']=2;
+  // Old unrelated gifts were already collected; this isolates the missing song.
+  s.flags['talk:s4']=1;s.flags['talk:o2']=1;
+  const all=['water','bread','fire','dark','wind','stars','last'];
+  for(const line of all)if(line!==verse)s.flags['song:'+line]=1;
+  const hp=s.maxHp;
+  const first=walker(room,x,floor,s,'en');
+  const modal=await first.open(id);
+  expect(modal.script.map(l=>l.text).join(' ')).toContain(words);
+  expect(s.flags['song:'+verse]).toBeUndefined();expect(s.maxHp).toBe(hp);
+  const again=walker(room,x,floor,deserialize(serialize(s)),'en');
+  await again.open(id);again.finish();
+  expect(again.s.flags['song:'+verse]).toBe(1);expect(again.s.flags['song:all']).toBe(1);expect(again.s.maxHp).toBe(hp+1);
+  const later=walker(room,x,floor,deserialize(serialize(again.s)),'en');
+  expect(pickTalk(later.p,id).gift?.song).not.toBe(verse);
+  await later.open(id);later.finish();expect(later.s.maxHp).toBe(hp+1);
+  expect(later.s.coins).toBe(42);
+});

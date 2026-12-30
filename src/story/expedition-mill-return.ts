@@ -40,8 +40,14 @@ export const millSpeaker=(who:string,lang:Lang):string|undefined=>
     :who==='hero'?({ru:'Курьер',tg:'Қосид',en:'Courier'})[lang]:undefined;
 
 /** Подписи награды на языке игрока: сумма и заголовки поручений. */
-export const GIFT_WORDS:Record<Lang,{coins:(n:number)=>string;fed:string;taken:string;done:string}>={
-  ru:{coins:n=>`+${n} монет`,fed:'Накормили: здоровье полное',taken:'Новое поручение',done:'Поручение выполнено'},
-  tg:{coins:n=>`+${n} танга`,fed:'Сер карданд: саломатӣ пурра шуд',taken:'Супориши нав',done:'Супориш иҷро шуд'},
-  en:{coins:n=>`+${n} coins`,fed:'You were fed: full health',taken:'New errand',done:'Errand complete'},
+export const GIFT_WORDS:Record<Lang,{
+  coins:(n:number)=>string;fed:string;taken:string;done:string;
+  songLine:(n:number,total:number)=>string;songComplete:string;
+}>={
+  ru:{coins:n=>`+${n} монет`,fed:'Накормили: здоровье полное',taken:'Новое поручение',done:'Поручение выполнено',
+    songLine:(n,total)=>`Строка песни: ${n} из ${total}`,songComplete:'Песня собрана! +1 сердце'},
+  tg:{coins:n=>`+${n} танга`,fed:'Сер карданд: саломатӣ пурра шуд',taken:'Супориши нав',done:'Супориш иҷро шуд',
+    songLine:(n,total)=>`Мисраи суруд: ${n} аз ${total}`,songComplete:'Суруд пурра шуд! +1 дил'},
+  en:{coins:n=>`+${n} coins`,fed:'You were fed: full health',taken:'New errand',done:'Errand complete',
+    songLine:(n,total)=>`Song line: ${n} of ${total}`,songComplete:'Song complete! +1 heart'},
 };

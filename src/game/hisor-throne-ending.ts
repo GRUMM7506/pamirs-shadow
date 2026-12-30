@@ -140,7 +140,7 @@ const epilogues:Record<'tg'|'en',Record<PriceEnding,readonly string[]>>={
       'Вазифаи иҷрошуда',
       'Хаткаш чароғро назди борхат гузошт. «Инро супурда метавонам. Боқимондаашро худатон ҳал кунед».',
       'Сафар бо номи худаш имзо гузошт. «Ман навбатро мегирам. Вақте ба чой наздат биёям, навбатдор медонад, ки киро интизор шавад». Хуршед ҳалқаро ба ӯ дода, бори аввал нишаст.',
-      'Дар Душанбе пулро таъмир мекарданду овезаҳоро иваз. Баъзе номҳо ба ёд наомаданд. Аммо назди дарвоза дигар касе танҳо навбатдорӣ намекард.',
+      'Дар Душанбе бандарро таъмир мекарданду овезаҳоро иваз. Баъзе номҳо ба ёд наомаданд. Аммо назди дарвоза дигар касе танҳо навбатдорӣ намекард.',
     ],
     defer:[
       'Як «баъд»-и дигар',
@@ -158,20 +158,20 @@ const epilogues:Record<'tg'|'en',Record<PriceEnding,readonly string[]>>={
   en:{
     duty:[
       'A duty fulfilled',
-      'The courier put the charogh beside the delivery slip. “I can hand this over. The rest is for you to decide.”',
-      'Safar signed his own name. “I’ll take the watch. When I come for tea, the next keeper will know whom to wait for.” Khurshed handed him the rim and, for the first time, let himself sit down.',
+      'The courier put the charogh beside the delivery slip. "I can hand this over. The rest is for you to decide."',
+      'Safar signed his own name. "I\'ll take the watch. When I come for tea, the next keeper will know whom to wait for." Khurshed handed him the rim and, for the first time, let himself sit down.',
       'In Dushanbe they repaired the pier and changed the signs. Some names were never remembered. But nobody kept watch at the gate alone anymore.',
     ],
     defer:[
-      'Another “later”',
+      'Another "later"',
       'The courier drew back his hand. The shutter closed, and the sound behind the rim softened like snow beyond a window.',
-      '“I’ll stay until I can let him go,” Safar said. “But this still isn’t a change of watch.” He set another bowl of tea in front of Khurshed without breaking the seal.',
+      '"I\'ll stay until I can let him go," Safar said. "But this still isn\'t a change of watch." He set another bowl of tea in front of Khurshed without breaking the seal.',
       'By morning the city went on as before. Some doors opened. Others never learned who had knocked. There was still a blank on the delivery slip.',
     ],
     dawn:[
       'Dawn',
-      'The courier put the charogh on the stone and began to sing. On the last line Safar joined in: “You’ve waited long enough. Go home. I’m here.”',
-      'Khurshed opened his fingers. The voices came through the rim one at a time, each to its own window. Whoever wanted to opened it. No one touched Darya’s mother’s closed door.',
+      'The courier put the charogh on the stone and began to sing. On the last line Safar joined in: "You\'ve waited long enough. Go home. I\'m here."',
+      'Khurshed opened his fingers. The voices came through the rim one at a time, each to its own window. Whoever wanted to opened it. No one touched Darya\'s mother\'s closed door.',
       'At the pier they called people by name. In Hisor, two people drank tea. For the first time in forty years, the watch was not the only place Khurshed could return to.',
     ],
   },

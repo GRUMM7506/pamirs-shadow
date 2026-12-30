@@ -168,3 +168,21 @@ describe.each(langs)('memory, order and repetition: %s',lang=>{
     }
   });
 });
+
+test.each(langs)('no certification of a change before and after explanation; only the actual recorded outcome: %s',lang=>{
+  const s=atGate();
+  s.flags['boss:shadow']=1;s.flags['hisor_watch_kept']=1;s.flags['song:last']=1;
+  for(const ready of [0,1]){
+    s.flags.hisor_finale_ready=ready;
+    expect(gateConversation(s,'bobo',lang)?.key).toBe('talk:b_wait_at_seal');
+    expect(gateConversation(s,'guard',lang)?.key).toBe('talk:expedition:guardAtSeal');
+  }
+  s.ending='defer';
+  expect(gateConversation(s,'bobo',lang)?.key).toBe('talk:b_end_defer');
+  expect(gateConversation(s,'guard',lang)?.key).toBe('talk:g_new_defer');
+  for(const ending of ['duty','dawn'] as const){
+    s.ending=ending;
+    expect(gateConversation(s,'bobo',lang)?.key).toBe('talk:b_end_return');
+    expect(gateConversation(s,'guard',lang)?.key).toBe('talk:g_new_relief');
+  }
+});
