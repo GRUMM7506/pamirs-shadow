@@ -1,3 +1,4 @@
+import { npcPlace } from '../game/lore';
 import type { SaveData } from '../game/save';
 import { local } from './lost-address';
 import { ROAD } from '../world/road-to-varzob';
@@ -20,8 +21,22 @@ export function roadGoal(s: SaveData) {
   return { step:3, room:null, text:local('Насиба открыла обратный рейс.', 'Роҳи бозгашт кушода шуд.', 'The return bus is running.') };
 }
 
+export function floatReturn(s:SaveData){
+  return npcPlace(s,'baliqchi')?.room==='l_pier'?{room:'l_pier',text:local(
+    'Ҳамид перебрался на озеро. Верни ему синий поплавок на Пирсе.',
+    'Ҳамид ба кӯл кӯчидааст. Шиновараки кабудро дар Бандар ба ӯ баргардон.',
+    'Hamid has moved to the lake. Take the blue float to him on the Pier.')}:{room:'v_camp',text:local(
+    'Верни синий поплавок Ҳамиду у костра на стоянке.',
+    'Шиновараки кабудро ба Ҳамид дар назди оташ баргардон.', 'Take the blue float back to Hamid by the campfire.')};
+}
 export function floatGoal(s: SaveData) {
   const f=s.flags;
+  if(f.v_float_delivered>0)return {step:5,room:null,text:local('Поплавок сына снова у Ҳамида.', 'Шиновараки писар боз дар дасти Ҳамид аст.', 'Hamid has his boy’s float back.')};
+  if(f.v_float_line>0)return {step:4,...floatReturn(s)};
+  if(!(f['talk:expedition:float']>0)&&npcPlace(s,'baliqchi')?.room==='l_pier')return {step:2,room:'l_pier',text:local(
+    'Ҳамид уехал из Варзоба чинить Пирс на Искандеркуле. Там его и ищи.',
+    'Ҳамид аз Варзоб барои таъмири Бандари Искандаркӯл рафтааст. Ӯро ҳамон ҷо биҷӯ.',
+    'Hamid left Varzob to mend the pier at Iskandarkul. Look for him there.')};
   if (!s.abilities.includes('pogo')) return {step:0,room:'v_gorge',text:local(
     'Справа от остановки, над осыпью, возьми Звонкий клинок.',
     'Аз тарафи рости истгоҳ теғи зангдорро бигир.', 'Take the ringing blade above the scree east of the bus.')};
@@ -31,13 +46,9 @@ export function floatGoal(s: SaveData) {
   if (!f['talk:expedition:float'] && !f.v_float_line) return {step:2,room:'v_camp',text:local(
     'За заслонкой спустись к костру. Там ждёт Ҳамид.',
     'Паси панҷара назди оташ фаро. Ҳамид он ҷост.', 'Beyond the gate, drop to Hamid’s fire.')};
-  if (!f.v_float_line) return {step:3,room:'v_spray',text:local(
+  return {step:3,room:'v_spray',text:local(
     'Поднимись через Камнепад к Реке. За Водопадом ударь по катушке.',
     'Аз Сангрез ба дарё баро. Паси шаршара ба ғалтак бизан.', 'Climb through the rockfall to the river. Hit the reel beyond the falls.')};
-  if (!f.v_float_delivered) return {step:4,room:'v_camp',text:local(
-    'Верни синий поплавок Ҳамиду у костра на стоянке.',
-    'Шиновараки кабудро ба Ҳамид дар назди оташ баргардон.', 'Take the blue float back to Hamid by the campfire.')};
-  return {step:5,room:null,text:local('Синий поплавок снова держится на воде.', 'Шиновараки кабуд боз рӯи об аст.', 'The blue float rides the current again.')};
 }
 
 export function nasibaCall(s: SaveData, lang: string = getLang()) {

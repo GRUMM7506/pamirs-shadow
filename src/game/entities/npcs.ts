@@ -61,6 +61,8 @@ import { MILL_SLUICE_ROOM,isAuthoredMillSluice } from '../../world/expedition-mi
 import { isAuthoredMillStore } from '../../world/expedition-mill-store';
 import { OBSERVATORY_EAVES_ROOM } from '../../world/expedition-observatory-eaves';
 import { isAuthoredObservatory,observatoryEavesOpen } from '../../world/expedition-observatory';
+import { HISOR_GATE_LAYOUT, isAuthoredHisorGate } from '../../world/expedition-hisor-gate';
+import { continuityLines, continuitySpeaker, gateConversation } from '../../story/expedition-conversation-memory';
 import { expeditionConversation, expeditionQuestLines } from '../../story/expedition-dialogue';
 
 let registered = false;
@@ -190,6 +192,25 @@ function restoredLetterCommit(p:Play,npc:Npc,key:string|null):boolean{
     p.ents.includes(npc)&&npc.near(p);
 }
 
+// An interrupted handover is not a delivery. Old talk:r5 receipts stay final;
+// nothing here reconstructs missing coins or rewrites an existing save.
+const courierBeats=new Set(['talk:r1','talk:r3','talk:r4','talk:r5','talk:r6']);
+function courierCommit(p:Play,npc:Npc,key:string):boolean{
+  if(npc.id!=='rafik'||!courierBeats.has(key))return false;
+  const at=restoredLetterSite(p,'rafik');
+  return !!at&&npc.cx===(at[0]+.5)*TILE&&npc.y+npc.h===(at[1]+1)*TILE&&p.ents.includes(npc)&&npc.near(p);
+}
+function safarSite(p:Play):readonly [number,number]|null{
+  const r=p.def;
+  if(!expedition||atlas||p.rush||!r)return null;
+  if(r.id==='c_teahouse'&&r.ents?.some(e=>e.type==='npc'&&e.id==='bobo'&&e.x===25&&e.y===12))return [25,12];
+  return isAuthoredHisorGate(r)?HISOR_GATE_LAYOUT.bobo:null;
+}
+function safarCommit(p:Play,npc:Npc,key:string):boolean{
+  if(npc.id!=='bobo'||!['talk:b_gate','talk:b_late_song','talk:q_let_bobo'].includes(key))return false;
+  const at=safarSite(p);
+  return !!at&&npc.cx===(at[0]+.5)*TILE&&npc.y+npc.h===(at[1]+1)*TILE&&p.ents.includes(npc)&&npc.near(p);
+}
 function currentQuest(p: Play, id: string) {
   const s=p.save;
   if (!expedition) return questTalk(s, id);
@@ -213,6 +234,11 @@ function currentQuest(p: Play, id: string) {
   }
   const observatory=id==='astronom'&&authoredObservatory(p),madina=authoredMadinaLetter(p,id);
   return QUEST_TALKS[id]?.find((q)=>{
+    if(id==='bobo'&&q.id==='q_let_bobo'&&safarSite(p)){
+      // Historic receipt remains final. A positive quest state, or just seeing
+      // Rafik, is not proof of holding Safar’s individual envelope.
+      return freshLetterDelivery(s,'bobo')&&test(q.when,s);
+    }
     if(q.id===MADINA_LETTER_TALK){
       // Classic used this marker as the only durable delivery receipt.
       return madina&&(s.flags[MADINA_LETTER_REPORTED]??0)<=0&&test(q.when,s);
@@ -396,6 +422,7 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
       lines: (expedition ? expeditionFloodTalk(q.id, lang) ?? expeditionQuestLines(q.id, lang) ?? millTalk(q.id, lang) : null) ?? q.lines,
       gift: q.gift,
       key: 'talk:' + q.id,
+      ...(id==='bobo'&&q.id==='q_let_bobo'&&safarSite(p)?{commitOnFinish:true}:{}),
     };
   if(authoredCampNarrator(p,id)){
     if(id==='alpinist'){
@@ -429,10 +456,34 @@ export function pickTalk(p: Play, id: string): { lines: Talk; gift?: Gift; key: 
   }
   // Imported progress must still receive authored songs and rewards. The small tea
   // exchange also yields to b_past rather than postponing that revelation.
+  if(expedition&&!atlas&&!p.rush&&p.def&&isAuthoredHisorGate(p.def)){
+    const gate=gateConversation(s,id,lang);
+    if(gate){
+      const gift=d.talks.find(t=>'talk:'+t.id===gate.key)?.gift;
+      return {...gate,gift,...(gift?.song?{commitOnFinish:true}:{})};
+    }
+  }
+  // Old greetings are not queued story beats. Follow the courier's actual stop;
+  // a player may have skipped every earlier conversation.
+  if(id==='rafik'&&restoredLetterSite(p,id)){
+    const late=original.find(t=>['r5','r6','r3','r4'].includes(t.id)&&test(t.when,s)&&!s.flags['talk:'+t.id]);
+    if(late&&(late.id==='r3'||late.id==='r4'||late.id==='r5'||late.id==='r6')){
+      const spoken=continuityLines(late.id,lang);
+      if(late.id==='r4'&&s.flags['talk:r3']>0)spoken.splice(1,2,...continuityLines('r4Known',lang));
+      return {lines:spoken,key:'talk:'+late.id,gift:late.gift,commitOnFinish:true};
+    }
+    if(adapted?.key==='talk:r1')return {...adapted,commitOnFinish:true};
+    // Once this stop’s parcel beat is heard, letters/idle should take over.
+    // Never replay the pre-Dushanbe 'found a lamp on the roof' greeting at the gate.
+    if(!adapted&&s.flags['boss:dev']>0)
+      return restoredLetterTalk(p,id,lang)??{key:null,lines:[[id,lang==='en'?'I’ll be here if you need me.':lang==='tg'?'Агар лозим шавам, ҳамин ҷоям.':'Если понадоблюсь, я здесь.']]};
+  }
   const essential =
     expedition &&
     original.find((t) => (t.gift || t.id === 'b_past') && test(t.when, s) && !s.flags['talk:' + t.id]);
-  if (essential) return { lines: id==='kampir'&&restoredLetterSite(p,id)?restoredBibiLines(essential.id,lang,essential.lines):essential.lines, gift: essential.gift, key: 'talk:' + essential.id };
+  if(essential&&id==='baliqchi'&&(essential.id==='f2'||essential.id==='f3')&&restoredLetterSite(p,id))
+    return {lines:continuityLines(essential.id,lang),key:'talk:'+essential.id,gift:essential.gift};
+  if (essential) return { lines: id==='bobo'&&essential.id==='b_past'&&!atlas&&!p.rush?continuityLines('b_past',lang):id==='kampir'&&restoredLetterSite(p,id)?restoredBibiLines(essential.id,lang,essential.lines):essential.lines, gift: essential.gift, key: 'talk:' + essential.id };
   if (adapted && id === 'baliqchi' && s.flags.v_float_line && !s.flags.v_float_delivered) {
     return { ...adapted, gift: { flag: 'v_float_delivered', shard: true } };
   }
@@ -629,6 +680,16 @@ export class Npc extends Entity {
       }
       const davlat=authoredDavlat(p,this.id);
       if(davlat&&ashtDavlatReplyReady(p)){this.news=1;return;}
+      if(expedition&&!atlas&&!p.rush){
+        if((this.id==='bobo'||this.id==='guard')&&isAuthoredHisorGate(p.def)){
+          const beat=gateConversation(p.save,this.id,'ru');
+          if(beat){this.news=currentQuest(p,this.id)?2:beat.key?1:0;return;}
+        }
+        if(this.id==='rafik'&&restoredLetterSite(p,this.id)){
+          const chosen=pickTalk(p,this.id);
+          this.news=chosen.key?(chosen.key.startsWith('talk:q_')?2:1):0;return;
+        }
+      }
       if(restoredLetterTalk(p,this.id,p.game.settings.lang)){this.news=2;return;}
       const talks=davlat?this.d.talks.filter(t=>t.id!=='davlat_open_door'):this.d.talks;
       const adapted = expedition ? expeditionConversation(p.save, this.id, undefined, p.def.id) : null;
@@ -745,7 +806,7 @@ export class Npc extends Entity {
         :camp?(who==='hero'?camp.hero:who==='alpinist'?camp.madina:camp.bolo):umed?(who==='hero'?umed.hero:umed.name):fold?(who==='hero'?fold.hero:who==='chopon'?fold.davlat:fold.khurshed)
         :authoredHalim(p,this.id)?millSpeaker(who,p.game.settings.lang)
         :waterlineCommit(p,this.id,t.key)?waterlineSpeaker(who,p.game.settings.lang)
-        :(t.commitOnFinish&&isRestoredLetterCommit(this.id,t.key)||this.id==='kampir'&&restoredLetterSite(p,this.id))?restoredLetterSpeaker(who,p.game.settings.lang):undefined }));
+        :(t.commitOnFinish&&isRestoredLetterCommit(this.id,t.key)||this.id==='kampir'&&restoredLetterSite(p,this.id))?restoredLetterSpeaker(who,p.game.settings.lang):expedition&&!atlas&&!p.rush?continuitySpeaker(who,p.game.settings.lang):undefined }));
     this.openLazy(
       p,
       Promise.all([registerCast(), import('../../ui/dialog')]).then(
@@ -756,14 +817,14 @@ export class Npc extends Entity {
               const farhod=this.id==='astronom'&&authoredObservatory(pl)&&
                 (t.key==='talk:q_observatory_start'||t.key==='talk:q_observatory_done'&&observatoryHasLiveBeacon());
               const ashtFold=authoredFoldTea(pl,this.id)||authoredDavlat(pl,this.id)&&(t.key===ASHT_BROTHER_REPLY_TALK||t.key==='talk:h1');
-              if(!(farhod||ashtFold||authoredVadim(pl,this.id)||authoredMadinaLetter(pl,this.id)||authoredCampNarrator(pl,this.id)||authoredAshtUmed(pl,this.id)||waterlineCommit(pl,this.id,t.key)||restoredLetterCommit(pl,this,t.key))||
+              if(!(farhod||ashtFold||authoredVadim(pl,this.id)||authoredMadinaLetter(pl,this.id)||authoredCampNarrator(pl,this.id)||authoredAshtUmed(pl,this.id)||waterlineCommit(pl,this.id,t.key)||courierCommit(pl,this,t.key)||safarCommit(pl,this,t.key)||restoredLetterCommit(pl,this,t.key))||
                 pickTalk(pl,this.id).key!==t.key)return;
               if(t.key===WATERLINE_START)clearErrandProof(pl.save,WATERLINE.west,WATERLINE.east);
               pl.save.flags[t.key]=1;
             }
             applyGift(pl, t.gift, this.cx, this.y);
             if(umed&&!t.key&&!t.gift&&this.yarnHost(pl))this.yarnOfferReady=true;
-            if((camp||umed||fold||authoredDavlat(pl,this.id))&&t.commitOnFinish&&t.key&&!t.gift)pl.autosave();
+            if((camp||umed||fold||authoredDavlat(pl,this.id)||this.id==='rafik'&&t.key&&courierBeats.has(t.key))&&t.commitOnFinish&&t.key&&!t.gift)pl.autosave();
             if (echo) {
               pl.save.flags[echo === 'isk.apple' ? 'fj_isk_apple' : 'fj_isk_rumor'] = 1;
               pl.autosave();

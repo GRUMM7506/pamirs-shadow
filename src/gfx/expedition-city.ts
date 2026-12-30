@@ -2,6 +2,7 @@ import { TILE } from '../config';
 import type { RoomDef } from '../world/room';
 import type { SceneGlow } from './scenery';
 import { drawNeonFittings, neonFit } from './expedition-neon-fit';
+import { paintMarketFront } from './night-market-fronts';
 
 // Painted once into the room cache. Keep horizontal strokes below the brightness
 // of the turquoise collision lip. Lamp centres are the only light sources.
@@ -444,8 +445,11 @@ export function neonStreet(room: RoomDef) {
         mast(65 * T, 30 * T, 177);
         break;
       case 'c_market':
-        for (const i of [13, 18, 23]) facade(i * T, 13 * T, 34, 129, i === 18 ? teal : copper);
-        for (const i of [45, 54]) facade(i * T, 12 * T, 41, 122, copper);
+        facade(13*T, 13*T, 34, 129, copper);
+        facade(18*T, 13*T, 34, 129, teal);
+        if (!paintMarketFront(room, 'fruit', box)) facade(23*T, 13*T, 34, 129, copper);
+        if (!paintMarketFront(room, 'bread', box)) facade(45*T, 12*T, 41, 122, copper);
+        facade(54*T, 12*T, 41, 122, copper);
         wire(5 * T, T, 34 * T, 19, 29, true);
         wire(34 * T, 2 * T, 59 * T, 0, 36, true);
         break;

@@ -1,3 +1,4 @@
+import { floatReturn } from '../../story/varzob';
 import { DARK_MEMORY, DARK_MEMORY_GATE, darkMemoryMounted, darkWon, isAuthoredFannDark } from '../../world/fann-dark';
 import { TUGAI_CITY_RETURN_GATE,tugaiCityGateProof } from '../../world/tugai-city-return';
 import {neonEndGateProof,neonEndGateFace} from '../../story/expedition-neon-end-route';
@@ -1303,7 +1304,7 @@ export class Lever extends Entity {
       p.autosave();
       return true;
     }
-    const line = this.flag === 'v_float_line' ? local('Леска подалась. На конце синий поплавок. Отнеси его рыбаку на стоянку.', 'Аз нӯги ресмон шиновараки кабуд баромад. Ба моҳигир баргардон.', 'The line comes loose. Take the blue float to the fisherman at camp.') : this.flag === 'v_road_signal' ? local('Флаг поднят. Вернись к Насибе под навесами.', 'Парчам боло шуд. Ба назди Насиба баргард.', 'The flag is up. Return to Nasiba under the awnings.') : this.flag === 'market_awning' ? 'Настил поднят.' : this.flag === 'mill_clutch'
+    const line = this.flag === 'v_float_line' ? floatReturn(p.save).text : this.flag === 'v_road_signal' ? local('Флаг поднят. Вернись к Насибе под навесами.', 'Парчам боло шуд. Ба назди Насиба баргард.', 'The flag is up. Return to Nasiba under the awnings.') : this.flag === 'market_awning' ? 'Настил поднят.' : this.flag === 'mill_clutch'
       ? this.millPogo
         ? p.save.flags.mill_brake
           ? local('Муфта держит. Старый стопор уже снят.','Муфта кашишро нигоҳ медорад. Боздор аллакай озод аст.','The coupling holds. The old chock is already clear.')

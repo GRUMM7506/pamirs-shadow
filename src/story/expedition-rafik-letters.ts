@@ -25,7 +25,7 @@ export const foundEnvelopeCount=(s:SaveData):number=>
   RAFIK_ENVELOPE_IDS.filter(id=>legacyLetterProof(s.flags[letterPossession(id)])||
     legacyLetterProof(s.flags[letterReceipt(id)])).length;
 
-export function freshLetterDelivery(s:SaveData,id:RestoredLetterRecipient):boolean{
+export function freshLetterDelivery(s:SaveData,id:RestoredLetterRecipient|'bobo'):boolean{
   const stage=errandState(s,LETTERS_QUEST);
   return (stage===0||stage===1)&&legacyLetterProof(s.flags[letterPossession(id)])&&emptyProof(s.flags[letterReceipt(id)]);
 }

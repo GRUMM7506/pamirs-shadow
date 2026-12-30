@@ -52,6 +52,24 @@ const flag = (s: SaveData, k: string): number => s.flags[k] ?? 0;
 const read = (s: SaveData, id: string): boolean => !!s.flags['talk:' + id];
 const item = (s: SaveData, id: string): boolean => !!s.flags['qi:' + id];
 const finished = (s: SaveData, id: string): boolean => flag(s, 'q:' + id) === 2;
+// Keep the original story-pack title/reward/aftermath editable. A custom
+// string wins over the built-in translation, including after a locale change.
+const PARCEL_TEXT={
+  name:['Посылка Рафика','Бастаи Рафик','Rafik’s Parcel'],
+  after:['Рафик передал тебе посылку. На ней написано: «Хранителю вершины».','Рафик бастаро ба ту дод. Рӯяш навиштаанд: «Ба посбони қулла».','Rafik handed you the parcel. It’s addressed to the keeper of the peak.'],
+  reward:['80 монет','80 танга','80 coins'],
+} as const;
+type ParcelField=keyof typeof PARCEL_TEXT;
+const oldParcelAfter='Посылка нашлась в его же рюкзаке. Адресат — выше. Нести тебе.';
+const parcelOverrides:Partial<Record<ParcelField,string>>={};
+function parcelText(key:ParcelField):string{
+  const [ru,tg,en]=PARCEL_TEXT[key];
+  return parcelOverrides[key]??(expedition&&!atlas?local(ru,tg,en):key==='after'?oldParcelAfter:ru);
+}
+function setParcelText(key:ParcelField,value:string){
+  if(PARCEL_TEXT[key].some(text=>text===value)||(key==='after'&&value===oldParcelAfter))Reflect.deleteProperty(parcelOverrides,key);
+  else parcelOverrides[key]=value;
+}
 
 /** Номер двора: 1 — табличка у курьера, 2 — установлена. */
 export const YARD_ADDRESS_FLAG = 'q:yard_address';
@@ -337,13 +355,19 @@ export const QUESTS: QuestDef[] = [
   // ─── старые дела, которые тоже просили ───
   {
     id: 'parcel',
-    name: 'Посылка Рафика',
+    get name(){return parcelText('name');},set name(v){setParcelText('name',v);},
     giver: 'rafik',
-    known: (s) => read(s, 'r1') || read(s, 'r5'),
+    known: (s) => read(s, 'r1') || read(s, 'r5') || expedition&&!atlas&&(read(s,'r3')||read(s,'r4')),
     done: (s) => read(s, 'r5'),
-    hint: () => 'Рафик потерял посылку, которую сорок лет никто не мог вручить. Заглядывай к нему у чайхан.',
-    after: 'Посылка нашлась в его же рюкзаке. Адресат — выше. Нести тебе.',
-    reward: '80 монет',
+    hint: s => !expedition||atlas?'Рафик потерял посылку, которую сорок лет никто не мог вручить. Заглядывай к нему у чайхан.':
+      read(s,'r3')||read(s,'r4')?local('На накладной: «Хранителю вершины». Сорок лет посылка возвращалась к диспетчеру.',
+        'Дар борхат: «Ба посбони қулла». Чил сол боз баста ба диспетчер бармегашт.',
+        'The slip reads “To the keeper of the peak.” For forty years the parcel kept coming back to dispatch.'):
+        local('Рафик не может найти одну из посылок. Спроси, нашлась ли она, когда снова встретитесь.',
+          'Рафик яке аз бастаҳоро ёфта наметавонад. Вақте боз вомехӯред, аз ӯ пурс.',
+          'Rafik can’t find one of his parcels. Ask him about it next time you meet.'),
+    get after(){return parcelText('after');},set after(v){setParcelText('after',v);},
+    get reward(){return parcelText('reward');},set reward(v){setParcelText('reward',v);},
   },
   {
     id: 'song',

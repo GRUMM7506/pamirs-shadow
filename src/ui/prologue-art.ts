@@ -488,8 +488,8 @@ function actor(c: C, x: number, dir: number, t: number, walking: number, reach: 
 }
 function promise(c: C, t: number, a: number) {
   const walk = smooth(t, 360, 520),
-    give = smooth(t, 735, 910),
-    take = smooth(t, 825, 938);
+    give = expedition ? smooth(t, 842, 922) : smooth(t, 735, 910),
+    take = expedition ? smooth(t, 875, 930) : smooth(t, 825, 938);
   const release = smooth(t, 940, 992);
   const x = 147 + 56 * walk;
   const lx = x + 12 + 25 * give + 11 * release,
@@ -570,7 +570,42 @@ function dial(c: C) {
     box(c, sin(k) * r, cos(k) * r, 1, 1, i % 2 ? '#05061a42' : '#ffd48727');
   }
 }
-function seal(c: C, t: number, a: number) {
+// After the seventh catch, the engraved leaves close around the light.
+// The line stays visibly lit inside the seam: this is a seal, not an explosion or a power cut.
+function closedSeal(c: C, p: number) {
+  if (p <= 0) return;
+  c.save();
+  c.translate(240, 130);
+  c.beginPath();
+  c.arc(0, 0, 43, 0, tau);
+  c.clip();
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(side, 1);
+    c.translate(-48 * (1 - p), 0);
+    poly(c, '#182033', -49, -48, -5, -48, -5, -19, -2, -14,
+      -2, 13, -5, 18, -5, 48, -49, 48);
+    poly(c, '#303c47', -45, -47, -8, -47, -8, -19, -5, -14,
+      -5, 13, -8, 18, -8, 47, -45, 47);
+    for (const sign of [-1, 1]) {
+      line(c, -39, 25 * sign, -24, 13 * sign, '#707270', 2);
+      line(c, -24, 13 * sign, -12, 13 * sign, '#b48262');
+      diamond(c, -27, 22 * sign, 3, brass);
+      diamond(c, -27, 22 * sign, 1, '#d9a075');
+      line(c, -5, 42 * sign, -5, 18 * sign, brass);
+      line(c, -5, 18 * sign, -2, 14 * sign, gold);
+    }
+    line(c, -2, -14, -2, 14, brass);
+    c.restore();
+  }
+  if (p > .85) {
+    halo(c, 0, 0, 14, '#ffc46e');
+    box(c, -1, -11, 2, 22, '#ffdb95');
+  }
+  c.restore();
+}
+
+function seal(c: C, t: number, a: number, still: boolean) {
   c.save();
   c.translate(240, 130);
   for (let j = 0; j < 7; j++) {
@@ -595,6 +630,11 @@ function seal(c: C, t: number, a: number) {
   disc(c, 0, 0, 9, '#558c88');
   diamond(c, 0, 0, 7, ice);
   c.restore();
+  if (expedition) {
+    const p = still ? (t < 1278 ? 0 : 1) : smooth(t, 1256, 1312);
+    closedSeal(c, p);
+    return;
+  }
   const burst = smooth(t, 1260, 1300);
   if (burst) {
     halo(c, 240, 130, 45 + burst * 200, '#ff962c');
@@ -606,7 +646,47 @@ function seal(c: C, t: number, a: number) {
   }
 }
 
-function street(c: C, t: number, a: number) {
+// A vendor is still behind the counter. This is something the courier can actually
+// see from the roof before deciding where to ask; it is not the caller's address.
+function nightStall(c: C) {
+  c.save();
+  c.translate(3, 0);
+  box(c, 6, 10, 64, 39, '#221c32');
+  box(c, 10, 12, 56, 34, '#594042');
+  box(c, 11, 14, 53, 21, '#674749');
+  for (const u of [13, 22, 33, 44, 56]) box(c, u, 16, 1, 19, '#4d3440');
+  poly(c, '#256369', 3, 6, 68, 4, 76, 13, -2, 15);
+  for (let j = 0; j < 7; j++)
+    poly(c, j % 2 ? '#ba795a' : '#4b8583', j * 10 + 4, 6, j * 10 + 9, 5,
+      j * 11 + 11, 13, j * 11 + 4, 14);
+  line(c, -1, 14, 76, 12, '#edb487');
+  for (const u of [4, 69]) {
+    box(c, u, 15, 2, 33, '#272333');
+    box(c, u, 15, 1, 32, '#9a6d5a');
+  }
+  // A warm bulb, hands resting on the counter, a tray of fruit and a ceramic bowl.
+  box(c, 17, 15, 1, 5, '#a28167');
+  halo(c, 18, 21, 20, '#e99a48');
+  box(c, 16, 20, 4, 3, '#ffd391');
+  poly(c, '#263342', 38, 36, 40, 28, 47, 27, 51, 29, 54, 36);
+  box(c, 42, 23, 7, 6, '#c58f68');
+  box(c, 41, 22, 8, 3, '#394458');
+  box(c, 45, 22, 4, 1, '#a09282');
+  box(c, 43, 28, 5, 3, '#a36c58');
+  box(c, 37, 34, 5, 2, '#dfa778');
+  box(c, 51, 34, 4, 2, '#c49069');
+  box(c, 6, 36, 63, 4, '#ae7956');
+  box(c, 8, 40, 59, 7, '#67424b');
+  box(c, 9, 42, 57, 1, '#8c5a53');
+  for (let j = 0; j < 9; j++)
+    box(c, 12 + j % 5 * 3 + (j > 4 ? 1 : 0), j < 5 ? 34 : 32, 3, 2, j % 3 ? '#e8a45e' : '#bd6558');
+  box(c, 10, 36, 18, 1, '#f1c594');
+  box(c, 58, 32, 5, 3, '#91b4aa');
+  box(c, 57, 32, 7, 1, '#c9d5c2');
+  c.restore();
+}
+
+function street(c: C, t: number, a: number, stall: HTMLCanvasElement | null) {
   c.save();
   c.translate(-FRAME.ox, -FRAME.oy);
   drawBackground(c, getBackground('city'), 260 + 60 * smooth(a, 1360, 1690), 18, a);
@@ -637,6 +717,7 @@ function street(c: C, t: number, a: number) {
       box(c, u - 1, v + 6, 6, 1, '#48243f');
     }
   }
+  if (stall) c.drawImage(stall, 117, 172);
   // The classic cut leaves a single red lamp; Expedition keeps the street alive.
   for (const x of [65, 383]) {
     box(c, x, 51, 6, 247, ink);
@@ -786,6 +867,7 @@ function dispatchWall(c: C) {
 
 export class IntroArt {
   private layers = new Map<typeof sky, HTMLCanvasElement>();
+  private stall: HTMLCanvasElement | null = null;
   private paint(c: C, fn: typeof sky, dx = 0, dy = 0) {
     let canvas = this.layers.get(fn);
     if (!canvas) {
@@ -796,6 +878,7 @@ export class IntroArt {
   }
   clear() {
     this.layers.clear();
+    this.stall = null;
   }
   render(c: C, t: number, still: boolean) {
     const a = still ? 0 : t;
@@ -828,9 +911,15 @@ export class IntroArt {
       c.scale(z, z);
       c.translate(-240, -130);
       this.paint(c, dial);
-      seal(c, t, a);
-    } else if (t < 1700) street(c, t, a);
-    else {
+      seal(c, t, a, still);
+    } else if (t < 1700) {
+      if (expedition && !this.stall) {
+        // 82 x 51 pixels, painted once and released with the other scene layers.
+        this.stall = makeCanvas(82, 51);
+        nightStall(this.stall.getContext('2d')!);
+      }
+      street(c, t, a, this.stall);
+    } else {
       const z = still ? 1 : 1 + 0.24 * smooth(t, 1700, 1919);
       c.translate(240, 100);
       c.scale(z, z);

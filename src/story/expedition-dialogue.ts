@@ -1,3 +1,4 @@
+import { continuityLines } from './expedition-conversation-memory';
 import { atlas } from '../world/expedition-mode';
 import type { SaveData } from '../game/save';
 import { nasibaCall } from './varzob';
@@ -18,9 +19,9 @@ const blocks: Record<string, Row[]> = {
       'The upper frame is for watch notices. Look for Pamir’s reply in the other window, by the entrance. Dark glass doesn’t mean they answered.'],
   ],
   springWelcome: [
-    ['chashma', 'Поставь чароғ на сухой камень. Сам садись ближе: из расселины холод на одежде.',
-      'Чароғро рӯи санги хушк мон. Худат наздиктар шин: сардии шикоф дар либосат мондааст.',
-      'Set your lamp on the dry stone. Sit closer. You brought the cold up from the Fissure.'],
+    ['chashma', 'Поставь чароғ на сухой камень. А сам садись ближе, у тебя руки ледяные.',
+      'Чароғро рӯи санги хушк мон. Худат наздиктар шин, дастҳоят ях кардаанд.',
+      'Set your lamp on the dry stone. Come closer, your hands are freezing.'],
     ['hero', 'Ты всегда тут сидишь?',
       'Ту ҳамеша ҳамин ҷо мешинӣ?',
       'Do you always sit here?'],
@@ -78,19 +79,19 @@ const blocks: Record<string, Row[]> = {
     ['chopon', 'Вот и пришёл человек для второй пиалы. Рафик всё сумку к себе прижимал, пока я ему чай не налил.',
       'Барои пиалаи дуюм ҳам касе омад. То чой нарехтам, Рафик халтаашро аз оғӯш раҳо накард.',
       'Someone finally came for that second bowl. Rafik hugged his bag till I poured him tea.'],
-    ['hero', 'Он всё ищет получателя?',
-      'Ҳанӯз гирандаро меҷӯяд?',
-      'Is he still looking for the recipient?'],
+    ['hero', 'Он ещё здесь?',
+      'Ӯ ҳоло ҳам ин ҷост?',
+      'Is he still here?'],
     ['chopon', 'Спроси его сам. Он говорит быстрее, чем греется чай.',
       'Аз худаш пурс. Ӯ аз ҷӯшидани чой тезтар гап мезанад.',
       'Ask him yourself. He talks faster than the kettle boils.'],
   ],
   pier: [
     ['sitora','Ты зажёг фонарь? Дважды мигнула я. А потом под настилом кто-то постучал в ответ.','Чароғро ту фурӯзон кардӣ? Ду бор ман ишора кардам. Баъд аз зери пул касе тақ-тақ кард.','You lit the beacon? I flashed twice. Then someone knocked under the pier.'],
-    ['hero','На поплавке почерк Манижи. Она здесь?','Дар шиноварак хати Манижа аст. Ӯ ин ҷост?','I know Manizha’s writing on the float. Is she here?'],
-    ['sitora','Она вывезла детей и пошла по тросу искать Саодат.',
-      'Ӯ кӯдаконро ба соҳил бурд ва аз рӯи таноб ба ҷустуҷӯи Саодат рафт.',
-      'She took the children ashore, then followed the cable to look for Saodat.'],
+    ['hero','Кто ходил к катеру?','Кӣ ба назди қаиқ рафт?','Who went out to the boat?'],
+    ['sitora','Манижа. Вывезла детей и пошла по тросу искать Саодат.',
+      'Манижа. Кӯдаконро ба соҳил бурду қад-қади таноб ба ҷустуҷӯи Саодат рафт.',
+      'Manizha. She took the children ashore, then followed the cable to look for Saodat.'],
     ['sitora','Спустись по сухим ступеням в Грот. По мосткам налево, в Пещеру пловца. Чаша на правой сухой полке. До неё нырять не нужно.',
       'Аз зинаҳои хушк ба Ғорча фаро. Аз болои тахтаҳо ба чап, ба Ғори шиновар рав. Коса рӯи рафи хушки рост аст. То он ҷо ғӯта задан лозим нест.',
       'Take the dry steps down to the Grotto. Follow the boards left into the Swimmer’s Cave. The bowl is on the dry ledge to the right. No need to dive yet.'],
@@ -137,16 +138,16 @@ const blocks: Record<string, Row[]> = {
     ['baliqchi','Она научила сына писать четвёрку. Теперь я её даже на воде узнаю. Если б только леску освободить…',
       'Ба писарам навиштани чорро ёд дод. Акнун онро ҳатто рӯи об мешиносам. Кош ресмонро озод мекардам…',
       'She taught my boy to write a four. I can spot it even on the water now. If only I could free that line…'],
-    ['baliqchi','Видишь, удочки две. А леска одна. Вторая тянется под самый водопад.',
-      'Ду асоро мебинӣ? Ресмон яктост. Дуюмаш то шаршара рафтааст.',
-      'See the two rods? Only one line. The other goes all the way to the falls.'],
+    ['baliqchi','Видишь пустую удочку? Леску с неё сорвало. Теперь она тянется под самый водопад.',
+      'Он асои холиро мебинӣ? Риштааш канда шуд. Ҳоло то таги шаршара рафтааст.',
+      'See the bare rod? Its line got torn loose. It runs all the way under the falls now.'],
     ['hero','Там за камнями что-то синее.','Паси сангҳо чизи кабуд ҳаст.','Something blue behind those rocks.'],
     ['baliqchi','Поплавок сына. Он его из ручки моей зубной щётки выточил. Я ещё ворчал, что короткая стала.',
       'Шиновараки писарам. Аз дастаи чӯткаи дандонам сохта буд. Аз кӯтоҳ шуданаш шикоят мекардам.',
       'My son’s float. He carved it out of my toothbrush handle. I complained it was too short afterwards.'],
-    ['baliqchi','Наверху за водопадом старая катушка. Стукни по ней, леска отпустит. А я тут подсачу.',
-      'Болои шаршара ғалтаки кӯҳна ҳаст. Ба он бизан, ресмон суст мешавад. Ман бо тӯр мегирам.',
-      'There’s an old reel above the falls. Knock it loose. I’ll be here with the net.'],
+    ['baliqchi','Наверху за водопадом старая катушка. Стукни по ней, и леска отпустит.',
+      'Болои шаршара ғалтаки кӯҳна ҳаст. Ба он бизан, ришта суст мешавад.',
+      'There’s an old reel above the falls. Give it a knock and the line will come loose.'],
   ],
   returnedFloat: [
     ['hero','Ваш поплавок. Смотрите, на боку две четвёрки.',
@@ -199,9 +200,9 @@ const blocks: Record<string, Row[]> = {
   delivered: [
     [
       'rafik',
-      'Бобо письмо получил? Отлично. Один конверт уже не потерян. Остальные семь пока числятся за мной.',
-      'Бобо мактубро гирифт? Олиҷаноб. Як лифофа дигар гумшуда нест. Ҳафттои дигар ҳоло ба гардани ман.',
-      'Bobo got the letter? Good. One envelope is no longer lost. The other seven are still my responsibility.',
+      'Бобо получил письмо? Погоди, я галочку рядом с его именем поставлю. Вот это письмо точно дома.',
+      'Бобо номаашро гирифт? Як лаҳза, назди номаш қайд кунам. Ин нома ба дасташ расид.',
+      'Bobo got his letter? Hold on, let me tick his name. That one really made it home.',
     ],
     [
       'hero',
@@ -239,9 +240,9 @@ const blocks: Record<string, Row[]> = {
     ],
     [
       'rafik',
-      'Над Базаром знак ветра. Проверь его, а потом зайди в чайхану. Седа дежурит за ней. Я бы проводил, но у меня восемь причин стоять здесь. Все в конвертах.',
-      'Болои Бозор нишони бод аст. Онро бин, баъд ба чойхона даро. Седа паси он навбатдор аст. Ҳамроҳ мерафтам, вале ҳашт сабаб дорам, ки ин ҷо истам. Ҳама дар лифофа.',
-      'There is a wind sign above the bazaar. Check it, then stop at the teahouse. Seda is on duty behind it. I would come, but I have eight reasons to stay here. All in envelopes.',
+      'Над Базаром знак ветра. Проверь его, а потом зайди в чайхану. Седа дежурит за ней. Я бы проводил, да у меня посылка пропала. Сейчас ещё раз сумку проверю.',
+      'Болои Бозор нишони бод аст. Онро бин, баъд ба чойхона даро. Седа паси он навбатдор аст. Ҳамроҳ мерафтам, вале як бастаам гум шудааст. Халтаамро бори дигар мекобам.',
+      'There is a wind sign above the bazaar. Check it, then stop at the teahouse. Seda is on duty behind it. I’d come with you, but a parcel’s gone missing. Let me check my bag one more time.',
     ],
   ],
   b1: [
@@ -419,18 +420,32 @@ export function expeditionConversation(s: SaveData, id: string, lang = 'ru', roo
     }
   }
   if (id === 'sitora' || id === 'm_lake') {
-    const safe = !!s.flags.l_boat_log;
+    const f=s.flags, safe=(f.l_boat_log??0)>0;
     const block = id === 'sitora' ? (safe ? 'safePier' : 'pier')
-      : safe ? 'safeBoat' : s.flags.l_hold_drained ? 'logbook' : 'trapped';
-    const key = 'talk:expedition:' + block;
-    return { lines: lines(block, lang), key: s.flags[key] ? null : key };
+      : safe ? 'safeBoat' : (f.l_hold_drained??0)>0 ? 'logbook' : 'trapped';
+    const key = 'talk:expedition:' + block, spoken=lines(block,lang);
+    if(block==='pier'){
+      if(!(f.l_lantern_lit>0)) spoken[0]=continuityLines('pierCold',lang)[0]!;
+      if(f.v_float_delivered>0)spoken[1]=continuityLines('pierFloat',lang)[0]!;
+      else if(f.v_road_done>0)spoken[1]=continuityLines('pierBus',lang)[0]!;
+      const onward=f.l_hold_drained>0?'pierPump':f.l_guide_done>0?'pierBell':s.abilities.includes('swim')?'pierSwim':null;
+      if(onward)spoken[3]=continuityLines(onward,lang)[0]!;
+    }
+    if(block==='trapped'&&!(f.v_road_done>0||f.v_float_delivered>0||f['talk:expedition:pier']>0))
+      spoken.splice(1,2,...continuityLines('boatUnknown',lang));
+    return { lines: spoken, key: f[key] ? null : key };
   }
   // Winning on the bridge is possible before returning the blue float.
   // Keep that branch available until the shard has actually been handed over.
   if (id === 'baliqchi' && (!s.flags['boss:dev'] || !s.flags.v_float_delivered)) {
     const block = s.flags.v_float_delivered ? 'quietBank' : s.flags.v_float_line ? 'returnedFloat' : 'float';
-    const key = 'talk:expedition:' + block;
-    return { lines: lines(block, lang), key: s.flags[key] ? null : key };
+    const key = 'talk:expedition:' + block, spoken=lines(block,lang);
+    if(!atlas&&room==='l_pier'){
+      if(block==='float')return {lines:[...continuityLines('floatAtPier',lang),spoken.at(-1)!],key:s.flags[key]?null:key};
+      if(block==='returnedFloat')spoken.splice(-1,1,...continuityLines('returnAtPier',lang));
+    } else if(block==='float'&&!(s.flags.v_road_done>0))
+      spoken.splice(0,2,...continuityLines('floatUnknown',lang));
+    return { lines: spoken, key: s.flags[key] ? null : key };
   }
   if (id !== 'rafik' && id !== 'bobo') return null;
   const f = s.flags;
@@ -545,6 +560,9 @@ export function cityQuote(s: SaveData, id: string, lang: string): string {
     return lineFour(f.c_caller_met ? 'booth' : 'tap', lang).find((row) => row.who === id)?.text ?? '';
   }
   const block = heard[id]?.find(([flag]) => f[flag])?.[1];
+  // The float can be handed over at either of Hamid’s two stops. Quote the
+  // line he says at both, not the old promise to board a bus back in Varzob.
+  if(id==='baliqchi'&&block==='returnedFloat')return lines(block,lang)[1]![1];
   return block
     ? (lines(block, lang)
         .filter(([who]) => who === id)

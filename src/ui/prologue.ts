@@ -10,9 +10,11 @@ import { addTap } from './taps';
 import { fillFrame } from './viewframe';
 import { IntroArt, ramp } from './prologue-art';
 import { expedition } from '../world/expedition-mode';
+import { expeditionCueAt, LINE_FOUR_CUT, type FilmCue } from './prologue-cues';
+import { phoneUI } from './phone-menu';
 
 const END = expedition ? 2590 : 2340;
-const lineCuts = 2420;
+const lineCuts = LINE_FOUR_CUT;
 const captions: [number, number, string, string, string][] = [
   [420, 554, 'Ты ведь вернёшься?', 'Ту бармегардӣ, ҳамин тавр?', "You'll come back, won't you?"],
   [568, 664, 'Я обещал.', 'Ман ваъда додам.', 'I promised.'],
@@ -34,20 +36,6 @@ const captions: [number, number, string, string, string][] = [
     "I'm still up here. Where are you?",
   ],
 ];
-if (expedition) {
-  captions[4] = [1720, 1882,
-    '[ Вызов по линии 04 ]', '[ Занг аз хати 04 ]', '[ Incoming call on line 04 ]'];
-  captions[5] = [2105, 2209,
-    'Да, слышу вас. Я на крыше.', 'Ҳа, мешунавам. Ман дар бомам.', 'Yes, I hear you. I’m on the roof.'];
-  // The caller is heard by the courier, never by the audience. No address arrives.
-  captions[6] = [2212, 2309,
-    'Ставню заклинило? Вы целы?', 'Дарича дармонд? Осеб надидед?', 'The shutter’s stuck? Are you hurt?'];
-  captions.push(
-    [2311, lineCuts - 2, 'Я приду. Скажите только, где вы.', 'Меоям. Фақат гӯед, ки куҷоед.', 'I’ll come. Just tell me where you are.'],
-    [lineCuts, 2477, '[ Треск. Связь оборвалась. ]', '[ Хиширрос. Алоқа канда шуд. ]', '[ Static. The line goes dead. ]'],
-    [2479, 2589, 'На базаре ещё не спят. Спрошу там.', 'Дар бозор ҳоло ҳам одам ҳаст. Он ҷо мепурсам.', 'The bazaar’s still open. I’ll ask there.'],
-  );
-}
 const places: [number, number, string, string, string][] = [
   [69, 326, 'Гиссар  ·  Сорок лет назад', 'Ҳисор  ·  Чил сол пеш', 'Hisor  ·  Forty years ago'],
   [1398, 1650, 'Душанбе  ·  Сегодня', 'Душанбе  ·  Имрӯз', 'Dushanbe  ·  Today'],
@@ -165,12 +153,12 @@ export class Prologue implements Scene {
       drawText(c, label, 240, 221, { align: 'center', color: '#ffe2a3', outline: '#080518' });
       c.restore();
     }
-    const caption = captions.find((row) => t >= row[0] && t <= row[1]);
     if (expedition) {
-      this.expeditionControls(c, caption?.[i] ?? null, i - 2);
+      this.expeditionControls(c, expeditionCueAt(t), i - 2);
       c.restore();
       return;
     }
+    const caption = captions.find((row) => t >= row[0] && t <= row[1]);
     if (caption) {
       const w = textWidth(caption[i]) + 28;
       c.fillStyle = '#080617e3';
@@ -215,21 +203,39 @@ export class Prologue implements Scene {
     }
     c.restore();
   }
-  private expeditionControls(c: CanvasRenderingContext2D, caption: string | null, language: number) {
+  private expeditionControls(c: CanvasRenderingContext2D, cue: FilmCue | undefined, language: number) {
     const left = Math.max(8, FRAME.il - FRAME.ox + 8);
     const right = Math.min(472, VIEW_W - FRAME.ox - FRAME.ir - 8);
     const bottom = Math.min(262, VIEW_H - FRAME.oy - FRAME.ib - 8);
     const center = Math.round((left + right) / 2);
     const top = bottom - 25, width = Math.min(100, right - left), x = right - width;
     const label = ['Пропустить', 'Гузаштан', 'Skip'][language]!;
-    if (caption) {
-      const lines = wrapText(caption, Math.max(40, Math.min(392, right - left - 28)));
-      const w = Math.max(...lines.map((s) => textWidth(s))) + 24;
-      const h = lines.length * 12 + 9;
-      const y = Math.min(232, bottom - 52) - h;
-      c.fillStyle = '#080617f2';
-      c.fillRect(center - Math.round(w / 2), y, w, h);
-      for (const [j, row] of lines.entries()) drawText(c, row, center, y + 5 + j * 12, { align: 'center', color: '#fff1ce' });
+    if (cue) {
+      const text = language === 0 ? cue[3] : language === 1 ? cue[4] : cue[5];
+      // An electrical label, not a revealed speaker name. It stays readable in monochrome or silence.
+      const tagW = cue[2] === 'caller' ? 30 : 0;
+      const scale = phoneUI() ? 1.5 : 1.25;
+      const padding = 18;
+      const lines = wrapText(text, (Math.min(414, right - left) - padding - tagW) / scale);
+      const textW = Math.ceil(Math.max(...lines.map((s) => textWidth(s, scale))));
+      const w = textW + padding + tagW, h = 13 * scale * lines.length + 5;
+      const start = center - Math.round(w / 2);
+      // Sit below the lantern reflection when possible. Long text never enters the skip hit box.
+      const y = Math.round(Math.min(234, bottom - (start + w + 5 <= x ? 28 : 50)) - h);
+      c.fillStyle = '#080617f4';
+      c.fillRect(start, y, w, h);
+      if (tagW) {
+        const mid = Math.round(y + h / 2);
+        c.fillStyle = '#452038';
+        c.fillRect(start + 4, y + 3, 24, h - 6);
+        drawText(c, '04', start + 16, mid - 5, { align: 'center', color: '#ffb7a4' });
+        c.fillStyle = '#be7180';
+        c.fillRect(start + 30, y + 4, 1, h - 8);
+      }
+      for (const [j, row] of lines.entries())
+        drawText(c, row, center + tagW / 2, y + 4 + j * 13 * scale, {
+          align: 'center', scale, color: cue[2] === 'terminal' ? '#edd7ab' : '#fff1ce',
+        });
     }
     c.fillStyle = '#0c0b1ceb';
     c.fillRect(x, top, width, 25);
