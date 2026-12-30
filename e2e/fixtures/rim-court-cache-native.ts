@@ -5,6 +5,8 @@ import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
 import type {SaveData} from '../../src/game/save';
 import type {RimCourtCacheClaim} from '../../src/game/entities/rim-court-cache';
+import {TILE} from '../../src/config';
+import {RIM_COURT_CACHE_LAYOUT} from '../../src/world/court-rim-cache-route';
 import {FannTouch,type FannWindow} from '../fann-input';
 import {ROAD,WATCH,HATCH,oldCourtFlags,oldCourtVisits,courtBoot,courtRead,windFine,sixHop,drop,D,L,R,J,U,C} from './rim-court-road-native';
 import type {TrackNative,Stroke} from './pamir-track-native';
@@ -13,14 +15,20 @@ export const CACHE='rim_court_cache',GATE='all:h_hatch,ab:hook',RECEIPT='design:
 type W=Window&{__game:Game};
 export async function cacheBoot(page:Page,room=ROAD,extra:Partial<SaveData>={}){return courtBoot(page,room,{abilities:['hook','light'],visited:[...oldCourtVisits,...(room!==WATCH?[ROAD]:[]),...(room===CACHE?[CACHE]:[])],flags:{...oldCourtFlags},...extra});}
 export async function cacheRead(page:Page,render=false){
- await installPureObservers(page);const base=await courtRead(page,render),extra=await page.evaluate(async({CACHE,ROAD,render})=>{
-  const g=(window as unknown as W).__game,p=g.scene as Play,a=p.courtCacheSeam,c=p.ents.find(e=>e.constructor.name==='RimCourtCacheClaim') as RimCourtCacheClaim|undefined;
+ await installPureObservers(page);const base=await courtRead(page,render),extra=await page.evaluate(async({CACHE,ROAD,render,claim,tile})=>{
+  const g=(window as unknown as W).__game,p=g.scene as Play,a=p.courtCacheSeam;
+  // Constructor names are minified in production. Require exactly one live
+  // actor at the authored claim mount, with the original two state witnesses.
+  const claims=p.def.id===CACHE?p.ents.filter(e=>e.x===claim[0]*tile&&e.y===claim[1]*tile&&'entered' in e&&'earned' in e):[];
+  const c=claims[0] as RimCourtCacheClaim|undefined;
+  if(p.def.id===CACHE&&(claims.length!==1||typeof c?.entered!=='boolean'||typeof c?.earned!=='boolean'))
+   throw new Error(CACHE+': expected exactly one mounted live claim actor with boolean entered/earned; found '+claims.length);
   if(render){g.render(1);g.render(1);}
   const wp='/__pamir_e2e_pure_observers.js',mp='/__pamir_e2e_pure_observers.js';const [world,map]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];
   const d=world.getRoom(CACHE),road=map.roomInfos().get(ROAD),hidden=map.roomInfos().get(CACHE);
   return {seam:a?{phase:a.phase,hook:a.hookWitness,pop:a.hookReleased,landing:a.landingWitness,ready:a.gateReady,light:a.lightWitness,lit:a.rivetLit,canCross:a.canCross(p)}:null,
    claim:p.def.id===CACHE&&c?{entered:c.entered,earned:c.earned}:null,known:d?map.known(p,d):null,hiddenPair:!!road?.hidden.some(e=>e.to===CACHE)&&!!hidden?.hidden.some(e=>e.to===ROAD),publicPair:!!road?.doors.some(e=>e.to===CACHE)||!!hidden?.doors.some(e=>e.to===ROAD),cacheMarkers:p.ents.filter(e=>'to'in e&&e.to===CACHE&&'exitShown'in e&&e.exitShown===true).length};
- },{CACHE,ROAD,render});return {...base,...extra};
+ },{CACHE,ROAD,render,claim:RIM_COURT_CACHE_LAYOUT.claim,tile:TILE});return {...base,...extra};
 }
 type State=Awaited<ReturnType<typeof cacheRead>>;
 export async function cacheWait(j:TrackNative,h:Stroke,keys:string[],ok:(s:State)=>boolean,max=180){let s=await cacheRead(j.page);for(let i=0;i<max&&!ok(s);i++){await h(keys,1);s=await cacheRead(j.page);}expect(ok(s),JSON.stringify(s)).toBe(true);return s;}

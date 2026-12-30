@@ -35,7 +35,7 @@ jobs:
     name: ${{ inputs.population }} browser ${{ matrix.shard }}
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 4
       matrix:
         shard: ${{ fromJSON(inputs.population == 'public' && '[1,2,3,4,5,6,7,8]' || '[1]') }}
     runs-on: ubuntu-latest

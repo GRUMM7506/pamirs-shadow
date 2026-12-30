@@ -1,3 +1,4 @@
+import {noRimEndModal,readLiveRimEndModal} from './live-rim-end-modal';
 import {installPureObservers} from './preview-source-observers';
 /** Card226 actual last native Hook, distinct emergency slats and real SavePoint. */
 import {expect,type Page} from '@playwright/test';
@@ -16,9 +17,9 @@ export {ROAD,END,APPROACH,RECEIPT,TRACK7,windRoadBoot,windRoadRead,windFine,wind
 type W=Window&{__game:Game};
 export async function endBoot(page:Page,room=ROAD,extra:Partial<SaveData>={}){return windRoadBoot(page,room,{visited:[...history,ROAD,...(room===END?[END]:[])],flags:{...oldFlags,[APPROACH]:1},...extra});}
 export async function endIndependentHook(page:Page,room=TRACK7,extra:Partial<SaveData>={}){return windRoadBoot(page,room,{abilities:['hook'],bosses:['leopard'],visited:[BEACON,...history,...(room===ROAD||room===END?[ROAD]:[]),...(room===END?[END]:[])],flags:{p_observatory_shutter:1,...(room===TRACK7?{}:{[APPROACH]:1})},...extra});}
-export async function endRead(page:Page,render=false){const b=await windRoadRead(page,render),extra=await page.evaluate(()=>{const p=(window as unknown as W).__game.scene as Play,a=p.windEndTrial,s=p.ents.find(e=>'sitting'in e&&'saveId'in e&&e.saveId==='rim_wind_end') as WindEndSavePoint|undefined,m=p.modal as {sp?:{saveId:string};sel?:number;items?:(p:Play)=>string[];stops?:{id:string}[];t?:number}|null;
+export async function endRead(page:Page,render=false){const b=await windRoadRead(page,render),extra=await page.evaluate(()=>{const p=(window as unknown as W).__game.scene as Play,a=p.windEndTrial,s=p.ents.find(e=>'sitting'in e&&'saveId'in e&&e.saveId==='rim_wind_end') as WindEndSavePoint|undefined;
  return {end:a?{phase:a.phase,hook:a.hookWitness,pop:a.hookReleased,landing:a.landingWitness,deployed:a.ladderDeployed,rested:a.rested,canRest:a.canRest(p),slats:a.steps.map(v=>({x:v.x/16,y:v.y/16,w:v.w/16,h:v.h,active:v.active,mounted:p.map.solids.includes(v),oneWay:v.oneWay}))}:null,
-  savePoint:s?{id:s.saveId,sitting:s.sitting,x:s.cx/16,f:(s.y+s.h)/16}:null,max:p.maxHearts,lightMax:p.save.lightMax,menu:m?.constructor.name??null,tea:m?.sp?.saveId??null,teaItems:m?.sp?m.items?.(p)??[]:[],selection:m?.sel??null,travel:m?.stops?.map(d=>d.id)??[],menuT:m?.t??0};});return {...b,...extra};}
+  savePoint:s?{id:s.saveId,sitting:s.sitting,x:s.cx/16,f:(s.y+s.h)/16}:null,max:p.maxHearts,lightMax:p.save.lightMax,hasModal:!!p.modal};});const {hasModal,...state}=extra;return {...b,...state,...(hasModal?await readLiveRimEndModal(page):noRimEndModal)};}
 export async function travelList(j:TrackNative){await installPureObservers(j.page);return j.page.evaluate(async()=>{const p=(window as unknown as W).__game.scene as Play,path='/__pamir_e2e_pure_observers.js',m=await import(/* @vite-ignore */path) as typeof import('../../src/ui/worldmap');return m.travelStops(p.save.visited,p.save.flags,p.save.bosses,p.save.abilities).map(d=>d.id);});}
 type EState=Awaited<ReturnType<typeof endRead>>;
 export async function endWait(j:TrackNative,h:Stroke,keys:string[]|((s:EState)=>string[]),want:(s:EState)=>boolean,max=150){let s=await endRead(j.page);for(let i=0;i<max&&!want(s);i++){await h(typeof keys==='function'?keys(s):keys,1);s=await endRead(j.page);}expect(want(s),JSON.stringify(s)).toBe(true);return s;}

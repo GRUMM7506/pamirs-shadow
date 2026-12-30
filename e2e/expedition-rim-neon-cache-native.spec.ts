@@ -4,6 +4,8 @@ import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
 import type {SaveData} from '../src/game/save';
 import type {RimNeonCacheClaim} from '../src/game/entities/rim-neon-cache';
+import {TILE} from '../src/config';
+import {RIM_NEON_CACHE_LAYOUT} from '../src/world/neon-rim-cache-route';
 import {auditTouches,type FannWindow} from './fann-input';
 import {wellBoot} from './fixtures/well-native';
 import {safeTrack,captureTrack,watchNetWrites,netRaw,netWrites,type TrackNative,type Stroke} from './fixtures/pamir-track-native';
@@ -24,14 +26,20 @@ const gate=(closed:boolean)=>expect.objectContaining({flag:GATE,x:29,y:6,w:1,h:5
 const shot=(j:TrackNative,i:TestInfo,n:string)=>captureTrack(j,i,'242-'+n);
 async function boot(page:Page,extra:Partial<SaveData>={},room=ROAD){const j=await wellBoot(page,{room,saveId:CALL,visited:[...visits,...(room===CACHE?[CACHE]:[])],abilities:['double'],bosses:[],coins:89,collected:['older-item'],flags:oldFlags,...extra},'en',false,{flashes:false,music:0,sfx:0,quality:0});await j.boot();return {...j,page};}
 async function read(page:Page,render=false){
- const b=await trackTenRead(page,[],render),e=await page.evaluate(({CACHE,ROAD,render})=>{const g=(window as unknown as W).__game,p=g.scene as Play,q=p.player,a=p.neonCacheSeam,c=p.ents.find(e=>e.constructor.name==='RimNeonCacheClaim') as RimNeonCacheClaim|undefined;
+ const b=await trackTenRead(page,[],render),e=await page.evaluate(({CACHE,ROAD,render,claim,tile})=>{const g=(window as unknown as W).__game,p=g.scene as Play,q=p.player,a=p.neonCacheSeam;
+ // Constructor names are minified in production. Require exactly one live
+ // actor at the authored claim mount, with the original two state witnesses.
+ const claims=p.def.id===CACHE?p.ents.filter(e=>e.x===claim[0]*tile&&e.y===claim[1]*tile&&'entered' in e&&'earned' in e):[];
+ const c=claims[0] as RimNeonCacheClaim|undefined;
+ if(p.def.id===CACHE&&(claims.length!==1||typeof c?.entered!=='boolean'||typeof c?.earned!=='boolean'))
+  throw new Error(CACHE+': expected exactly one mounted live claim actor with boolean entered/earned; found '+claims.length);
  if(render){g.render(1);g.render(1);}
  return {facing:q.facing,left:q.x/16,right:(q.x+q.body.w)/16,doubleAvail:q.doubleAvail,
   seam:a?{phase:a.phase,reflection:a.reflectionWitness,visible:a.reflectionVisible(p),first:a.takeoffWitness,reversal:a.reversalWitness,double:a.doubleWitness,land:a.landingWitness,ready:a.gateReady,canCross:a.canCross(p)}:null,
   claim:p.def.id===CACHE&&c?{entered:c.entered,earned:c.earned}:null,
   slat:p.def.id===ROAD?[25,26,27].map(x=>p.map.raw(x,7)):null,cacheMarkers:p.ents.filter(e=>'to'in e&&e.to===CACHE&&'exitShown'in e&&e.exitShown===true).length,
   oldTrial:p.neonRoadTrial?{phase:p.neonRoadTrial.phase,earned:p.neonRoadTrial.earned}:null};
- },{CACHE,ROAD,render});return {...b,...e};
+ },{CACHE,ROAD,render,claim:RIM_NEON_CACHE_LAYOUT.claim,tile:TILE});return {...b,...e};
 }
 async function mapRead(page:Page,render=true){await installPureObservers(page);const b=await read(page,render),e=await page.evaluate(async({CACHE,ROAD})=>{
  const p=(window as unknown as W).__game.scene as Play,wp='/__pamir_e2e_pure_observers.js',mp='/__pamir_e2e_pure_observers.js';
@@ -88,8 +96,21 @@ async function claim(j:TrackNative,h:Stroke,i:TestInfo){
 }
 // Observe actual atlas glyph draw calls, not merely raw translation strings.
 const alphabet:Record<number,{char:string;w:number}>={};let atlasWidth=8;for(const char of new Set(GLYPH_CHARS())){const g=glyphDef(char)!;alphabet[atlasWidth-8]={char,w:g.w};atlasWidth+=g.w+1;}
-async function actualWords(j:TrackNative){return j.page.evaluate(({glyphs,width,height})=>{const g=(window as unknown as W).__game,ctx=g.ctx,old=ctx.drawImage;const words:{text:string;x:number;y:number}[]=[];let run:{image:CanvasImageSource;y:number;next:number;index:number}|null=null;
- ctx.drawImage=new Proxy(old,{apply(draw,context,args){const [image,sx,sy,sw,sh,x,y,dw,dh]=args,c=glyphs[Number(sx)],font=image as {width?:number;height?:number};if(args.length===9&&font.width===width&&font.height===height&&sy===0&&sh===height&&dh===height&&c&&c.w===sw&&dw===sw){const gap=run?Number(x)-run.next:-1;if(run&&run.image===image&&run.y===y&&(gap===0||gap===3)){words[run.index]!.text+=(gap?' ':'')+c.char;run.next=Number(x)+c.w+1;}else{words.push({text:c.char,x:Number(x),y:Number(y)});run={image,y,next:Number(x)+c.w+1,index:words.length-1};}}else run=null;return Reflect.apply(draw,context,args);}});try{g.render(1);}finally{ctx.drawImage=old;}return words;},{glyphs:alphabet,width:atlasWidth,height:GLYPH_H});}
+async function actualWords(j:TrackNative){return j.page.evaluate(({glyphs,width,height})=>{const g=(window as unknown as W).__game,ctx=g.ctx,old=ctx.drawImage;const words:{text:string;x:number;y:number;scale:number}[]=[];let run:{image:CanvasImageSource;y:number;scale:number;next:number;index:number}|null=null;
+ // Recover each glyph's actual destination scale and preserve the original
+ // atlas identity/source rectangle and exact layout/space witnesses.
+ const near=(a:number,b:number)=>Math.abs(a-b)<1e-6;
+ ctx.drawImage=new Proxy(old,{apply(draw,context,args){
+  const [image,sx,sy,sw,sh,x,y,dw,dh]=args,c=glyphs[Number(sx)],font=image as {width?:number;height?:number},scale=Number(dh)/height;
+  if(args.length===9&&font.width===width&&font.height===height&&sy===0&&sh===height&&c&&c.w===sw&&scale>0&&Number.isFinite(scale)&&near(Number(dw),c.w*scale)){
+   const gap=run?Number(x)-run.next:-1,space=near(gap,3*scale);
+   if(run&&run.image===image&&run.y===y&&near(run.scale,scale)&&(near(gap,0)||space)){
+    words[run.index]!.text+=(space?' ':'')+c.char;run.next=Number(x)+(c.w+1)*scale;
+   }else{
+    words.push({text:c.char,x:Number(x),y:Number(y),scale});run={image,y,scale,next:Number(x)+(c.w+1)*scale,index:words.length-1};
+   }
+  }else run=null;return Reflect.apply(draw,context,args);
+ }});try{g.render(1);}finally{ctx.drawImage=old;}return words;},{glyphs:alphabet,width:atlasWidth,height:GLYPH_H});}
 async function settle(j:TrackNative){await j.page.evaluate(()=>{(window as unknown as W).__game.render(1);});await j.drive([],22);await j.page.evaluate(()=>{(window as unknown as W).__game.render(1);});}
 async function language(j:TrackNative,lang:'ru'|'tg'|'en'){await j.page.evaluate(async lang=>{const g=(window as unknown as W).__game;g.settings.lang=lang;g.saveSettings();},lang);}
 const LABELS={en:['Finds','Spare sign plate','A familiar sign leads home.'],ru:['Находки','Сменная пластина','Знакомая вывеска ведёт домой.'],tg:['Ёдгориҳо','Лавҳаи ивазӣ','Лавҳаи шинос роҳ ба хонаро нишон медиҳад.']} as const;
@@ -97,10 +118,19 @@ const OLD={en:["Guides' patch",'Shift lantern','Repair slip','Bark bird'],ru:['�
 function menu(j:TrackNative){return j.page.evaluate(()=>{const m=((window as unknown as W).__game.scene as Play).modal as unknown as {page?:string;sel?:number;tab?:number;items?:()=>string[]}|null;return m?{page:m.page,sel:m.sel,tab:m.tab,items:m.items?.()??[]}:null;});}
 async function labels(j:TrackNative,lang:'en'|'ru'|'tg',paid:boolean,combined=false){
  const w=await actualWords(j),[tab,title,detail]=LABELS[lang];
- if(!paid){expect(w.some(r=>r.text===title)).toBe(false);expect(w.some(r=>r.text===tab&&r.y===28)).toBe(combined);return;}
- expect(w.some(r=>r.text===tab&&r.y===28&&r.x>=386&&r.x+textWidth(tab)<=460),JSON.stringify(w)).toBe(true);
- const y=combined?178:66;expect(w.some(r=>r.text===title&&r.x===84&&r.y===y+7&&r.x+textWidth(title)<=450),JSON.stringify(w)).toBe(true);
- for(const [k,t] of wrapText(detail,340).entries())expect(w.some(r=>r.text===t&&r.x===84&&r.y===y+20+k*12&&r.x+textWidth(t)<=450&&r.y+GLYPH_H<=232),JSON.stringify(w)).toBe(true);
+ const mobile=await j.page.evaluate(()=>matchMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px)').matches);
+ const tabY=mobile?27:28;
+ if(!paid){expect(w.some(r=>r.text===title)).toBe(false);expect(w.some(r=>r.text===tab&&r.y===tabY)).toBe(combined);return;}
+ // Six tab cells, the authorized phone layout adds 1.4x (as space allows)
+ // and raises the label 1px. Assert the live atlas destination against
+ // that exact layout and the old panel-boundary/expected-text contract.
+ const step=440/6,cx=Math.round(20+step*5.5),scale=mobile?Math.min(1.4,(step-13-4)/textWidth(tab)):1;
+ const tabX=Math.round(cx-(textWidth(tab,scale)+13)/2+13);
+ const ink=w.filter(r=>r.text===tab&&r.y===tabY&&r.x>=386&&r.x+textWidth(tab,r.scale)<=460&&Math.abs(r.scale-scale)<1e-6&&r.x===tabX);
+ expect(ink,JSON.stringify(w)).toHaveLength(1);
+ if(mobile)await test.info().attach('live-phone-finds-glyph-run',{body:JSON.stringify({lang,mobile,ink,expected:{x:tabX,y:tabY,scale}}),contentType:'application/json'});
+ const y=combined?178:66;expect(w.some(r=>r.text===title&&r.x===84&&r.y===y+7&&r.scale===1&&r.x+textWidth(title,r.scale)<=450),JSON.stringify(w)).toBe(true);
+ for(const [k,t] of wrapText(detail,340).entries())expect(w.some(r=>r.text===t&&r.x===84&&r.y===y+20+k*12&&r.scale===1&&r.x+textWidth(t,r.scale)<=450&&r.y+GLYPH_H<=232),JSON.stringify(w)).toBe(true);
  for(const ch of (tab+title+detail).replaceAll(' ',''))expect(glyphDef(ch),ch).toBeDefined();
  if(combined)for(const [card,old]of OLD[lang].entries())for(const [k,line]of wrapText(old,162).entries()){const x=30+(card%2)*216+36,y=58+Math.floor(card/2)*58+5+k*11;expect(w.some(r=>r.text===line&&r.x===x&&r.y===y&&r.x+textWidth(line)<=x+162),JSON.stringify(w)).toBe(true);}
 }

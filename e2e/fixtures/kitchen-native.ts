@@ -100,6 +100,14 @@ export interface KitchenRoute {
 /** Open the actual Pause pages, rather than asserting a separate quest model. */
 export async function kitchenJournal(page:Page,j:CaissonNative,section:'quest'|'guidance'){
   const pick=async (name:string)=>{
+    // openPause() imports its chunk asynchronously. The manual simulation
+    // ticks below stop time, not network latency; observe the live PauseMenu
+    // before reading its rows, without opening it or assigning a selection.
+    await page.waitForFunction(()=>{
+      const p=(window as unknown as W).__game.scene as Play;
+      const m=p.modal as PauseMenu|null;
+      return !!m&&m.page==='main'&&typeof m.items==='function'&&typeof m.errands==='function'&&typeof m.sel==='number';
+    },undefined,{timeout:5000});
     const at=await page.evaluate(name=>{
       const p=(window as unknown as W).__game.scene as Play;
       const m=p.modal as PauseMenu;

@@ -3,7 +3,7 @@ import {expect,type Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
 import type {SaveData} from '../../src/game/save';
-import type {DialogModal} from '../../src/ui/dialog';
+import {noRimEndModal,readLiveRimEndModal} from './live-rim-end-modal';
 import type {CloudEndSavePoint} from '../../src/game/entities/rim-cloud-end';
 import {bootRigger} from './rigger-native';
 import {type TrackNative,type Stroke} from './pamir-track-native';
@@ -18,11 +18,10 @@ export async function cloudEndArchive(page:Page,extra:Partial<SaveData>={},room=
 }
 export async function cloudEndRead(page:Page,render=false){
  const b=await cloudRoadRead(page,render),e=await page.evaluate(()=>{
-  const p=(window as unknown as W).__game.scene as Play,m=p.modal as {sp?:{saveId:string};sel?:number;items?:(p:Play)=>string[];stops?:{id:string}[];t?:number}|null,
-   s=p.ents.find(a=>'sitting'in a&&'saveId'in a&&a.saveId==='rim_cloud_end') as CloudEndSavePoint|undefined,
-   dialog=m?.constructor.name==='DialogModal'?m as unknown as DialogModal:null;
-  return {savePoint:s?{id:s.saveId,sitting:s.sitting,x:s.cx/16,f:(s.y+s.h)/16}:null,max:p.maxHearts,lightMax:p.save.lightMax,menu:m?.constructor.name??null,tea:m?.sp?.saveId??null,teaItems:m?.sp?m.items?.(p)??[]:[],selection:m?.sel??null,travel:m?.stops?.map(d=>d.id)??[],menuT:m?.t??0,dialog:dialog?.script.map(l=>({who:l.who,name:l.speakerName,text:l.text}))??null};
- });return {...b,...e};
+  const p=(window as unknown as W).__game.scene as Play,
+   s=p.ents.find(a=>'sitting'in a&&'saveId'in a&&a.saveId==='rim_cloud_end') as CloudEndSavePoint|undefined;
+  return {savePoint:s?{id:s.saveId,sitting:s.sitting,x:s.cx/16,f:(s.y+s.h)/16}:null,max:p.maxHearts,lightMax:p.save.lightMax,hasModal:!!p.modal};
+ });const {hasModal,...state}=e;return {...b,...state,...(hasModal?await readLiveRimEndModal(page):noRimEndModal)};
 }
 export async function cloudEndTravelList(j:TrackNative){await installPureObservers(j.page);return j.page.evaluate(async()=>{const p=(window as unknown as W).__game.scene as Play,path='/__pamir_e2e_pure_observers.js',m=await import(/* @vite-ignore */path) as typeof import('../../src/ui/worldmap');return m.travelStops(p.save.visited,p.save.flags,p.save.bosses,p.save.abilities).map(d=>d.id);});}
 export function cloudEndControl(j:TrackNative,h:Stroke=continuousTrackKeys(j)){

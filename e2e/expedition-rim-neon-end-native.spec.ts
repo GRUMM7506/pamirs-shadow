@@ -3,7 +3,7 @@ import {expect,test,type Page,type TestInfo} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
 import type {SaveData} from '../src/game/save';
-import type {DialogModal} from '../src/ui/dialog';
+import {noRimEndModal,readLiveRimEndModal} from './fixtures/live-rim-end-modal';
 import type {NeonEndSavePoint} from '../src/game/entities/rim-neon-end';
 import {T} from '../src/engine/tilemap';
 import {auditTouches,type FannWindow} from './fann-input';
@@ -22,10 +22,10 @@ const shot=(j:TrackNative,i:TestInfo,n:string)=>captureTrack(j,i,'241-'+n);
 const gate=(closed:boolean)=>expect.objectContaining({flag:APPROACH,x:59,y:40,w:1,h:5,closed,physical:closed,allowed:!closed});
 async function boot(page:Page,extra:Partial<SaveData>={},room=ROAD){const j=await wellBoot(page,{room,saveId:room===END?END:CALL,visited:[...visits,...(room===END?[END]:[])],abilities:['dash','double'],bosses:[],coins:89,collected:['older-item'],flags:{...histFlags,...(room===END?{[PAY]:1}:{})},...extra},'en',false,{flashes:false,music:0,sfx:0});await j.boot();return {...j,page};}
 async function read(page:Page,render=false){
- const b=await trackTenRead(page,[],render),e=await page.evaluate(({ROAD,END})=>{const p=(window as unknown as W).__game.scene as Play,q=p.player,m=p.modal as {sp?:{saveId:string};sel?:number;items?:(p:Play)=>string[];stops?:{id:string}[];t?:number}|null;
- const s=p.ents.find(a=>'sitting'in a&&'saveId'in a&&a.saveId===END) as NeonEndSavePoint|undefined,dialog=m?.constructor.name==='DialogModal'?m as unknown as DialogModal:null;
- return {left:q.x/16,doubleAvail:q.doubleAvail,previewApproach:p.neonEndPreviewApproach,max:p.maxHearts,lightMax:p.save.lightMax,savePoint:s?{id:s.saveId,sitting:s.sitting,x:s.cx/16,f:(s.y+s.h)/16}:null,menu:m?.constructor.name??null,tea:m?.sp?.saveId??null,teaItems:m?.sp?m.items?.(p)??[]:[],selection:m?.sel??null,travel:m?.stops?.map(d=>d.id)??[],menuT:m?.t??0,dialog:dialog?.script.map(l=>({who:l.who,name:l.speakerName,text:l.text}))??null,future:p.def.id===ROAD?{cache:[6,7,8,9,10].map(y=>p.map.raw(29,y)),end:[40,41,42,43,44].map(y=>p.map.raw(59,y)),atticMarks:p.ents.filter(e=>'to'in e&&e.to==='rim_neon_cache').length}:null};
- },{ROAD,END});return {...b,...e};
+ const b=await trackTenRead(page,[],render),e=await page.evaluate(({ROAD,END})=>{const p=(window as unknown as W).__game.scene as Play,q=p.player;
+ const s=p.ents.find(a=>'sitting'in a&&'saveId'in a&&a.saveId===END) as NeonEndSavePoint|undefined;
+ return {left:q.x/16,doubleAvail:q.doubleAvail,previewApproach:p.neonEndPreviewApproach,max:p.maxHearts,lightMax:p.save.lightMax,savePoint:s?{id:s.saveId,sitting:s.sitting,x:s.cx/16,f:(s.y+s.h)/16}:null,hasModal:!!p.modal,future:p.def.id===ROAD?{cache:[6,7,8,9,10].map(y=>p.map.raw(29,y)),end:[40,41,42,43,44].map(y=>p.map.raw(59,y)),atticMarks:p.ents.filter(e=>'to'in e&&e.to==='rim_neon_cache').length}:null};
+ },{ROAD,END});const {hasModal,...state}=e;return {...b,...state,...(hasModal?await readLiveRimEndModal(page):noRimEndModal)};
 }
 async function stops(page:Page){await installPureObservers(page);return page.evaluate(async()=>{const p=(window as unknown as W).__game.scene as Play,path='/__pamir_e2e_pure_observers.js',m=await import(/* @vite-ignore */path) as typeof import('../src/ui/worldmap');return m.travelStops(p.save.visited,p.save.flags,p.save.bosses,p.save.abilities).map(d=>d.id);});}
 type S=Awaited<ReturnType<typeof read>>;

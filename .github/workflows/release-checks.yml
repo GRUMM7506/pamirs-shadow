@@ -29,6 +29,7 @@ jobs:
         with: {node-version: 24, cache: npm}
       - run: npm ci
       - name: Verify the public and historical selectors cover each discovered case exactly once
+        env: {PREVIEW_DEV_URL: http://127.0.0.1:4193}
         run: |
           node --import tsx tools/release-test-scope.ts native-inventory public
           node --import tsx tools/release-test-scope.ts browser-inventory public
