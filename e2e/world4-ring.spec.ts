@@ -5,12 +5,16 @@ import type { Loop } from '../src/engine/loop';
 type W = Window & { __dev: DevApi; __loop: Loop };
 
 test('Кольцо · внутренний люк, шеврон, падение, прыжок обратно', async ({ page }) => {
-  await page.goto('/?hd=1&room=k_entry');
+  const dev=process.env.PREVIEW_DEV_URL;
+  if(!dev)throw Error('Synthetic editable ring requires the isolated Vite DEV server (PREVIEW_DEV_URL)');
+  await page.goto(new URL('/?world=classic&hd=1&room=k_entry',dev).href);
   await page.waitForFunction(() => !!(window as unknown as W).__dev?.play());
   const result = await page.evaluate(async () => {
     const { __dev: d, __loop: l } = window as unknown as W;
     l.stop();
     const p = d.play()!;
+    if(p.slot!==-1||!p.disposablePreview)throw Error('Synthetic world must remain a disposable editor preview');
+    const before=localStorage.getItem('pamir_shadow_slot_0');
     const url = '/src/world/world.ts';
     const { putRoom } = await import(/* @vite-ignore */ url) as typeof import('../src/world/world');
     // Only in this test page. A small balcony inside a separate shaft enclosed by a ring.
@@ -28,6 +32,7 @@ test('Кольцо · внутренний люк, шеврон, падение,
     d.drive([['down+jump',9],['down',30],['',20]]);
     const inside = record();
     d.drive([['jump',45],['',60]]);
+    if(localStorage.getItem('pamir_shadow_slot_0')!==before)throw Error('Synthetic room leaked into an ordinary save');
     return [mark && mark.y + mark.h, start,inside,record()];
   });
   expect(result).toEqual([272,['test_ring',728,240,false],['test_well',248,32,false],['test_ring',728,240,false]]);

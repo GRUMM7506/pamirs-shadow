@@ -92,11 +92,26 @@ test('active Hisor cards own their local route; visiting the Gate restores conte
   expect(whereNext(s,'c_alley').room).toBe('h_gate');
 });
 
-test.each(['classic', 'atlas'])('%s leaves its old routing intact', async mode => {
+test.each(['classic', 'atlas', 'archive169'])('%s leaves its own old routing intact', async mode => {
   const { whereNext } = await routeIn(mode);
+  const { worldProfile } = await import('../src/world/world-selection');
+  const { allRooms, getRoom } = await import('../src/world/world');
   const s = mixedSix();
-  expect(whereNext(s, 'c_roof')).toEqual(whereNext(s, 'p_peak'));
-  if (mode === 'classic') expect(whereNext(s, 'c_roof').room).toBe('c_alley');
+  expect(worldProfile).toBe(mode === 'classic' ? 'classic95' : mode);
+  const goal = whereNext(s, 'c_roof');
+  expect(goal).toEqual(whereNext(s, 'p_peak'));
+  if (mode === 'classic') {
+    // The last deployed 95-room world always pointed at the throne after six wins.
+    expect(allRooms()).toHaveLength(95);
+    expect(getRoom('h_throne')).toBeDefined();
+    expect(goal).toEqual({ zone: 'hisor', room: 'h_throne', text: 'Шесть стражей спят. Тень ждёт на троне крепости.' });
+  }
+  if (mode === 'archive169') {
+    // The 169-room interim route through the Alley remains covered separately.
+    expect(allRooms()).toHaveLength(169);
+    expect(getRoom('c_alley')).toBeDefined();
+    expect(goal).toMatchObject({ zone: 'city', room: 'c_alley' });
+  }
 });
 
 test('Hall and Archive cues describe both built routes, separate authentic Light from witness, and require both authentic milestones for the Dungeon',async()=>{

@@ -13,7 +13,7 @@ import type {Lang} from '../src/game/settings';
 import {spawnEntity} from '../src/game/spawn';
 import {expeditionPamirCampArchitecture} from '../src/gfx/expedition-pamir-camp';
 import {paintScenery,type SceneGlow} from '../src/gfx/scenery';
-import {CAMP_REST_WORDS,PAMIR_CAMP_SIGNS,campMadinaTalk} from '../src/story/expedition-pamir-camp';
+import {CAMP_REST_WORDS,PAMIR_CAMP_SIGNS,campMadinaTalk,campZuhraTalk} from '../src/story/expedition-pamir-camp';
 import {ChaykhanaMenu} from '../src/ui/chaykhana';
 import {DialogModal} from '../src/ui/dialog';
 import {menuItem} from '../src/ui/kit';
@@ -155,6 +155,37 @@ test('only actual Dark moves the existing grounded Bolo and real Leopard moves M
   expect(invalid.actors('bolo')).toEqual([]);
   expect(invalid.actors('alpinist')).toHaveLength(1);
   expect(invalid.s.flags['talk:z4']).toBeUndefined();
+});
+
+test('native TG late Zuhra line survives interruption and truly reopens the idle after one Hisor map',async()=>{
+  const s=glacierArrivalSave();s.bosses=['dark','leopard'];s.abilities.push('hook');s.coins=41;
+  Object.assign(s.flags,{'talk:z1':1,'talk:z2':1,'talk:z3':1});
+  const first=walker(s,'tg');
+  expect(first.actors('alpinist')).toHaveLength(0);
+  expect(first.actors('bolo')).toHaveLength(1);
+  first.hero(CAMP_REST.bolo.x,38);
+  const original=await first.open();
+  expect(original.script.map(l=>[l.who,l.text])).toEqual(campZuhraTalk('z4','tg'));
+  first.step();
+  expect(first.p.modal).toBe(original);expect(original.i).toBe(1);
+  expect(s.flags['talk:z4']).toBeUndefined();expect(s.flags['map:hisor']).toBeUndefined();
+  const resume=walker(deserialize(serialize(s)),'tg');
+  resume.hero(CAMP_REST.bolo.x,38);
+  expect((await resume.open()).script).toEqual(original.script);
+  resume.step();expect(resume.s.flags['map:hisor']).toBeUndefined();resume.step();
+  expect(resume.p.modal).toBeNull();
+  expect(resume.s.flags).toMatchObject({'talk:z4':1,'map:hisor':1});expect(resume.s.coins).toBe(41);
+  const lastSave=resume.saves.at(-1)!;
+  expect(JSON.parse(lastSave).flags).toMatchObject({'talk:z4':1,'map:hisor':1});
+  const later=walker(deserialize(lastSave),'tg');
+  expect(later.actors('alpinist')).toHaveLength(0);expect(later.actors('bolo')).toHaveLength(1);
+  later.hero(CAMP_REST.bolo.x,38);
+  const idle=await later.open();
+  expect(idle.script.map(l=>[l.who,l.text])).toEqual(campZuhraTalk('idle','tg'));
+  const before=later.saves.length;
+  later.step();expect(later.p.modal).toBeNull();
+  expect(later.s.flags).toMatchObject({'talk:z4':1,'map:hisor':1});
+  expect(later.saves).toHaveLength(before);expect(later.s.coins).toBe(41);
 });
 
 test('grounded shelter and moving no-light cloth are physically clear of the hidden seam',()=>{

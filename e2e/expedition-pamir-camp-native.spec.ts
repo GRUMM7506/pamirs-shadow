@@ -278,9 +278,15 @@ test('Camp • after Leopard Madina is not duplicated and the old Hisor map arri
   const done=await finishCampConversation(page,j);
   expect(done).toMatchObject({flags:{...flags,'talk:z4':1,'map:hisor':1},coins:41,secret:[],seal:0});
   await j.boot();
+  const reloaded=await readCamp(page);
+  expect(reloaded.people.map(e=>e.id)).toEqual(['bolo']);
+  expect(reloaded.flags).toMatchObject({'talk:z4':1,'map:hisor':1});
+  const storedBeforeIdle=await j.save();
   const afterwards=await speakAtCamp(page,j,'bolo');
   expect(afterwards.speech).toHaveLength(1);
-  expect(await finishCampConversation(page,j)).toMatchObject({flags:{'talk:z4':1,'map:hisor':1},coins:41,seal:0,secret:[]});
+  expect(afterwards.speech?.[0]?.text).toContain('Ҷойи холӣ дар харита');
+  expect(await finishCampConversation(page,j)).toMatchObject({flags:{'talk:z4':1,'map:hisor':1},coins:41,seal:0,secret:[],writes:reloaded.writes});
+  expect(await j.save()).toEqual(storedBeforeIdle);
 });
 
 test('Camp • native samovar return trip goes only to a previously visited teahouse',async({page},info)=>{

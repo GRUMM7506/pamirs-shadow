@@ -5,8 +5,9 @@ import { expect, test } from '@playwright/test';
 for (const kind of ['zone1', 'boss1']) {
   test(`реплей ${kind}`, async ({ page }) => {
     const saved = JSON.parse(readFileSync(`tests/replays/${kind}.json`, 'utf8')) as { masks: number[]; hash: string; done: boolean };
-    await page.goto('/?play=1');
+    await page.goto('/?world=classic&play=1');
     await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev);
+    expect(await page.evaluate('window.__dev.rooms().length')).toBe(95);
     const r = (await page.evaluate(`window.__dev.replay(${JSON.stringify(kind)}, ${JSON.stringify(saved.masks)})`)) as { hash: string; done: boolean; error: string };
     expect(r.error).toBe('');
     expect(r.done).toBe(true);
@@ -17,8 +18,9 @@ for (const kind of ['zone1', 'boss1']) {
 /** Камера на таче держит героя выше (низ экрана заняли кнопки) — на игру это не влияет: реплей тот же. */
 test('реплей с тач-камерой совпадает', async ({ page }) => {
   const saved = JSON.parse(readFileSync('tests/replays/zone1.json', 'utf8')) as { masks: number[]; hash: string };
-  await page.goto('/?play=1');
+  await page.goto('/?world=classic&play=1');
   await page.waitForFunction(() => (window as unknown as { __dev?: unknown }).__dev);
+  expect(await page.evaluate('window.__dev.rooms().length')).toBe(95);
   await page.evaluate(() => ((window as unknown as { __game: { input: { device: string } } }).__game.input.device = 'touch'));
   const r = (await page.evaluate(`window.__dev.replay('zone1', ${JSON.stringify(saved.masks)})`)) as { hash: string; error: string };
   expect(r.error).toBe('');

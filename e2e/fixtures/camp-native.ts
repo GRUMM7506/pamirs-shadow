@@ -120,8 +120,16 @@ export async function speakAtCamp(page:Page,j:WellNative,id:'alpinist'|'bolo'){
   expect(npc,`No live ${id} on the Camp rest deck`).toBeDefined();
   await j.walk(npc!.x,.22);
   await j.stand(camp,npc!.f);
+  expect(await readCamp(page)).toMatchObject({room:camp,grounded:true,playerState:'normal',speech:null,teahouse:null});
   await j.drive([U],1);
   await j.drive([],17);
+  // NPC.openLazy imports DialogModal and the cast asynchronously, especially
+  // after Continue in a new document. Simulation ticks are not a network wait.
+  // Observe the one real Up interaction; no retry or synthetic modal.
+  await page.waitForFunction(speaker=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    return (p.modal as null|{script?:{who:string}[]})?.script?.[0]?.who===speaker;
+  },id,{timeout:10_000});
   const opened=await readCamp(page);
   expect(opened.speech?.[0]?.who).toBe(id);
   return opened;

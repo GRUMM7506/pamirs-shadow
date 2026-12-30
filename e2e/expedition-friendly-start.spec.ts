@@ -384,9 +384,28 @@ async function menuTouch(page:Page,item?:number){
       if(g.scene?.id==='Prologue'){x=422;y=250;}
       else {
         const scene=g.scene as Title;
-        if(scene.page==='main'){x=240;y=scene.mainY(0)+6;}
+        if(scene.page==='main'){
+          if(scene.mainItems()[item]!=='Играть')throw Error('Expected the visible Play action for a fresh slot');
+          ({x,y}=scene.mainPoint(item));
+        }
         else if(scene.page==='slots'){x=100;y=120;}
-        else if(scene.page==='slot'){x=85;y=201;}
+        else if(scene.page==='slot'){
+          const label=scene.slotItemLabel(scene.slotItems()[item]!);
+          if(label!=='Новая игра')throw Error('Expected the empty slot New Game action');
+          // Observe the real responsive button render, without changing its drawing, selection
+          // or input queue. The previous desktop coordinates were outside the mobile button.
+          type ButtonRender=(ctx:CanvasRenderingContext2D,text:string,y:number,h:number,selected:boolean,color:string)=>void;
+          const live=scene as unknown as {renderSlotButton:ButtonRender};
+          const native=live.renderSlotButton;
+          let hit:number|undefined;
+          live.renderSlotButton=function(...args){
+            if(args[1]===label)hit=args[2]+args[3]/2;
+            native.apply(this,args);
+          };
+          try{g.render(1);}finally{live.renderSlotButton=native;}
+          if(hit===undefined)throw Error('NEW GAME has no rendered mobile button');
+          x=240;y=hit;
+        }
         else if(scene.page==='diff'){x=106;y=55+42*item;}
         else throw Error('Unexpected title screen: '+scene.page);
       }
@@ -395,7 +414,9 @@ async function menuTouch(page:Page,item?:number){
     return v.rot?[box.right-a*box.width,box.top+u*box.height]:[box.left+u*box.width,box.top+a*box.height];
   },item??null);
   await page.touchscreen.tap(xy[0]!,xy[1]!);
-  return step(page,20);
+  const state=await step(page,20);
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  return state;
 }
 
 test.describe('fresh landscape touchscreen',()=>{

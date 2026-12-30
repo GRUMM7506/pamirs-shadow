@@ -1,3 +1,4 @@
+import {installPureObservers,installLiveTaps} from './fixtures/preview-source-observers';
 import {expect,test,type Page,type TestInfo} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
@@ -32,8 +33,8 @@ async function read(page:Page,render=false){
   oldTrial:p.neonRoadTrial?{phase:p.neonRoadTrial.phase,earned:p.neonRoadTrial.earned}:null};
  },{CACHE,ROAD,render});return {...b,...e};
 }
-async function mapRead(page:Page,render=true){const b=await read(page,render),e=await page.evaluate(async({CACHE,ROAD})=>{
- const p=(window as unknown as W).__game.scene as Play,wp='/src/world/world.ts',mp='/src/ui/worldmap.ts';
+async function mapRead(page:Page,render=true){await installPureObservers(page);const b=await read(page,render),e=await page.evaluate(async({CACHE,ROAD})=>{
+ const p=(window as unknown as W).__game.scene as Play,wp='/__pamir_e2e_pure_observers.js',mp='/__pamir_e2e_pure_observers.js';
  const [world,map]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../src/world/world'),typeof import('../src/ui/worldmap')];
  const d=world.getRoom(CACHE),ri=map.roomInfos().get(ROAD),ci=map.roomInfos().get(CACHE);
  return {known:d?map.known(p,d):null,hiddenPair:!!ri?.hidden.some(e=>e.to===CACHE)&&!!ci?.hidden.some(e=>e.to===ROAD),
@@ -90,7 +91,7 @@ const alphabet:Record<number,{char:string;w:number}>={};let atlasWidth=8;for(con
 async function actualWords(j:TrackNative){return j.page.evaluate(({glyphs,width,height})=>{const g=(window as unknown as W).__game,ctx=g.ctx,old=ctx.drawImage;const words:{text:string;x:number;y:number}[]=[];let run:{image:CanvasImageSource;y:number;next:number;index:number}|null=null;
  ctx.drawImage=new Proxy(old,{apply(draw,context,args){const [image,sx,sy,sw,sh,x,y,dw,dh]=args,c=glyphs[Number(sx)],font=image as {width?:number;height?:number};if(args.length===9&&font.width===width&&font.height===height&&sy===0&&sh===height&&dh===height&&c&&c.w===sw&&dw===sw){const gap=run?Number(x)-run.next:-1;if(run&&run.image===image&&run.y===y&&(gap===0||gap===3)){words[run.index]!.text+=(gap?' ':'')+c.char;run.next=Number(x)+c.w+1;}else{words.push({text:c.char,x:Number(x),y:Number(y)});run={image,y,next:Number(x)+c.w+1,index:words.length-1};}}else run=null;return Reflect.apply(draw,context,args);}});try{g.render(1);}finally{ctx.drawImage=old;}return words;},{glyphs:alphabet,width:atlasWidth,height:GLYPH_H});}
 async function settle(j:TrackNative){await j.page.evaluate(()=>{(window as unknown as W).__game.render(1);});await j.drive([],22);await j.page.evaluate(()=>{(window as unknown as W).__game.render(1);});}
-async function language(j:TrackNative,lang:'ru'|'tg'|'en'){await j.page.evaluate(async lang=>{const path='/src/ui/i18n.ts',m=await import(/* @vite-ignore */path) as typeof import('../src/ui/i18n');m.setLang(lang);(window as unknown as W).__game.settings.lang=lang;},lang);}
+async function language(j:TrackNative,lang:'ru'|'tg'|'en'){await j.page.evaluate(async lang=>{const g=(window as unknown as W).__game;g.settings.lang=lang;g.saveSettings();},lang);}
 const LABELS={en:['Finds','Spare sign plate','A familiar sign leads home.'],ru:['Находки','Сменная пластина','Знакомая вывеска ведёт домой.'],tg:['Ёдгориҳо','Лавҳаи ивазӣ','Лавҳаи шинос роҳ ба хонаро нишон медиҳад.']} as const;
 const OLD={en:["Guides' patch",'Shift lantern','Repair slip','Bark bird'],ru:['Нашивка проводников','Фонарь смены','Расписка о ремонте','Птица из коры'],tg:['Нишони роҳбаладон','Чароғи навбат','Санади таъмир','Парандаи пӯсти дарахт']} as const;
 function menu(j:TrackNative){return j.page.evaluate(()=>{const m=((window as unknown as W).__game.scene as Play).modal as unknown as {page?:string;sel?:number;tab?:number;items?:()=>string[]}|null;return m?{page:m.page,sel:m.sel,tab:m.tab,items:m.items?.()??[]}:null;});}
@@ -159,7 +160,7 @@ async function touchJournal(j:TrackNative,info:TestInfo,paid:boolean){
   await p.touchscreen.tap(pt.x,pt.y);await j.drive([],10);
  };
  const tapUi=async(x:number,y:number,kind:'row'|'tab')=>{
-  const r=await p.evaluate(async({x,y})=>{const w=window as unknown as W&{__view():{w:number;h:number;ox:number;oy:number;rot:boolean}},v=w.__view(),g=w.__game;g.render(1);g.render(1);const path='/src/ui/taps.ts',m=await import(/* @vite-ignore */path) as typeof import('../src/ui/taps');const hit=m.hitTap(x+v.ox,y+v.oy);return {v,hit:hit?{ax:hit.ax,ay:hit.ay,noConfirm:hit.noConfirm??false}:null};},{x,y});
+  await installLiveTaps(p);const r=await p.evaluate(async({x,y})=>{const w=window as unknown as W&{__view():{w:number;h:number;ox:number;oy:number;rot:boolean}},v=w.__view(),g=w.__game;g.render(1);g.render(1);const path='/__pamir_e2e_live_taps.js',m=await import(/* @vite-ignore */path) as typeof import('../src/ui/taps');const hit=m.hitTap(x+v.ox,y+v.oy);return {v,hit:hit?{ax:hit.ax,ay:hit.ay,noConfirm:hit.noConfirm??false}:null};},{x,y});
   expect(r.hit).not.toBeNull();if(kind==='tab')expect(r.hit).toMatchObject({ax:x,ay:y,noConfirm:true});else expect(r.hit?.noConfirm).toBe(false);
   const v=r.v,vp=p.viewportSize()!,k=Math.min((v.rot?vp.height:vp.width)/480,(v.rot?vp.width:vp.height)/270),u=(x+v.ox-v.w/2)*k,t=(y+v.oy-v.h/2)*k;
   await p.touchscreen.tap(vp.width/2+(v.rot?-t:u),vp.height/2+(v.rot?u:t));await j.drive([],3);await settle(j);

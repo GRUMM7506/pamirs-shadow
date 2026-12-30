@@ -1,3 +1,4 @@
+import {installPureObservers} from './preview-source-observers';
 /** Independent 211 QA: real continued slot; only read-only body/actor observations. */
 import {expect,type Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
@@ -22,8 +23,8 @@ export async function whisperBoot(page:Page,room=REEDS,extra:Partial<SaveData>={
 }
 export async function whisperRead(page:Page){
  const s=await trackTenRead(page);
- const e=await page.evaluate(async({water})=>{const p=(window as unknown as W).__game.scene as Play,q=p.player,a=p.ents.find(e=>'quietWitness'in e&&'crossingWitness'in e) as TugaiWhisperTrial|undefined;
- const wp='/src/world/world.ts',mp='/src/ui/worldmap.ts';const [w,m]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];const room=w.getRoom('t_whisper');
+ await installPureObservers(page);const e=await page.evaluate(async({water})=>{const p=(window as unknown as W).__game.scene as Play,q=p.player,a=p.ents.find(e=>'quietWitness'in e&&'crossingWitness'in e) as TugaiWhisperTrial|undefined;
+ const wp='/__pamir_e2e_pure_observers.js',mp='/__pamir_e2e_pure_observers.js';const [w,m]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];const room=w.getRoom('t_whisper');
  return {actor:a?{phase:a.phase,quietTicks:a.quietTicks,progress:a.progress,quietWitness:a.quietWitness,farWitness:a.farWitness,underWitness:a.underWitness,crossingWitness:a.crossingWitness,submergedTicks:a.submergedTicks,earned:a.earned,fenceProgress:a.fenceProgress}:null,
  headClear:p.map.at(q.cx,q.y+2)!==water,headY:q.y/16,left:q.x/16,right:(q.x+q.body.w)/16,swimming:q.swimming,wading:q.wading,mapKnown:room?m.known(p,room):null,secret:p.def.secret===true};},{water:T.WATER});
  return {...s,...e};

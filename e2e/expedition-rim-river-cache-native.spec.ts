@@ -1,3 +1,4 @@
+import {installLiveTaps} from './fixtures/preview-source-observers';
 /** Draft only. Run after cards 231 and 232 are genuinely accepted. */
 import {expect,test,type TestInfo} from '@playwright/test';
 import type {Game} from '../src/game/game';import type {Play} from '../src/game/play';import type {SaveData} from '../src/game/save';
@@ -28,7 +29,7 @@ async function settleJournal(j:MoorNative){
  await j.drive([],22);
  await j.page.evaluate(()=>{(window as unknown as W).__game.render(1);});
 }
-async function language(j:MoorNative,lang:'ru'|'tg'|'en'){await j.page.evaluate(async(lang)=>{const path='/src/ui/i18n.ts';const m=await import(/* @vite-ignore */path) as typeof import('../src/ui/i18n');m.setLang(lang);(window as unknown as W).__game.settings.lang=lang;},lang);}
+async function language(j:MoorNative,lang:'ru'|'tg'|'en'){await j.page.evaluate(async(lang)=>{const g=(window as unknown as W).__game;g.settings.lang=lang;g.saveSettings();},lang);}
 const localized={en:["Guides' patch",'Keepsake beneath the snow','Shift lantern','Mine keepsake','Repair slip','Hisor wall','Bark bird','Nest in the Tugai','Finds'],ru:['Нашивка проводников','Находка под снегом','Фонарь смены','Находка из штольни','Расписка о ремонте','Стена Хисора','Птица из коры','Гнездо в Тугае','Находки'],tg:['Нишони роҳбаладон','Ёдгорӣ аз зери барф','Чароғи навбат','Ёдгорӣ аз нақб','Санади таъмир','Девори Ҳисор','Парандаи пӯсти дарахт','Лонаи Туғай','Ёдгориҳо']} as const;
 async function journal(j:MoorNative,info:TestInfo,paid:boolean){
  const p=j.page;await language(j,'en');const menu=()=>p.evaluate(()=>{const m=((window as unknown as W).__game.scene as Play).modal as unknown as {page?:string;sel?:number;tab?:number;items?:()=>string[]}|null;return m?{page:m.page,sel:m.sel,tab:m.tab,items:m.items?.()??[]}:null;});
@@ -52,7 +53,7 @@ async function touchJournal(j:MoorNative,info:TestInfo,paid:boolean){
   await p.touchscreen.tap(pt.x,pt.y);await j.drive([],10);
  };
  const tapUi=async(x:number,y:number,kind:'row'|'tab')=>{
-  const r=await p.evaluate(async({x,y})=>{const w=window as unknown as W&{__view():{w:number;h:number;ox:number;oy:number;rot:boolean}},v=w.__view(),g=w.__game;g.render(1);g.render(1);const path='/src/ui/taps.ts',m=await import(/* @vite-ignore */path) as typeof import('../src/ui/taps');const hit=m.hitTap(x+v.ox,y+v.oy);return {v,hit:hit?{ax:hit.ax,ay:hit.ay,noConfirm:hit.noConfirm??false}:null};},{x,y});
+  await installLiveTaps(p);const r=await p.evaluate(async({x,y})=>{const w=window as unknown as W&{__view():{w:number;h:number;ox:number;oy:number;rot:boolean}},v=w.__view(),g=w.__game;g.render(1);g.render(1);const path='/__pamir_e2e_live_taps.js',m=await import(/* @vite-ignore */path) as typeof import('../src/ui/taps');const hit=m.hitTap(x+v.ox,y+v.oy);return {v,hit:hit?{ax:hit.ax,ay:hit.ay,noConfirm:hit.noConfirm??false}:null};},{x,y});
   expect(r.hit).not.toBeNull();if(kind==='tab')expect(r.hit).toMatchObject({ax:x,ay:y,noConfirm:true});else expect(r.hit?.noConfirm).toBe(false);
   const v=r.v,vp=p.viewportSize()!,k=Math.min((v.rot?vp.height:vp.width)/480,(v.rot?vp.width:vp.height)/270),u=(x+v.ox-v.w/2)*k,t=(y+v.oy-v.h/2)*k;
   await p.touchscreen.tap(vp.width/2+(v.rot?-t:u),vp.height/2+(v.rot?u:t));await j.drive([],3);await settleJournal(j);

@@ -50,7 +50,8 @@ async function menu(page: Page, item: string, lang: Locale, fullscreen = false) 
       const w = window as unknown as Probe, g = w.__game, title = g.scene as Title;
       if (title.id !== 'Title' || title.page !== 'main' || g.fading || g.input.queue.length) return '';
       const r = document.querySelector('#game')!.getBoundingClientRect();
-      return JSON.stringify([title.mainItems(), title.sel, w.__view(), r.x, r.y, r.width, r.height]);
+      return JSON.stringify([title.mainItems(), title.sel, w.__view(), r.x, r.y, r.width, r.height,
+        document.fullscreenElement !== null, matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches]);
     };
     const a = signature();
     if (!a) return false;
@@ -67,7 +68,9 @@ async function menu(page: Page, item: string, lang: Locale, fullscreen = false) 
     const { x, y } = title.mainPoint(index), v = w.__view(), r = document.querySelector('#game')!.getBoundingClientRect();
     const u = (x + v.ox) / v.w, k = (y + v.oy) / v.h;
     const xy = v.rot ? [r.right - r.width * k, r.top + r.height * u] : [r.left + r.width * u, r.top + r.height * k];
-    return { items, xy, fullscreen: document.fullscreenElement !== null, changes: w.__introFullscreenChanges };
+    return { items, xy, fullscreen: document.fullscreenElement !== null, changes: w.__introFullscreenChanges,
+      standaloneMedia: matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches ||
+        (navigator as unknown as {standalone?:boolean}).standalone===true };
   }, item);
   await page.touchscreen.tap(hit.xy[0]!, hit.xy[1]!);
   return { before, ...hit };
@@ -154,12 +157,17 @@ test.describe('Line 04 · a fresh normal Expedition slot', () => {
 
 test.describe('Line 04 · actual mobile fullscreen reflow', () => {
   test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, serviceWorkers: 'block' });
-  test('fullscreen changes the live menu, then a fresh touch enters the selected replay', async ({ page }) => {
+  test('fullscreen changes the live menu, then a fresh touch enters the selected replay', async ({ page }, info) => {
     const layout = await menu(page, 'Вступление', 'ru', true);
+    await info.attach('real-fullscreen-menu-layout', {body:JSON.stringify(layout),contentType:'application/json'});
     expect(layout.fullscreen).toBe(true);
     expect(layout.changes).toBeGreaterThan(0);
-    expect(layout.items).toEqual(layout.before.filter(item => item !== 'Установить игру'));
-    expect(layout.items).not.toContain('Установить игру');
+    expect(layout.before).toContain('Установить игру');
+    // DOM fullscreen and the standard display-mode media query are distinct browser
+    // signals. The real game hides Install on the latter (including installed PWA).
+    // Keep the strict before/after list contract for the actual settled render.
+    expect(layout.items).toEqual(layout.standaloneMedia ? layout.before.filter(item => item !== 'Установить игру') : layout.before);
+    expect(layout.items.includes('Установить игру')).toBe(!layout.standaloneMedia);
     await page.waitForFunction(() => (window as unknown as Probe).__game?.scene?.id === 'Prologue');
     const frame = await readFrame(page, 2130);
     expect(frame).toMatchObject({ frame: 2130, lang: 'ru' });

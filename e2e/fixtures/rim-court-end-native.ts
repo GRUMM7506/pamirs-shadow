@@ -1,3 +1,5 @@
+import {readLiveTeaModal} from './live-tea-gear';
+import {installPureObservers} from './preview-source-observers';
 /** Card229: old Watch/Road native approach and physical reflected sign. */
 import {expect,type Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
@@ -16,10 +18,10 @@ const COURT_END_REFLECTION_ANGLE=Math.atan2(ny,nx)+Math.PI/2,COURT_END_REST_ANGL
 export async function endBoot(page:Page,room=ROAD,extra:Partial<SaveData>={}){return courtBoot(page,room,{visited:[...oldCourtVisits,ROAD,...(room===END?[END]:[])],flags:{...oldCourtFlags,[APPROACH]:1},amulets:[],equipped:[],...extra});}
 export async function endRead(page:Page,render=false){
  const base=await courtRead(page,render);
- const ex=await page.evaluate(async()=>{const p=(window as unknown as W).__game.scene as Play,a=p.courtEndTrial,mp='/src/game/entities/rim-court-end.ts';const m=await import(/* @vite-ignore */mp) as typeof import('../../src/game/entities/rim-court-end');
+ await installPureObservers(page);const ex=await page.evaluate(async()=>{const p=(window as unknown as W).__game.scene as Play,a=p.courtEndTrial,mp='/__pamir_e2e_pure_observers.js';const m=await import(/* @vite-ignore */mp) as typeof import('../../src/game/entities/rim-court-end');
   return {end:a?{phase:a.phase,hook:a.hookWitness,pop:a.hookReleased,landing:a.landingWitness,turned:a.mirrorTurned,angle:a.angle(p),revealed:a.revealed(p),opticsClear:m.courtEndOpticsClear(p,a.angle(p)),correctRayClear:m.courtEndOpticsClear(p,m.COURT_END_REFLECTION_ANGLE),earned:a.earned}:null,
    owned:[...p.save.amulets],equipped:[...p.save.equipped],modalName:p.modal?.constructor.name??null,modalSel:(p.modal as {sel?:number}|null)?.sel??null,slots:p.save.slotsMax};
- });return {...base,...ex};
+ });if(ex.modalName!==null){const tea=await readLiveTeaModal(page);ex.modalName=tea.name;ex.modalSel=tea.sel??null;}return {...base,...ex};
 }
 export type EState=Awaited<ReturnType<typeof endRead>>;
 export async function endWait(j:TrackNative,h:Stroke,keys:string[]|((s:EState)=>string[]),ok:(s:EState)=>boolean,max=180){let s=await endRead(j.page);for(let i=0;i<max&&!ok(s);i++){await h(typeof keys==='function'?keys(s):keys,1);s=await endRead(j.page);}expect(ok(s),JSON.stringify(s)).toBe(true);return s;}

@@ -1,3 +1,4 @@
+import {installPureObservers} from './preview-source-observers';
 /** Independent Card 212: ordinary Continue, genuine inputs, read-only actor evidence. */
 import {expect,type Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
@@ -20,8 +21,8 @@ export async function paperBoot(page:Page,room=CAVE,extra:Partial<SaveData>={},s
 }
 export async function paperRead(page:Page){
  const s=await trackTenRead(page);
- const e=await page.evaluate(async()=>{const p=(window as unknown as W).__game.scene as Play,a=p.ents.find(e=>'detent'in e&&'carryWitness'in e) as FannPaperTrial|undefined;
- const wp='/src/world/world.ts',mp='/src/ui/worldmap.ts';const [w,m]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];const room=w.getRoom('k_paper');
+ await installPureObservers(page);const e=await page.evaluate(async()=>{const p=(window as unknown as W).__game.scene as Play,a=p.ents.find(e=>'detent'in e&&'carryWitness'in e) as FannPaperTrial|undefined;
+ const wp='/__pamir_e2e_pure_observers.js',mp='/__pamir_e2e_pure_observers.js';const [w,m]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];const room=w.getRoom('k_paper');
  return {actor:a?{phase:a.phase,detent:a.detent,alignedWitness:a.alignedWitness,carryWitness:a.carryWitness,earned:a.earned,latchProgress:a.latchProgress,beamTarget:a.beamTarget,beam:a.beam(p)}:null,mapKnown:room?m.known(p,room):null,secret:p.def.secret===true,star:p.perk('starjump'),frescoes:[...p.save.frescoes]};});
  return {...s,...e};
 }

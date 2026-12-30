@@ -1,3 +1,4 @@
+import {installPureObservers} from './preview-source-observers';
 /** Card221. Entire positive route uses genuine keyboard/CDP input. Observations read real actor/colliders. */
 import {expect,type Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
@@ -9,10 +10,10 @@ import {type TrackNative,type Stroke} from './pamir-track-native';
 import {ROAD,APPROACH,PAYOFF,V,R,L,A,U,kilnRead,untilKiln,sixFine,sixHop,stay,drop} from './rim-kiln-native';
 export {CACHE,GATE,RECEIPT,ROAD,APPROACH,PAYOFF};export const PASS=kilnCachePassKey();
 type W=Window&{__game:Game};
-export async function cacheRead(page:Page,render=false){const base=await kilnRead(page),extra=await page.evaluate(async({render,id})=>{
+export async function cacheRead(page:Page,render=false){await installPureObservers(page);const base=await kilnRead(page),extra=await page.evaluate(async({render,id})=>{
  const g=(window as unknown as W).__game,p=g.scene as Play;if(render){g.render(1);g.render(1);}
  const a=p.ents.find(e=>'slabs'in e&&'revealed'in e&&'removedCount'in e) as RimKilnCacheTrial|undefined,
-  wp='/src/world/world.ts',mp='/src/ui/worldmap.ts';
+  wp='/__pamir_e2e_pure_observers.js',mp='/__pamir_e2e_pure_observers.js';
  const [world,map]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];
  const def=world.getRoom(id),adjacent=(p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent?.current?.room.id??null;
  return {known:def?map.known(p,def):null,cacheMarkers:p.ents.filter(e=>'to'in e&&e.to===id&&'exitShown'in e&&e.exitShown===true).length,preview:adjacent,

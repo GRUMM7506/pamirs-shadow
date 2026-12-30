@@ -1,3 +1,4 @@
+import {installPureObservers} from './preview-source-observers';
 import {expect,type Page,type BrowserContext} from '@playwright/test';
 import {BIT} from '../../src/engine/input';
 import type {Game} from '../../src/game/game';
@@ -12,10 +13,10 @@ export const CACHE='rim_court_cache',GATE='all:h_hatch,ab:hook',RECEIPT='design:
 type W=Window&{__game:Game};
 export async function cacheBoot(page:Page,room=ROAD,extra:Partial<SaveData>={}){return courtBoot(page,room,{abilities:['hook','light'],visited:[...oldCourtVisits,...(room!==WATCH?[ROAD]:[]),...(room===CACHE?[CACHE]:[])],flags:{...oldCourtFlags},...extra});}
 export async function cacheRead(page:Page,render=false){
- const base=await courtRead(page,render),extra=await page.evaluate(async({CACHE,ROAD,render})=>{
+ await installPureObservers(page);const base=await courtRead(page,render),extra=await page.evaluate(async({CACHE,ROAD,render})=>{
   const g=(window as unknown as W).__game,p=g.scene as Play,a=p.courtCacheSeam,c=p.ents.find(e=>e.constructor.name==='RimCourtCacheClaim') as RimCourtCacheClaim|undefined;
   if(render){g.render(1);g.render(1);}
-  const wp='/src/world/world.ts',mp='/src/ui/worldmap.ts';const [world,map]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];
+  const wp='/__pamir_e2e_pure_observers.js',mp='/__pamir_e2e_pure_observers.js';const [world,map]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];
   const d=world.getRoom(CACHE),road=map.roomInfos().get(ROAD),hidden=map.roomInfos().get(CACHE);
   return {seam:a?{phase:a.phase,hook:a.hookWitness,pop:a.hookReleased,landing:a.landingWitness,ready:a.gateReady,light:a.lightWitness,lit:a.rivetLit,canCross:a.canCross(p)}:null,
    claim:p.def.id===CACHE&&c?{entered:c.entered,earned:c.earned}:null,known:d?map.known(p,d):null,hiddenPair:!!road?.hidden.some(e=>e.to===CACHE)&&!!hidden?.hidden.some(e=>e.to===ROAD),publicPair:!!road?.doors.some(e=>e.to===CACHE)||!!hidden?.doors.some(e=>e.to===ROAD),cacheMarkers:p.ents.filter(e=>'to'in e&&e.to===CACHE&&'exitShown'in e&&e.exitShown===true).length};

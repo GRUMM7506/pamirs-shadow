@@ -2,6 +2,8 @@
 import type {Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
+import type {Entity} from '../../src/game/entity';
+import {TEA_LAYOUT,TEA_ROOM} from '../../src/world/tea-route';
 import {HORN,TEA,stepAt,type HornJourney} from './horn-native';
 import {riseLine,dropLine,untilPhysical} from './line-native';
 import {D,J,L,R} from './well-native';
@@ -53,13 +55,21 @@ export async function hornFromRoof(j:HornJourney){
   for(const f of [6,9,11])await dropLine(j,HORN,f);
 }
 export function teaRead(page:Page){
-  return page.evaluate(key=>{
+  return page.evaluate(({key,room,mount,stations})=>{
     const g=(window as unknown as {__game:Game}).__game,p=g.scene as Play;
-    const tea=p.ents.find(e=>e.constructor.name==='TeaRest') as unknown as {phase:string;age:number}|undefined;
+    // The production bundle minifies TeaRest's constructor name. Read the
+    // unique live bowl controller at its authored kettle, including actual
+    // station mounts; do not infer the phase from the toast or durable flag.
+    type Tea=Entity&{phase:string;age:number;mounted(p:Play,station:'kettle'|'sill'|'elder'):boolean};
+    const authored=p.def.id===room?p.def.ents?.filter(e=>e.type==='teaRest'&&e.x===mount[0]&&e.y===mount[1]).length??0:0;
+    const live=p.def.id===room?p.ents.filter(e=>e.x===(mount[0]+.5)*16&&e.y===(mount[1]+1)*16&&e.w===16&&e.h===16&&!e.dead&&!e.enemy&&
+      'phase'in e&&typeof e.phase==='string'&&'age'in e&&typeof e.age==='number'&&
+      'mounted'in e&&typeof e.mounted==='function') as Tea[]:[];
+    const tea=authored===1&&live.length===1&&stations.every(station=>live[0]!.mounted(p,station))?live[0]:undefined;
     return {room:p.def.id,phase:tea?.phase??null,age:tea?.age??null,served:p.save.flags[key]??0,
       words:p.toast?.raw??p.toast?.text??null,modal:!!p.modal,time:p.time,wind:p.wind(),
       saveId:p.save.saveId,saveRoom:p.save.room,maxHp:p.save.maxHp,light:p.light};
-  },SERVED);
+  },{key:SERVED,room:TEA_ROOM,mount:TEA_LAYOUT.kettle,stations:['kettle','sill','elder'] as const});
 }
 export async function waitTea(j:HornJourney,phase:string,limit=145){
   for(let i=0;i<=limit;i++){

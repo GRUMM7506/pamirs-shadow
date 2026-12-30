@@ -1,3 +1,4 @@
+import {installPureObservers} from './preview-source-observers';
 /** Cards 217/218: native browser controllers. Observe only existing model state.
  * Keys and physical CDP touch are supplied by the independent fixture. */
 import {expect,type Page} from '@playwright/test';
@@ -31,8 +32,8 @@ export function livePayoff(page:Page){
  },T.WATER);
 }
 export type PayoffState=Awaited<ReturnType<typeof livePayoff>>;
-export async function payoffRead(page:Page,render=false){const state=await trackTenRead(page,[],render),live=await livePayoff(page);const map=await page.evaluate(async()=>{
- const p=(window as unknown as W).__game.scene as Play,wp='/src/world/world.ts',mp='/src/ui/worldmap.ts';
+export async function payoffRead(page:Page,render=false){const state=await trackTenRead(page,[],render),live=await livePayoff(page);await installPureObservers(page);const map=await page.evaluate(async()=>{
+ const p=(window as unknown as W).__game.scene as Play,wp='/__pamir_e2e_pure_observers.js',mp='/__pamir_e2e_pure_observers.js';
  const [w,m]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];
  const room=w.getRoom('rim_mirror_cache');return {cacheKnown:room?m.known(p,room):null,cacheMarkers:p.ents.filter(e=>'to'in e&&e.to==='rim_mirror_cache').length};
  });return {...state,...live,...map};}

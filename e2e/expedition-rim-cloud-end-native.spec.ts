@@ -1,3 +1,4 @@
+import {installLiveTaps} from './fixtures/preview-source-observers';
 import {expect,test,type TestInfo,type Page} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
@@ -32,7 +33,7 @@ const baseTabs={
 const alphabet:Record<number,{char:string;w:number}>={};let atlasWidth=8;for(const char of new Set(GLYPH_CHARS())){const g=glyphDef(char)!;alphabet[atlasWidth-8]={char,w:g.w};atlasWidth+=g.w+1;}
 async function actualWords(j:TrackNative){return j.page.evaluate(({glyphs,width,height})=>{const g=(window as unknown as W).__game,ctx=g.ctx,old=ctx.drawImage;const words:{text:string;x:number;y:number}[]=[];let run:{image:CanvasImageSource;y:number;next:number;index:number}|null=null;
  ctx.drawImage=new Proxy(old,{apply(draw,context,args){const [image,sx,sy,sw,sh,x,y,dw,dh]=args,c=glyphs[Number(sx)],font=image as {width?:number;height?:number};if(args.length===9&&font.width===width&&font.height===height&&sy===0&&sh===height&&c&&c.w===sw&&Math.abs(Number(dw)/Number(sw)-Number(dh)/height)<1e-6){const scale=Number(dh)/height,gap=run?Number(x)-run.next:-1;if(run&&run.image===image&&run.y===y&&(Math.abs(gap)<1e-5||Math.abs(gap-3*scale)<1e-5)){words[run.index]!.text+=(Math.abs(gap)>1e-5?' ':'')+c.char;run.next=Number(x)+(c.w+1)*scale;}else{words.push({text:c.char,x:Number(x),y:Number(y)});run={image,y,next:Number(x)+(c.w+1)*scale,index:words.length-1};}}else run=null;return Reflect.apply(draw,context,args);}});try{g.render(1);}finally{ctx.drawImage=old;}return words;},{glyphs:alphabet,width:atlasWidth,height:GLYPH_H});}
-async function language(j:TrackNative,lang:'ru'|'tg'|'en'){await j.page.evaluate(async(lang)=>{const path='/src/ui/i18n.ts';const m=await import(/* @vite-ignore */path) as typeof import('../src/ui/i18n');m.setLang(lang);(window as unknown as W).__game.settings.lang=lang;},lang);}
+async function language(j:TrackNative,lang:'ru'|'tg'|'en'){await j.page.evaluate(async(lang)=>{const g=(window as unknown as W).__game;g.settings.lang=lang;g.saveSettings();},lang);}
 async function diary(j:TrackNative,i:TestInfo,paid:boolean,bird:boolean){
  const raw=await netRaw(j.page),n=await netWrites(j.page),p=j.page;await language(j,'en');
  const menu=()=>p.evaluate(()=>{const m=((window as unknown as W).__game.scene as Play).modal as unknown as {page?:string;sel?:number;tab?:number;items?:()=>string[]}|null;return m?{page:m.page,sel:m.sel,tab:m.tab,items:m.items?.()??[]}:null;});
@@ -68,8 +69,8 @@ async function touchStand(j:TrackNative,h:Stroke){
  expect(before).toMatchObject({menu:'ChaykhanaMenu',savePoint:{sitting:true}});
  const idx=before.teaItems.indexOf('Встать');expect(idx).toBeGreaterThanOrEqual(0);
  expect((await actualWords(j)).some(w=>w.text==='Stand up')).toBe(true);
- const hit=await p.evaluate(async({idx,count})=>{
-  const w=window as unknown as FannWindow,g=w.__game,v=w.__view(),path='/src/ui/taps.ts';
+ await installLiveTaps(p);const hit=await p.evaluate(async({idx,count})=>{
+  const w=window as unknown as FannWindow,g=w.__game,v=w.__view(),path='/__pamir_e2e_live_taps.js';
   g.render(1);g.render(1);const m=await import(/* @vite-ignore */path) as typeof import('../src/ui/taps');
   const rows=m.tapItems().filter(a=>a.ax===0).sort((a,b)=>a.ay-b.ay);
   const row=rows[idx];if(rows.length!==count||!row)throw Error('Unexpected rendered tea rows '+JSON.stringify(rows));

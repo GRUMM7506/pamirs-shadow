@@ -1,3 +1,4 @@
+import {installPureObservers} from './preview-source-observers';
 /** Card 204 actual old water route, vertical secret and native Charog/breath witnesses. */
 import {expect,type Page} from '@playwright/test';
 import type {Play} from '../../src/game/play';
@@ -19,9 +20,9 @@ export async function homeBoot(page:Page,room=STAIRS,extra:Partial<SaveData>={})
 }
 export async function closetRead(page:Page){
  const s=await trackTenRead(page);
- const ext=await page.evaluate(async()=>{
+ await installPureObservers(page);const ext=await page.evaluate(async()=>{
   const p=(window as unknown as W).__game.scene as Play,q=p.player,a=p.ents.find(e=>'hingeWitness'in e) as AshtClosetTrial|undefined;
-  const mp='/src/ui/worldmap.ts',wp='/src/world/world.ts';
+  const mp='/__pamir_e2e_pure_observers.js',wp='/__pamir_e2e_pure_observers.js';
   const [m,w]=await Promise.all([import(/* @vite-ignore */ mp),import(/* @vite-ignore */ wp)]) as [typeof import('../../src/ui/worldmap'),typeof import('../../src/world/world')];
   const room=w.getRoom('a_closet'),adj=(p as unknown as {adjacent:AdjacentCells}).adjacent;
   const margin=adj?.margin(false,p.save.visited,f=>p.ents.some(e=>'flag'in e&&e.flag===f&&'isOpen'in e&&(e as unknown as {isOpen(p:Play):boolean}).isOpen(p)),q.cx,q.cy);

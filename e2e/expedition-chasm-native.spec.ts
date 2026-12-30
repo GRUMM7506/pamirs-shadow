@@ -1,6 +1,7 @@
 import {expect,test} from '@playwright/test';
 import {FannTouch,type FannWindow} from './fann-input';
 import {BIT} from '../src/engine/input';
+import {T} from '../src/engine/tilemap';
 import type {Loop} from '../src/engine/loop';
 import type {SaveData} from '../src/game/save';
 import {answered,arena,dark,glow,panel,purse} from './fixtures/glow-native';
@@ -32,7 +33,8 @@ test('Chasm • continuous Pool–Chasm–Glow and all four real crossings witho
   await j.capture(info,'chasm-ordinary-settled-approach-to-the-glow-floor');
   await chasmToGlow(page,j);
   expect(await readChasm(page,[FACE.glow,FACE.glass])).toMatchObject({...fullDry,room:glow,foot:2,
-    skills:[],stone:[false,true],known:[],panelCount:1,cacheCount:1,coins:41,collected:[]});
+    skills:[],stone:[false,false],faceTiles:[Array(4).fill(T.EMPTY),Array(4).fill(T.EMPTY)],
+    glassSeal:[{x:73,y:0,w:4,h:1,closed:true,physical:true}],known:[],panelCount:1,cacheCount:1,coins:41,collected:[]});
   await glowShore(j);
   await j.capture(info,'chasm-actual-glow-receiving-treads-and-dry-shore');
   await glowRoof(j);
@@ -125,7 +127,8 @@ test('Chasm • archived separate heart, +5 and fresco survive actual reciprocal
   await j.capture(info,'chasm-tajik-note-points-only-to-the-real-glow-route');
   await chasmToGlow(page,j);
   expect(await readChasm(page,[FACE.glass])).toMatchObject({...fullDry,room:glow,panelCount:1,cacheCount:0,
-    coins:78,shards:1,known:[panel],stone:[true],collected:records.collected,flags:chasmFutureProofs});
+    coins:78,shards:1,known:[panel],stone:[false],faceTiles:[Array(4).fill(T.EMPTY)],
+    glassSeal:[{x:73,y:0,w:4,h:1,closed:false,physical:false}],collected:records.collected,flags:chasmFutureProofs});
   await glowToChasm(j);
   const inChasm=await readChasm(page);
   expect(inChasm.visited).not.toContain(air);

@@ -3,6 +3,8 @@ import type {Page} from '@playwright/test';
 import {expect} from '@playwright/test';
 import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
+import type {Entity} from '../../src/game/entity';
+import {BIRD_LAYOUT} from '../../src/world/bird-route';
 import {bootRigger,crown,ladder,net,west,readRigger,settled,actualCraneRails,type RiggerNative} from './rigger-native';
 import {dropLine,untilPhysical,type LineJourney} from './line-native';
 import {hopToward} from './road-native';
@@ -91,16 +93,24 @@ export async function crownFromHatch(j:BirdJourney){
   for(const f of [22,25,28,31])await dropLine(j,crown,f);
 }
 export function birdRead(page:Page,draw=false){
-  return page.evaluate(({draw,rects})=>{
+  return page.evaluate(({draw,rects,room,perch,lookout})=>{
     const g=(window as unknown as {__game:Game}).__game,p=g.scene as Play,q=p.player;
     if(draw)g.render(1);
-    const a=p.ents.find(e=>e.constructor.name==='BirdLookout') as unknown as {phase:string;age:number;quiet:number}|undefined;
+    // The production bundle minifies constructor.name. Identify the actual
+    // authored bird, not a text toast or guessed phase: unique source mount,
+    // matching live bounds/state and its own read-only mounted predicates.
+    type Bird=Entity&{phase:string;age:number;quiet:number;retreat:number;mounted(p:Play,at:readonly[number,number]):boolean};
+    const authored=p.def.id===room?p.def.ents?.filter(e=>e.type==='birdLookout'&&e.x===perch[0]&&e.y===perch[1]).length??0:0;
+    const live=p.def.id===room?p.ents.filter(e=>e.x===(perch[0]+.5)*16&&e.y===(perch[1]+1)*16-20&&e.w===14&&e.h===12&&!e.dead&&!e.enemy&&
+      'phase'in e&&typeof e.phase==='string'&&'age'in e&&typeof e.age==='number'&&'quiet'in e&&typeof e.quiet==='number'&&
+      'retreat'in e&&typeof e.retreat==='number'&&'mounted'in e&&typeof e.mounted==='function') as Bird[]:[];
+    const a=authored===1&&live.length===1&&live[0]!.mounted(p,perch)&&live[0]!.mounted(p,lookout)?live[0]:undefined;
     const actor=a?{phase:a.phase,age:a.age,quiet:a.quiet}:null;
     return {room:p.def.id,actor,words:p.toast?.raw??p.toast?.text??null,modal:!!p.modal,t:p.time,
       x:q.cx/16,feet:q.bottom/16,saveId:p.save.saveId,flags:{...p.save.flags},visited:[...p.save.visited],
       coins:p.save.coins,items:[...p.save.collected],shards:p.save.heartShards,abilities:[...p.save.abilities],
       tiles:rects.map(([x,y,w,h])=>Array.from({length:w*h},(_,i)=>p.map.get(x+i%w,y+Math.floor(i/w))))};
-  },{draw,rects:[MOUTHS.chime,MOUTHS.horn]});
+  },{draw,rects:[MOUTHS.chime,MOUTHS.horn],room:BIRD,perch:BIRD_LAYOUT.perch,lookout:BIRD_LAYOUT.lookout});
 }
 export async function birdArchive(page:Page){
   return page.evaluate(()=>structuredClone(((window as unknown as {__game:Game}).__game.scene as Play).save));

@@ -87,6 +87,10 @@ async function jNeutral(j:Awaited<ReturnType<typeof clayBoot>>){
 test('159 Clay: wrong detents and a released beam stay unfinished, then actual sustained correct light saves only the imprint',async({page},info)=>{
   const j=await clayBoot(page,CLAY,{visited:[...known,CLAY],abilities:['swim','light']});await j.boot();
   const before=await j.save();
+  // The imported v3 fixture omits heartShards; the genuine save codec supplies
+  // zero in memory, then persists it on the first real imprint save.
+  expect(before.heartShards).toBeUndefined();
+  const expectedInventory={...clayInventory(before),heartShards:0};
   await clayEastToUpper(j);await standAtMatrix(j);
   const native=await clayRead(page);
   expect(native).toMatchObject({matrix:{detent:0,warm:0},imprint:0});expect(native.charge).toBeGreaterThan(1);
@@ -113,13 +117,13 @@ test('159 Clay: wrong detents and a released beam stay unfinished, then actual s
   await j.walk(37.5,.24);await j.drive([],16);await j.stand(CLAY,11);
   await j.capture(info,'159-visible-imprint-without-hero-or-reading-label-over-it');
   const done=await j.save();expect(done.flags[IMPRINT]).toBe(1);
-  expect(clayInventory(done)).toEqual(clayInventory(before));
+  expect(clayInventory(done)).toEqual(expectedInventory);
   for(const k of Object.keys(done.flags).filter(k=>k.startsWith('r_clay')))expect(k).toBe(IMPRINT);
   await j.boot();
   expect(await clayRead(page)).toMatchObject({room:CLAY,feet:28,imprint:1,...dryClay});
   await clayEastToUpper(j);await j.drive([V],65);await j.drive([],5);
   expect((await j.save()).flags[IMPRINT]).toBe(1);
-  expect(clayInventory(await j.save())).toEqual(clayInventory(before));
+  expect(clayInventory(await j.save())).toEqual(expectedInventory);
 });
 
 test('159 Clay: deliberate native side cut persists before reading without showing the old note outside',async({page},info)=>{

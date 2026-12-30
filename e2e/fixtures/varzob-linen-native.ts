@@ -1,3 +1,4 @@
+import {installPureObservers} from './preview-source-observers';
 /** Card 203: genuine old drying room Continue and physical vertical secret route. */
 import {expect,type Page} from '@playwright/test';
 import type {Play} from '../../src/game/play';
@@ -24,9 +25,9 @@ export async function oldRoofLinen(page:Page,extra:Partial<SaveData>={}){
 }
 export async function linenState(page:Page){
  const s=await trackTenRead(page);
- const ext=await page.evaluate(async()=>{
+ await installPureObservers(page);const ext=await page.evaluate(async()=>{
   const g=(window as unknown as W).__game,p=g.scene as Play,q=p.player,a=(p as unknown as {adjacent:AdjacentCells}).adjacent;
-  const mapPath='/src/ui/worldmap.ts',worldPath='/src/world/world.ts';
+  const mapPath='/__pamir_e2e_pure_observers.js',worldPath='/__pamir_e2e_pure_observers.js';
   const [m,w]=await Promise.all([import(/* @vite-ignore */ mapPath),import(/* @vite-ignore */ worldPath)]) as [typeof import('../../src/ui/worldmap'),typeof import('../../src/world/world')];
   const linen=w.getRoom('v_linen');
 

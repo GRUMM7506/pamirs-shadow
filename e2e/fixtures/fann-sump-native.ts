@@ -213,15 +213,49 @@ export function airHudPixels(page:Page){
   const g=win.__game,view=win.__view(),p=g.scene as Play;
   g.render(1);
   const c=document.getElementById('game') as HTMLCanvasElement;
-  const scale=c.width/view.w,ui=g.settings.uiScale===1?1:Math.max(1,Math.round(g.settings.uiScale*scale))/scale;
-  const left=Math.round((view.il+6*ui)*scale),top=Math.round((view.it+40*ui)*scale);
-  const width=Math.round(62*ui*scale),height=Math.round(5*ui*scale);
+  const scale=c.width/view.w;
+  // The phone HUD enlarges the whole status plate, including the oxygen
+  // row. At native 1x it intentionally keeps a fractional logical scale.
+  // Read that real safe-frame rectangle; the actual pixel color assertions
+  // below still independently detect a missing, wrong, or stale gauge.
+  const mobile=matchMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px)').matches;
+  const desired=g.settings.uiScale*(mobile?1.35:1);
+  const ui=mobile&&scale<2?desired:desired===1?1:Math.max(1,Math.round(desired*scale))/scale;
+  const left=Math.floor((view.il+6*ui)*scale),top=Math.floor((view.it+40*ui)*scale);
+  const width=Math.ceil((view.il+68*ui)*scale)-left,height=Math.ceil((view.it+45*ui)*scale)-top;
   const pixels=c.getContext('2d')!.getImageData(left,top,width,height).data;
-  const count=(r:number,g:number,b:number)=>{
-   let n=0;for(let i=0;i<pixels.length;i+=4)if(Math.abs(pixels[i]!-r)<=5&&Math.abs(pixels[i+1]!-g)<=5&&Math.abs(pixels[i+2]!-b)<=5)n++;
-   return n/(scale*scale*ui*ui);
+  // At fractional 1.35x many edge pixels are blends, not the authored
+  // RGB. Count only actual pure-color pixels at the expected glyph shape,
+  // and normalize against the independent raster mask at this same scale.
+  // At 1x that mask contains exactly 19 colored full/12 empty pixels; the
+  // historical thresholds remain in those logical units, not device pixels.
+  // Neither shape nor color evidence is inferred from the player's air.
+  const mask=document.createElement('canvas');mask.width=width;mask.height=height;
+  const ctx=mask.getContext('2d')!;
+  const measure=(index:number,empty:boolean,colors:readonly (readonly[number,number,number])[])=>{
+   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,width,height);
+   ctx.setTransform(scale,0,0,scale,-left,-top);ctx.translate(view.il,view.it);ctx.scale(ui,ui);
+   const x=7+index*6,y=40;
+   ctx.fillStyle='#ffffff';ctx.fillRect(x+1,y,3,5);ctx.fillRect(x,y+1,5,3);
+   ctx.fillStyle='#000000';ctx.fillRect(x+1,y+1,empty?3:2,empty?3:1);
+   const reference=ctx.getImageData(0,0,width,height).data;
+   let total=0;const matched=colors.map(()=>0);
+   for(let i=0;i<reference.length;i+=4){
+    if(reference[i]!==255||reference[i+3]!==255)continue;
+    total++;
+    colors.forEach(([r,g,b],j)=>{if(Math.abs(pixels[i]!-r)<=5&&Math.abs(pixels[i+1]!-g)<=5&&Math.abs(pixels[i+2]!-b)<=5)matched[j]++;});
+   }
+   if(!total)throw new Error('No pure-color oxygen glyph pixels at current HUD scale');
+   return matched.map(n=>n/total*(empty?12:19));
   };
+  const glyphs=Array.from({length:10},(_,i)=>{
+   const [red,cyan]=measure(i,false,[[255,72,103],[88,228,252]]);
+   const [empty]=measure(i,true,[[57,81,106]]);
+   return {red,cyan,empty};
+  });
+  const sum=(key:'red'|'cyan'|'empty')=>glyphs.reduce((n,m)=>n+(m[key]??0),0);
+  const slots=glyphs.map(g=>g.red!>19*.7?'red':g.cyan!>19*.7?'cyan':g.empty!>12*.7?'empty':'none');
   return {room:p.def.id,air:p.player.air,wet:p.player.inWater,swimming:p.player.swimming,
-   red:count(255,72,103),cyan:count(88,228,252),empty:count(57,81,106),view};
+   red:sum('red'),cyan:sum('cyan'),empty:sum('empty'),glyphs,slots,view,scale,ui,sample:{left,top,width,height}};
  });
 }

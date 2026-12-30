@@ -2,7 +2,7 @@ import {expect,test,type Page,type BrowserContext,type TestInfo} from '@playwrig
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
 import type {SaveData} from '../src/game/save';
-import type {RimEchoEndTrial} from '../src/game/entities/rim-echo-end';
+import {RIM_ECHO_END_LAYOUT} from '../src/world/echo-rim-end-route';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {safeTrack,captureTrack,watchNetWrites,netRaw,netWrites,type TrackNative,type Stroke} from './fixtures/pamir-track-native';
@@ -13,10 +13,15 @@ type W=Window&{__game:Game};test.use({serviceWorkers:'block'});test.setTimeout(1
 const shot=(j:TrackNative,i:TestInfo,n:string)=>captureTrack(j,i,'238-'+n);
 async function read(page:Page){
  const b=await import('./fixtures/rim-echo-road-native').then(m=>m.echoRead(page));
- const extra=await page.evaluate(()=>{const p=(window as unknown as W).__game.scene as Play,a=p.ents.find(e=>e.constructor.name==='RimEchoEndTrial') as RimEchoEndTrial|undefined;
+ const extra=await page.evaluate(({END,control})=>{const p=(window as unknown as W).__game.scene as Play;
+  // The moving fighter is not fixed to the control's coordinate. Use the
+  // actual in-bundle getter that Play uses for native Hook events, and verify
+  // its unique authored control; the constructor name is minified in production.
+  const candidate=p.echoEndTrial,actors=p.def.ents?.filter(e=>e.type==='rimEchoEndTrial')??[];
+  const a=p.def.id===END&&actors.length===1&&actors[0]!.x===control[0]&&actors[0]!.y===control[1]&&candidate&&!candidate.dead?candidate:undefined;
   return {cd:p.attackCd,echoPattern:p.echoPattern,previewApproach:p.echoEndPreviewApproach,boss:!!p.bossActive,locked:p.lockedDoors,
    fight:a?{phase:a.phase,stage:a.stage,timer:a.timer,active:a.active,hp:a.hp,maxHp:a.maxHp,records:a.recordCount,index:a.replayIndex,hits:a.actualHits,contacts:a.replayContacts,apart:a.divergenceTicks,hook:a.hookWitness,cross:a.hookCrossed,earned:a.earned,claimed:a.claimed,cycles:a.completedCycles,x:a.cx/16,trace:a.samples.map(s=>[s.x,s.y,s.facing,s.slash!==null] as const)}:null};
- });return {...b,...extra};
+ },{END,control:RIM_ECHO_END_LAYOUT.control});return {...b,...extra};
 }
 type S=Awaited<ReturnType<typeof read>>;
 function control(j:TrackNative,h:Stroke=continuousTrackKeys(j)){

@@ -65,15 +65,73 @@ test('only the real public reading exposes the new tea stop and the legacy cache
 });
 
 
-test('Classic still counts only its original 28 cache zones', async () => {
-  vi.stubEnv('PAMIR_WORLD','classic');
+// The production rollback retained these exact 25 authored cache identities.
+// The old 169-room interim map shares every one of them and has only three more.
+const classicCaches = [
+  'secret:a_trail:23,9', 'secret:c_depot:25,4',
+  'secret:c_roof:38,12', 'secret:c_sewer:1,13',
+  'secret:c_tower:18,13', 'secret:h_tower:24,9',
+  'secret:k_exit:18,13', 'secret:k_root:31,13',
+  'secret:l_aqueduct:4,3', 'secret:l_cliffs:26,13',
+  'secret:l_reeds:13,13', 'secret:l_ruinsub:2,13',
+  'secret:p_road:1,13', 'secret:p_star:21,13',
+  'secret:p_wind:24,6', 'secret:r_court:6,13',
+  'secret:r_deep:3,12', 'secret:r_temple:3,8',
+  'secret:r_watch:1,4', 'secret:r_well:28,13',
+  'secret:t_oxbow:37,13', 'secret:v_eagle:21,13',
+  'secret:v_gorge:4,13', 'secret:v_ledge:28,13',
+  'secret:v_pass:21,13',
+];
+const retiredCaches = ['secret:c_laundry_walkways:1,1', 'secret:c_rating_ramp:1,1'];
+const historicMetro = 'secret:c_metro:56,7';
+
+test.each([
+  { mode: 'classic', world: 'classic95', rooms: 95, total: 25, archive: false },
+  { mode: 'archive169', world: 'archive169', rooms: 169, total: 28, archive: true },
+])('$world counts exactly its own original $total cache zones', async ({mode, world, rooms, total, archive}) => {
+  vi.stubEnv('PAMIR_WORLD',mode);
   vi.resetModules();
   try {
     const { expedition, atlas } = await import('../src/world/expedition-mode');
+    const { worldProfile } = await import('../src/world/world-selection');
+    const { allRooms, getRoom } = await import('../src/world/world');
+    const { parseRoom } = await import('../src/world/room');
     const { roomInfos } = await import('../src/ui/worldmap');
     const { secretsFound } = await import('../src/game/completion');
+    const { newSave: fresh, serialize, deserialize } = await import('../src/game/save');
+    expect(worldProfile).toBe(world);
     expect([expedition,atlas]).toEqual([false,false]);
-    expect([...roomInfos().values()].flatMap(info => info.secrets)).toHaveLength(28);
-    expect(secretsFound(newSave())).toEqual([0,28]);
+    expect(allRooms()).toHaveLength(rooms);
+    const expected = [...classicCaches, ...(archive ? [...retiredCaches,historicMetro] : [])].sort();
+    const mapped = [...roomInfos().values()].flatMap(info => info.secrets).sort();
+    const authored = allRooms().flatMap(room => parseRoom(room).ents.filter(e => e.type === 'secret')
+      .map(e => typeof e.key === 'string' && e.key ? e.key : `secret:${room.id}:${e.x},${e.y}`)).sort();
+    expect(expected).toHaveLength(total);
+    expect(new Set(mapped).size).toBe(total);
+    expect(mapped).toEqual(expected);
+    expect(authored).toEqual(expected);
+    expect(secretsFound(fresh())).toEqual([0,total]);
+
+    // Stable Classic ignores rewards from removed rooms, not historic coordinates
+    // inside rooms that survived the rollback. Preserve the previously earned Metro
+    // cache and the complete imported inventory, but never grant a new cache from flags.
+    expect(getRoom('c_metro')).toBeDefined();
+    for (const room of ['c_laundry_walkways','c_rating_ramp']) expect(!!getRoom(room)).toBe(archive);
+    const old = fresh();
+    old.flags = {'boss:serpent':1};
+    old.coins = 43;
+    expect(secretsFound(old)).toEqual([0,total]);
+    old.collected = [...retiredCaches];
+    const restored = deserialize(serialize(old));
+    expect(secretsFound(restored)).toEqual([archive ? 2 : 0,total]);
+    restored.collected.push(historicMetro);
+    expect(secretsFound(restored)).toEqual([archive ? 3 : 1,total]);
+    restored.collected.push(ROOTS_SECRET);
+    const restoredAgain = deserialize(serialize(restored));
+    expect(secretsFound(restoredAgain)).toEqual([archive ? 4 : 2,total]);
+    expect(restoredAgain.collected).toEqual([...retiredCaches,historicMetro,ROOTS_SECRET]);
+    expect(restoredAgain.flags).toEqual(old.flags);
+    expect(restoredAgain.coins).toBe(43);
+    expect(secretsFound({...fresh(), collected:expected})).toEqual([total,total]);
   } finally { vi.unstubAllEnvs();vi.resetModules(); }
 });

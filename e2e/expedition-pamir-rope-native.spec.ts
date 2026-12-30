@@ -1,3 +1,4 @@
+import {installPureObservers} from './fixtures/preview-source-observers';
 import {expect,test} from '@playwright/test';
 import type {AdjacentCells} from '../src/gfx/adjacent-cells';
 import type {Play} from '../src/game/play';
@@ -96,9 +97,9 @@ test('202: actual earned ordinary snow receipt immediately enables honest shortc
 });
 
 async function ropeVisual(page:import('@playwright/test').Page,to:string){
- return page.evaluate(async to=>{
+ await installPureObservers(page);return page.evaluate(async to=>{
   const g=(window as unknown as FannWindow).__game,p=g.scene as Play;
-  const modulePath='/src/game/entities/mech.ts',m=await import(/* @vite-ignore */ modulePath) as typeof import('../src/game/entities/mech');
+  const modulePath='/__pamir_e2e_pure_observers.js',m=await import(/* @vite-ignore */ modulePath) as typeof import('../src/game/entities/mech');
   const a=(p as unknown as {adjacent:AdjacentCells}).adjacent;
   const margin=a.margin(false,p.save.visited,f=>m.gateOpen(p,f),p.player.cx,p.player.cy);
   g.render(1);

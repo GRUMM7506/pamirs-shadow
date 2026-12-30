@@ -1,3 +1,4 @@
+import {installPureObservers} from './preview-source-observers';
 /** Recovered card 215 native browser controller. Only read observations + actual held input. */
 import {expect,type Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
@@ -16,9 +17,9 @@ export async function cacheBoot(page:Page,extra:Partial<SaveData>={}){
  const j=await bootRigger(page,{room:CACHE,saveId:CACHE,abilities:['wall','swim','double'],bosses:['serpent','dev','nahang','bronze','dark'],visited:[...OLD_VISITS,ROAD,CACHE],flags:{v_upper_lantern:1,'design:net':1,[PASS]:1,[RECEIPT]:1},...extra});await j.boot();return j;
 }
 export async function cacheRead(page:Page,render=false){
- const s=await trackTenRead(page,[],render),a=await page.evaluate(async()=>{const p=(window as unknown as W).__game.scene as Play,q=p.player,seam=p.ridgeCacheSeam;
+ await installPureObservers(page);const s=await trackTenRead(page,[],render),a=await page.evaluate(async()=>{const p=(window as unknown as W).__game.scene as Play,q=p.player,seam=p.ridgeCacheSeam;
  const c=p.ents.find(e=>'entered'in e&&'earned'in e) as RimRidgeCacheClaim|undefined;
- const wp='/src/world/world.ts',mp='/src/ui/worldmap.ts';const [w,m]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];const room=w.getRoom('rim_ridge_cache');
+ const wp='/__pamir_e2e_pure_observers.js',mp='/__pamir_e2e_pure_observers.js';const [w,m]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];const room=w.getRoom('rim_ridge_cache');
  return {seam:seam?{gripTicks:seam.gripTicks,launchTicks:seam.launchTicks,gateReady:seam.gateReady,canCross:seam.canCross(p)}:null,claim:c?{entered:c.entered,earned:c.earned}:null,mapKnown:room?m.known(p,room):null,secret:room?.secret===true,
   hiddenEdge:m.roomInfos().get('rim_ridge_road')?.hidden.some(h=>h.to==='rim_ridge_cache'&&h.key==='pass:rim_ridge_cache|rim_ridge_road@x6,-416.5'),ordinaryEdge:m.roomInfos().get('rim_ridge_road')?.doors.some(h=>h.to==='rim_ridge_cache'),body:{left:q.x/16,right:(q.x+q.body.w)/16,top:q.y/16,bottom:q.bottom/16},hasWall:p.has('wall')};});return {...s,...a};
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import {T} from '../src/engine/tilemap';
 import type { Loop } from '../src/engine/loop';
 import type { Game } from '../src/game/game';
 import type { Play } from '../src/game/play';
@@ -216,10 +217,17 @@ test('Черпак: три настоящие посадки до верхнег
   const third=await j.read();
   expect(third.y).toBe(third.lifts.find(e=>e.x===38)?.y);
   await j.snap(info,'bucket-upper-platform-below-shaft');
+  // Chain was subsequently authored in the real map. Its dry lower inset
+  // is not a stone wall anymore, and is not the upper three-bucket route.
+  // Require the exact authored footprint, actual aperture and intact caps.
   expect(await page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return [Array.from({length:4},(_,i)=>p.map.get(13+i,0)),Array.from({length:5},(_,i)=>p.map.get(60,108+i))];
-  })).toEqual([[0,0,0,0],[1,1,1,1,1]]);
+    return {shape:p.def.footprint?.join('/'),upper:Array.from({length:4},(_,i)=>p.map.get(13+i,0)),
+      chain:Array.from({length:5},(_,i)=>p.map.get(60,108+i)),
+      caps:[p.map.get(60,107),p.map.get(60,113)],
+      authoredChain:Array.from({length:7},(_,i)=>p.def.rows[107+i]![60]).join('')};
+  })).toEqual({shape:'110/010/010/010/011/001/001',upper:Array(4).fill(T.EMPTY),chain:Array(5).fill(T.EMPTY),
+    caps:[T.SOLID,T.SOLID],authoredChain:'#.....#'});
   expect(await j.preview()).not.toBe('k_chain');
   expect((await j.read()).visited).not.toContain('k_chain');
   await liftWhen(j,38,y=>y>=50.94);

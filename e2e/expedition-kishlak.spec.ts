@@ -4,7 +4,7 @@ import type { SavePoint, Sign } from '../src/game/entities/items';
 import type { Npc } from '../src/game/entities/npcs';
 import type { Game } from '../src/game/game';
 import type { Play } from '../src/game/play';
-import type { SaveData } from '../src/game/save';
+import { newSave, type SaveData } from '../src/game/save';
 import type { DialogModal } from '../src/ui/dialog';
 import type { ShopModal } from '../src/ui/shop';
 import type { Title } from '../src/ui/title';
@@ -14,13 +14,32 @@ type BrowserGame = Window & { __game: Game; __loop: Loop };
 const camp = 'v_camp';
 const village = 'p_kishlak';
 const purse = 'coins:p_kishlak:stone-sill';
+const slot0='expedition4:pamir_shadow_slot_0',last='expedition4:pamir_shadow_last';
 const postCaves = ['serpent', 'dev', 'nahang', 'bronze', 'dark'] as const;
 
 async function journey(page: Page, options: {
-  open?: boolean; reverse?: boolean; bosses?: readonly string[]; extraAbilities?: string[];
+  open?: boolean; reverse?: boolean; bosses?: readonly string[]; extraAbilities?: string[]; persistent?: boolean;
 } = {}) {
-  const { open = true, reverse = false, bosses = [], extraAbilities = [] } = options;
-  await page.goto('/?world=expedition&room=v_camp&ab=' + ['dash', 'pogo', ...extraAbilities].join(','));
+  const { open = true, reverse = false, bosses = [], extraAbilities = [], persistent = false } = options;
+  if (persistent) {
+    // A historical, isolated test fixture at the real Camp samovar. Resume from
+    // Title; never turn a disposable preview into a durable slot behind its back.
+    const save: SaveData = {...newSave(),room:camp,saveId:camp,visited:['c_roof',camp],
+      abilities:['dash','pogo',...extraAbilities as SaveData['abilities']],
+      bosses:[...bosses],flags:{...Object.fromEntries(bosses.map(b=>['boss:'+b,1])),
+        v_river_sluice:1,v_cliff_braced:1,v_river_crossing:open?1:0}};
+    await page.addInitScript(({slot0,last,raw})=>{
+      if(sessionStorage.getItem('kishlak-test-initial-fixture'))return;
+      if(localStorage.getItem(slot0)!==null)throw Error('Unexpected preexisting ordinary save');
+      localStorage.setItem(slot0,raw);localStorage.setItem(last,'0');
+      sessionStorage.setItem('kishlak-test-initial-fixture','1');
+    },{slot0,last,raw:JSON.stringify(save)});
+    await titleContinue(page,camp);
+    expect(await page.evaluate(()=>{const p=(window as unknown as BrowserGame).__game.scene as Play;
+      return {slot:p.slot,preview:p.disposablePreview,room:p.def.id};})).toEqual({slot:0,preview:false,room:camp});
+  } else {
+    await page.goto('/?world=expedition&room=v_camp&ab=' + ['dash', 'pogo', ...extraAbilities].join(','));
+  }
   await page.waitForFunction(() => !!(window as unknown as BrowserGame).__loop);
   await page.evaluate(({ open, reverse, bosses }) => {
     const w = window as unknown as BrowserGame;
@@ -133,7 +152,7 @@ async function journey(page: Page, options: {
 async function titleContinue(page: Page, expectedRoom: string) {
   await page.goto('/?world=expedition');
   await page.waitForFunction(() => !!(window as unknown as BrowserGame).__loop);
-  await page.evaluate(() => (window as unknown as BrowserGame).__loop.stop());
+  await page.evaluate(() => {const w=window as unknown as BrowserGame;w.__loop.stop();for(let i=0;i<20;i++)w.__game.update();});
   // Real confirmation at the title, not a new Play loaded at the checkpoint.
   expect(await page.evaluate(() => ((window as unknown as BrowserGame).__game.scene as Title).mainItems()[0])).toBe('Продолжить');
   const press = async (key: string) => {
@@ -152,7 +171,7 @@ async function titleContinue(page: Page, expectedRoom: string) {
   await page.waitForFunction(room => {
     const g = (window as unknown as BrowserGame).__game;
     g.update();
-    return (g.scene as Play).def?.id === room;
+    return !g.fading && (g.scene as Play).def?.id === room;
   }, expectedRoom);
 }
 
@@ -170,7 +189,9 @@ test('Мургаб: настил открывает оба шва, ночлег 
     }
   }
 
-  const j = await journey(page);
+  // The two closed-seam previews may not create or overwrite an ordinary save.
+  expect(await page.evaluate(k=>localStorage.getItem(k),slot0)).toBeNull();
+  const j = await journey(page,{persistent:true});
   const before = await j.tick();
   expect(before.signs.join(' ')).toContain('Тропа сухая');
   expect(before.signs.join(' ')).not.toContain('закрепишь настил');
@@ -200,6 +221,9 @@ test('Мургаб: настил открывает оба шва, ночлег 
   const rest = await j.interact();
   expect(rest.saveRoom).toBe(village);
   expect(rest.saveId).toBe(village);
+  const durableRest=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)!),slot0);
+  expect(durableRest).toMatchObject({room:village,saveId:village,abilities:['dash','pogo'],
+    flags:{v_river_crossing:1,'talk:expedition:kishlakEarly':1}});
   await j.keys(['Escape'], 1, 6);
   const returned = await j.returnToCamp();
   expect(returned.collected).not.toContain(purse);
@@ -214,7 +238,11 @@ test('Мургаб: настил открывает оба шва, ночлег 
   expect(respawn.grounded).toBe(true);
   expect(respawn.y).toBe(rest.y);
 
-  await page.evaluate(() => localStorage.setItem('expedition4:pamir_shadow_last', '0'));
+  expect(await page.evaluate(k=>localStorage.getItem(k),last)).toBe('0');
+  const savedBeforeReload=await page.evaluate(k=>localStorage.getItem(k),slot0);
+  expect(savedBeforeReload).not.toBeNull();
+  expect(JSON.parse(savedBeforeReload!)).toMatchObject({room:village,saveId:village,
+    flags:{v_river_crossing:1,'talk:expedition:kishlakEarly':1}});
   await titleContinue(page, village);
   const loaded = await j.tick(30);
   expect(loaded.hp).toBe(5);
@@ -223,6 +251,7 @@ test('Мургаб: настил открывает оба шва, ночлег 
   expect(loaded.flags.v_river_crossing).toBe(1);
   expect(loaded.npcs.map((npc) => npc.id)).not.toContain('rafik');
   expect(loaded.flags['talk:expedition:kishlakEarly']).toBe(1);
+  expect(await page.evaluate(k=>localStorage.getItem(k),slot0)).toBe(savedBeforeReload);
   await j.picture(info, 'loaded-by-samovar');
   await j.returnToCamp();
 });

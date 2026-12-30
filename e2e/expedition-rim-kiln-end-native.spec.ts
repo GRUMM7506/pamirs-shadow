@@ -1,3 +1,4 @@
+import {readGearTap,readLiveTeaModal,tapTrustedGear} from './fixtures/live-tea-gear';
 import {expect,test,type Page} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
@@ -44,16 +45,16 @@ test('220 trusted rotated touch actual simultaneous mirror and supported claim, 
  }finally{await c.close();}
 });
 async function tapUi(page:Page,j:TrackNative,x:number,y:number){
- const v=await page.evaluate(()=>(window as unknown as {__view():{w:number;h:number;ox:number;oy:number;rot:boolean}}).__view());
- const vp=page.viewportSize()!,k=Math.min((v.rot?vp.height:vp.width)/480,(v.rot?vp.width:vp.height)/270),
-  u=(x+v.ox-v.w/2)*k,w=(y+v.oy-v.h/2)*k;
- const taps=await page.evaluate(async({x,y,ox,oy})=>{const g=(window as unknown as W).__game;g.render(1);g.render(1);const path='/src/ui/taps.ts',m=await import(/* @vite-ignore */path) as typeof import('../src/ui/taps');const hit=m.hitTap(x+ox,y+oy);return {hitY:hit?.ay,selected:m.tapItems().filter(t=>t.sel).map(t=>t.ay)};},{x,y,ox:v.ox,oy:v.oy});console.log('Actual render tap hit',taps);expect(taps.hitY).toBe((x>240?8:0)+Math.floor((y-35)/22));await page.touchscreen.tap(vp.width/2+(v.rot?-w:u),vp.height/2+(v.rot?u:w));await j.drive([],80);
+ const taps=await readGearTap(page,x,y,16);console.log('Actual render tap hit',taps.hitY,taps.selected);
+ expect(taps.rows).toHaveLength(16);expect(taps.hitY).toBe((x>240?8:0)+Math.floor((y-35)/22));
+ await tapTrustedGear(page,taps);await j.drive([],80);
 }
 async function gear(j:TrackNative,h:Stroke){
  await sixFine(j,80.5,11,h);await h([],3);await h([U],1);await h([],15);
  console.log('actual old samovar state',JSON.stringify(await kilnRead(j.page)));
- await j.page.waitForFunction(()=>(window as unknown as W).__game.scene instanceof Object&&((window as unknown as W).__game.scene as Play).modal?.constructor.name==='ChaykhanaMenu',null,{timeout:10000});await h([],12);
- await h(['Enter'],1);await h([],3);await j.page.waitForFunction(()=>((window as unknown as W).__game.scene as Play).modal?.constructor.name==='AmuletView',null,{timeout:10000});await h([],3);
+ await expect.poll(()=>readLiveTeaModal(j.page),{timeout:10000}).toMatchObject({name:'ChaykhanaMenu',sitting:true,seated:true,saveId:'l_cave'});await h([],12);
+ await h(['Enter'],1);await h([],3);
+ await expect.poll(()=>readLiveTeaModal(j.page),{timeout:10000}).toMatchObject({name:'AmuletView',seated:true,saveId:'l_cave'});await h([],3);
 }
 async function standTea(j:TrackNative,h:Stroke){
  await h([],3);await h(['Escape'],1);await h([],4);await h(['Escape'],1);await h([],4);expect((await kilnRead(j.page)).modalName).toBeNull();

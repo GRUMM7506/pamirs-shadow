@@ -328,7 +328,7 @@ export const QUEST_TALKS: Record<string, QuestTalk[]> = {
     ]),
     {
       id: 'q_float',
-      when: 'talk:f1 & quest:float=none & !item:float',
+      when: '(talk:f1 | talk:f3) & quest:float=none & !item:float',
       lines: [
         ['baliqchi', 'Беда. Щука утащила поплавок. Счастливый. Дедов.'],
         ['baliqchi', 'Щуки тут озёрные: нагуляется — и домой, в Камыши на Искандеркуле. На дно, под корягу. У них там, считай, сервант.'],

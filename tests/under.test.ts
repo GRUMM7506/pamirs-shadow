@@ -1,32 +1,54 @@
 /** Изнанка: её нет в счёте и в разговорах — о ней узнают, только провалившись. */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { BOSS_IDS, completion, HIDDEN_BOSSES, HIDDEN_ZONES, OPTIONAL_BOSSES, roomsSeen } from '../src/game/completion';
-import { NPCS } from '../src/game/lore';
-import { newSave } from '../src/game/save';
-import { SHARIF } from '../src/world/rooms/sharif';
-import { NEWS } from '../src/ui/news';
-import { allRooms } from '../src/world/world';
-import { ZONE_ORDER } from '../src/world/zones';
+// Run the original secrecy and completion contract against each real Classic registry.
+async function profile(mode: string) {
+  vi.stubEnv('PAMIR_WORLD', mode);
+  vi.resetModules();
+  return {
+    ...(await import('../src/world/world-selection')),
+    ...(await import('../src/game/completion')),
+    ...(await import('../src/game/lore')),
+    ...(await import('../src/game/save')),
+    ...(await import('../src/ui/news')),
+    ...(await import('../src/world/world')),
+    ...(await import('../src/world/zones')),
+    ...(await import('../src/world/rooms/sharif')),
+  };
+}
 
-describe('изнанка', () => {
-  const hidden = allRooms().filter((r) => HIDDEN_ZONES.includes(r.zone));
+describe.each([
+  { mode: 'classic', world: 'classic95', total: 95, counted: 92, hasPilots: false },
+  { mode: 'archive169', world: 'archive169', total: 169, counted: 162, hasPilots: true },
+])('изнанка • $world', ({ mode, world, total, counted, hasPilots }) => {
+  let actual: Awaited<ReturnType<typeof profile>>;
+  beforeAll(async () => { actual = await profile(mode); });
+  afterAll(() => { vi.unstubAllEnvs(); vi.resetModules(); });
+
   it('скрытая зона не стоит в ряду зон и не входит в «все комнаты»', () => {
+    const {worldProfile, allRooms, HIDDEN_ZONES, ZONE_ORDER, newSave, roomsSeen, completion, SHARIF} = actual;
+    expect(worldProfile).toBe(world);
+    expect(allRooms()).toHaveLength(total);
+    const hidden = allRooms().filter((r) => HIDDEN_ZONES.includes(r.zone));
+    const pilots = SHARIF.map(r => r.id).sort();
+    expect(pilots).toEqual(['k_resonance_01', 'k_sharif_arch', 'k_sharif_shop', 'k_sill_01']);
+    expect(allRooms().filter(r => pilots.includes(r.id)).map(r => r.id).sort()).toEqual(hasPilots ? pilots : []);
     expect(hidden.length).toBe(3);
     for (const z of HIDDEN_ZONES) expect(ZONE_ORDER as readonly string[]).not.toContain(z);
     const s = newSave();
     s.visited = allRooms()
       .filter((r) => !HIDDEN_ZONES.includes(r.zone))
       .map((r) => r.id);
-    // пилотные комнаты Шарифа тоже вне счёта (см. completion.ts)
-    const counted = allRooms().length - hidden.length - SHARIF.length;
+    // The four Sharif pilots are excluded only in the interim registry that contains them.
     expect(roomsSeen(s)).toEqual([counted, counted]);
     const base = completion(s);
     s.visited.push(...hidden.map((r) => r.id));
+    if (!hasPilots) s.visited.push(...pilots); // Imported interim history cannot inflate Classic95.
     expect(roomsSeen(s)[0]).toBe(counted);
     expect(completion(s)).toBe(base);
   });
   it('тот, кто там стоит, не нужен ни для песни, ни для процентов', () => {
+    const {HIDDEN_BOSSES, BOSS_IDS, OPTIONAL_BOSSES, newSave, completion} = actual;
     for (const b of HIDDEN_BOSSES) {
       expect(BOSS_IDS as readonly string[]).not.toContain(b);
       expect(OPTIONAL_BOSSES as readonly string[]).not.toContain(b);
@@ -37,6 +59,7 @@ describe('изнанка', () => {
     expect(completion(s)).toBe(base);
   });
   it('о нём никто не говорит: ни жители, ни новости, ни открытые достижения', () => {
+    const {NPCS, NEWS, allRooms, HIDDEN_ZONES} = actual;
     const said: string[] = [];
     for (const n of Object.values(NPCS)) for (const t of n.talks) said.push(JSON.stringify(t));
     for (const n of NEWS) said.push(n.title, ...n.lines);
@@ -47,6 +70,7 @@ describe('изнанка', () => {
     for (const word of ['тигран', 'изнанк']) expect(text).not.toContain(word);
   });
   it('«Что нового» не намекает: ни места, ни того, кто там, ни его приёмов', () => {
+    const {NEWS} = actual;
     const text = NEWS.flatMap((n) => [n.title, ...n.lines])
       .join('\n')
       .toLowerCase();

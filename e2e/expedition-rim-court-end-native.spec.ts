@@ -1,3 +1,4 @@
+import {readGearTap,readLiveTeaModal,tapTrustedGear} from './fixtures/live-tea-gear';
 import {expect,test,type TestInfo} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
@@ -46,13 +47,18 @@ test('229 disposable actual old Road route, released native Hook and reflected l
 const alphabet:Record<number,{char:string;w:number}>={};let atlasWidth=8;for(const char of new Set(GLYPH_CHARS())){const g=glyphDef(char)!;alphabet[atlasWidth-8]={char,w:g.w};atlasWidth+=g.w+1;}
 async function actualWords(j:TrackNative){return j.page.evaluate(({glyphs,width,height})=>{const g=(window as unknown as W).__game,ctx=g.ctx,old=ctx.drawImage;const words:string[]=[];let run:{image:CanvasImageSource;y:number;next:number;index:number}|null=null;
  ctx.drawImage=new Proxy(old,{apply(draw,context,args){const [image,sx,sy,sw,sh,x,y,dw,dh]=args,c=glyphs[Number(sx)],font=image as {width?:number;height?:number};if(args.length===9&&font.width===width&&font.height===height&&sy===0&&sh===height&&c&&c.w===sw&&Math.abs(Number(dw)/Number(sw)-Number(dh)/height)<1e-6){const scale=Number(dh)/height,gap=run?Number(x)-run.next:-1;if(run&&run.image===image&&run.y===y&&(Math.abs(gap)<1e-5||Math.abs(gap-3*scale)<1e-5)){words[run.index]=words[run.index]!+(Math.abs(gap)>1e-5?' ':'')+c.char;run.next=Number(x)+(c.w+1)*scale;}else{words.push(c.char);run={image,y,next:Number(x)+(c.w+1)*scale,index:words.length-1};}}else run=null;return Reflect.apply(draw,context,args);}});try{g.render(1);}finally{ctx.drawImage=old;}return [...new Set(words)];},{glyphs:alphabet,width:atlasWidth,height:GLYPH_H});}
-async function language(j:TrackNative,lang:'ru'|'tg'|'en'){await j.page.evaluate(async(lang)=>{const path='/src/ui/i18n.ts';const m=await import(/* @vite-ignore */path) as typeof import('../src/ui/i18n');m.setLang(lang);(window as unknown as W).__game.settings.lang=lang;},lang);}
+async function language(j:TrackNative,lang:'ru'|'tg'|'en'){await j.page.evaluate(async(lang)=>{const g=(window as unknown as W).__game;g.settings.lang=lang;g.saveSettings();},lang);}
 async function tapUi(j:TrackNative,x:number,y:number){
- const page=j.page,v=await page.evaluate(()=>(window as unknown as {__view():{w:number;h:number;ox:number;oy:number;rot:boolean}}).__view()),vp=page.viewportSize()!,k=Math.min((v.rot?vp.height:vp.width)/480,(v.rot?vp.width:vp.height)/270),u=(x+v.ox-v.w/2)*k,w=(y+v.oy-v.h/2)*k;
- const hit=await page.evaluate(async({x,y,ox,oy})=>{const g=(window as unknown as W).__game;g.render(1);g.render(1);const path='/src/ui/taps.ts',m=await import(/* @vite-ignore */path) as typeof import('../src/ui/taps');const hit=m.hitTap(x+ox,y+oy);return {hitY:hit?.ay??null,rows:m.tapItems().filter(t=>t.ax===0).map(t=>[t.y0,t.y1,t.ay])};},{x,y,ox:v.ox,oy:v.oy});
- expect(hit.rows).toHaveLength(17);expect(hit.hitY).toBe(y>=195?null:9+Math.floor((y-35)/20));await page.touchscreen.tap(vp.width/2+(v.rot?-w:u),vp.height/2+(v.rot?u:w));await j.drive([],80);
+ const page=j.page,hit=await readGearTap(page,x,y,17);
+ expect(hit.rows).toHaveLength(17);expect(hit.hitY).toBe(y>=195?null:9+Math.floor((y-35)/20));
+ await tapTrustedGear(page,hit);await j.drive([],80);
 }
-async function gear(j:TrackNative,h:Stroke){await windFine(j,h,80.5,11);await h([],3);await h([U],1);await h([],15);await j.page.waitForFunction(()=>((window as unknown as W).__game.scene as Play).modal?.constructor.name==='ChaykhanaMenu');await h([],12);await h(['Enter'],1);await h([],3);await j.page.waitForFunction(()=>((window as unknown as W).__game.scene as Play).modal?.constructor.name==='AmuletView');}
+async function gear(j:TrackNative,h:Stroke){
+ await windFine(j,h,80.5,11);await h([],3);await h([U],1);await h([],15);
+ await expect.poll(()=>readLiveTeaModal(j.page),{timeout:30_000}).toMatchObject({name:'ChaykhanaMenu',sitting:true,seated:true,saveId:'l_cave'});
+ await h([],12);await h(['Enter'],1);await h([],3);
+ await expect.poll(()=>readLiveTeaModal(j.page),{timeout:30_000}).toMatchObject({name:'AmuletView',seated:true,saveId:'l_cave'});
+}
 test('229 actual old samovar all seventeen owned rows, trusted adjacent boundary taps under full slot budget, accurate Copper Glint RU/TG/EN in real gear screen',async({browser,baseURL},info)=>{
  const c=await browser.newContext({baseURL,viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block'});try{const page=await c.newPage();await auditTouches(page);const all=amuletCatalog(true).map(a=>a.id);expect(all).toHaveLength(17);const j=await bootRigger(page,{room:'l_cave',saveId:'l_cave',abilities:['light'],visited:['l_cave'],amulets:all,equipped:[],slotsMax:1});await j.boot();const h=continuousTrackKeys(j);await gear(j,h);expect(await endRead(page)).toMatchObject({room:'l_cave',owned:all,equipped:[],slots:1,modalName:'AmuletView'});
  await tapUi(j,350,135.5);expect(await endRead(page)).toMatchObject({modalSel:14,equipped:['quiet_water']});await tapUi(j,350,154.5);expect((await endRead(page)).equipped).toEqual([]);await tapUi(j,350,155.5);expect(await endRead(page)).toMatchObject({modalSel:15,equipped:['warm_clay']});await tapUi(j,350,175.5);expect(await endRead(page)).toMatchObject({modalSel:16,equipped:['warm_clay']});await tapUi(j,350,174.5);expect((await endRead(page)).equipped).toEqual([]);await tapUi(j,350,194.5);expect(await endRead(page)).toMatchObject({modalSel:16,equipped:[CHARM]});await tapUi(j,350,195.5);expect((await endRead(page)).equipped).toEqual([CHARM]);
@@ -62,7 +68,7 @@ test('229 actual old samovar all seventeen owned rows, trusted adjacent boundary
  }finally{await c.close();}
 });
 /** Observe only real CoinCache draws from the live authored scene. No fabricated entity or camera. */
-async function cacheInk(j:TrackNative){return j.page.evaluate(async()=>{const g=(window as unknown as W).__game,p=g.scene as Play,path='/src/game/entities/items.ts',m=await import(/* @vite-ignore */path) as typeof import('../src/game/entities/items'),proto=m.CoinCache.prototype,original=proto.render;const rows:{key:string;glints:number;x:number;y:number}[]=[];
+async function cacheInk(j:TrackNative){return j.page.evaluate(async()=>{const g=(window as unknown as W).__game,p=g.scene as Play;const live=p.ents.find(e=>'purse'in e&&'amount'in e&&'key'in e) as import('../src/game/entities/items').CoinCache|undefined;if(!live){g.render(1);return {room:p.def.id,rows:[],viewCleared:p.copperDrawView===null};}const proto=Object.getPrototypeOf(live) as import('../src/game/entities/items').CoinCache,original=proto.render;const rows:{key:string;glints:number;x:number;y:number}[]=[];
  proto.render=function(c,host,x,y){const old=c.fillRect;let glints=0;c.fillRect=new Proxy(old,{apply(fn,ctx,args){if(c.fillStyle==='#e8ad72'||c.fillStyle==='#d49863')glints++;return Reflect.apply(fn,ctx,args);}});try{original.call(this,c,host,x,y);}finally{c.fillRect=old;}rows.push({key:this.key,glints,x:this.cx/16,y:this.cy/16});};
  try{g.render(1);}finally{proto.render=original;}return {room:p.def.id,rows,viewCleared:p.copperDrawView===null};});}
 test('229 actual same-room visible Roof cache has two local clasp glints only when truly owned/equipped and close; no hint through masonry or distant cache, no reveal or save mutation',async({page},info)=>{

@@ -25,32 +25,77 @@ test('Повтор из меню не записывает слот и не вы
   expect(result).toEqual(['Prologue', true, true]);
 });
 test('Новая игра, пропуск касанием и продолжение', async ({ page }) => {
-  await page.goto('/?hd=1');
-  await page.waitForFunction(() => (window as unknown as Win).__game?.scene?.id === 'Title');
-  await page.evaluate(() => {
-    const g = (window as unknown as Win).__game;
-    const title = g.scene as Title;
-    g.settings.keysAsked = true;
-    title.slotSel = 0;
-    title.slotPick('Новая игра');
+  // Bare localhost deliberately means restored Classic95, whose New Game does
+  // not run the Expedition film. Test the full 4.0 contract in its own world.
+  const slot = 'expedition4:pamir_shadow_slot_0';
+  await page.addInitScript(() => {
+    const key = 'expedition4:pamir_shadow_settings';
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, JSON.stringify({ keysAsked: true, fullscreen: false }));
   });
-  await page.keyboard.press('Enter');
-  await page.waitForFunction(() => (window as unknown as Win).__game.scene?.id === 'Prologue');
-  await page.waitForFunction(() => !(window as unknown as Win).__game.fading);
-  const box = (await page.locator('#game').boundingBox())!;
-  await page.touchscreen.tap(box.x + box.width * 0.89, box.y + box.height * 0.95);
-  await page.waitForFunction(() => (window as unknown as Win).__game.scene?.id === 'Play');
-  expect(
+  const press = async (key: string) => {
+    await page.keyboard.down(key);
+    await page.evaluate(() => (window as unknown as Win).__game.update());
+    await page.keyboard.up(key);
+    await page.evaluate(() => (window as unknown as Win).__game.update());
+  };
+  const titlePage = () => page.evaluate(() => ((window as unknown as Win).__game.scene as Title).page);
+  const selectedMain = () => page.evaluate(() => {
+    const t = (window as unknown as Win).__game.scene as Title;
+    return t.mainItems()[t.sel];
+  });
+  const stopAtTitle = async () => {
+    await page.waitForFunction(() => (window as unknown as Win).__game?.scene?.id === 'Title');
     await page.evaluate(() => {
-      const p = (window as unknown as Win).__game.scene as Play;
-      return [p.def.id, p.player.cx, p.player.bottom, p.has('light')];
-    }),
-  ).toEqual(['c_roof', 56, 208, false]);
+      const { __game: g, __loop: loop } = window as unknown as Win;
+      loop.stop();
+      for (let i = 0; i < 30; i++) g.update();
+      g.render(1);
+    });
+    expect(await titlePage()).toBe('press');
+    await press('Enter');
+    expect(await titlePage()).toBe('main');
+  };
+  await page.goto('/?world=expedition&hd=1');
+  await stopAtTitle();
+  expect(await selectedMain()).toBe('Играть');
+  await press('Enter');
+  expect(await titlePage()).toBe('slots');
+  await press('Enter');
+  expect(await titlePage()).toBe('slot');
+  expect(await page.evaluate(() => {
+    const t = (window as unknown as Win).__game.scene as Title;
+    return [t.slotSel, t.slotItems()[t.slotMenuSel]];
+  })).toEqual([0, 'Новая игра']);
+  await press('Enter');
+  expect(await titlePage()).toBe('diff');
+  await press('Enter');
+  expect(await page.evaluate(() => {
+    const g = (window as unknown as Win).__game;
+    for (let i = 0; i < 120 && (g.scene?.id !== 'Prologue' || g.fading); i++) g.update();
+    g.render(1); g.render(1);
+    return [g.scene?.id, g.fading];
+  })).toEqual(['Prologue', false]);
+  const box = (await page.locator('#game').boundingBox())!;
+  await page.touchscreen.tap(box.x + box.width * .88, box.y + box.height * .92);
+  expect(await page.evaluate(() => {
+    const g = (window as unknown as Win).__game;
+    for (let i = 0; i < 120 && (g.scene?.id !== 'Play' || g.fading); i++) g.update();
+    const p = g.scene as Play;
+    return [p.id, p.def.id, p.player.cx, p.player.bottom, p.save.abilities, p.slot];
+  })).toEqual(['Play', 'c_roof', 568, 384, [], 0]);
+  const saved = await page.evaluate(key => localStorage.getItem(key), slot);
+  expect(saved).not.toBeNull();
   await page.reload();
-  await page.waitForFunction(() => (window as unknown as Win).__game?.scene?.id === 'Title');
-  await page.evaluate(() => ((window as unknown as Win).__game.scene as Title).mainPick('Продолжить'));
-  await page.waitForFunction(() => (window as unknown as Win).__game.scene?.id !== 'Title');
-  expect(await page.evaluate(() => (window as unknown as Win).__game.scene?.id)).toBe('Play');
+  await stopAtTitle();
+  expect(await selectedMain()).toBe('Продолжить');
+  await press('Enter');
+  expect(await page.evaluate(() => {
+    const g = (window as unknown as Win).__game;
+    for (let i = 0; i < 120 && (g.scene?.id !== 'Play' || g.fading); i++) g.update();
+    const p = g.scene as Play;
+    return [p.id, p.def.id, p.save.abilities, p.slot];
+  })).toEqual(['Play', 'c_roof', [], 0]);
+  expect(await page.evaluate(key => localStorage.getItem(key), slot)).toBe(saved);
 });
 test.use({ hasTouch: true });
 

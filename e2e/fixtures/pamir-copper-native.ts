@@ -1,3 +1,4 @@
+import {installPureObservers} from './preview-source-observers';
 /** Card209: lawful old starts, real native input and read-only local trial witnesses. */
 import {expect,type Page} from '@playwright/test';
 import type {Play} from '../../src/game/play';
@@ -21,8 +22,8 @@ export async function copperBoot(page:Page,room=SHUTTER,extra:Partial<SaveData>=
 }
 export async function copperState(page:Page){
  const s=await trackTenRead(page);
- const e=await page.evaluate(async()=>{const p=(window as unknown as W).__game.scene as Play,q=p.player;
-  const wp='/src/world/world.ts',mp='/src/ui/worldmap.ts';const [w,m]=await Promise.all([import(/* @vite-ignore */ wp),import(/* @vite-ignore */ mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];
+ await installPureObservers(page);const e=await page.evaluate(async()=>{const p=(window as unknown as W).__game.scene as Play,q=p.player;
+  const wp='/__pamir_e2e_pure_observers.js',mp='/__pamir_e2e_pure_observers.js';const [w,m]=await Promise.all([import(/* @vite-ignore */ wp),import(/* @vite-ignore */ mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];
   const room=w.getRoom('p_copper'),a=p.ents.find(e=>'hookWind'in e&&'launchWitness'in e) as PamirCopperTrial|undefined;
   return {actor:a?{phase:a.phase,launchWitness:a.launchWitness,hookWitness:a.hookWitness,popWitness:a.popWitness,landingWitness:a.landingWitness,hookWind:a.hookWind,earned:a.earned,reverse:a.getReverse(p)}:null,phaseTick:(p.time*.02)%(2*Math.PI)/.02,secret:p.def.secret===true,mapKnown:room?m.known(p,room):null,mapRoomSecret:room?.secret===true,star:p.perk('starjump'),frescoes:[...p.save.frescoes],hasHook:p.has('hook'),nativeGround:q.onGround&&q.body.vy>=0};});return {...s,...e};
 }

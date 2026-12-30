@@ -1,7 +1,7 @@
 import {expect,test} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
-import type {AmuletView} from '../src/ui/amuletsview';
+import {readLiveTeaModal} from './fixtures/live-tea-gear';
 import {auditTouches,type FannWindow} from './fann-input';
 import {captureTrack,netRaw,netWrites,watchNetWrites,safeTrack} from './fixtures/pamir-track-native';
 import {snowSlot} from './fixtures/pamir-track-ten-native';
@@ -25,9 +25,9 @@ test('217: ordinary old Cave samovar opens real amulet menu, equip and remove Qu
  const j=await oldChime(page,{room:'l_cave',saveId:'l_cave',visited:['l_cave',...birdHistory,CHIME,ROAD,END],flags:root.flags,amulets:[QUIET],equipped:[],slotsMax:2}),h=mirrorKeys(j);
  // This is an independently imported acquired amulet, not a claim journey.
  expect(await livePayoff(page)).toMatchObject({room:'l_cave',quiet:false,amulets:[QUIET],equipped:[]});await payoffFine(j,h,80.5,11);await pressUp(j,h);
- const menu=()=>page.evaluate(()=>{const p=(window as unknown as W).__game.scene as Play,m=p.modal as (AmuletView&{sp?:{sitting:boolean;saveId:string}})|null;return {name:m?.constructor.name??null,sitting:m?.sp?.sitting??false,saveId:p.save.saveId,sel:m?.sel,slots:p.save.slotsMax,quiet:p.quietWaterAir,equipped:[...p.save.equipped],owned:[...p.save.amulets]};});
- await page.waitForFunction(()=>((window as unknown as W).__game.scene as Play).modal?.constructor.name==='ChaykhanaMenu');await h([],12);expect(await menu()).toMatchObject({name:'ChaykhanaMenu',sitting:true,saveId:'l_cave'});
- await h(['Enter'],1);await h([],3);await page.waitForFunction(()=>((window as unknown as W).__game.scene as Play).modal?.constructor.name==='AmuletView');await h([],3);
+ const menu=()=>readLiveTeaModal(page);
+ await expect.poll(menu,{timeout:30_000}).toMatchObject({name:'ChaykhanaMenu',sitting:true,seated:true,saveId:'l_cave'});await h([],12);expect(await menu()).toMatchObject({name:'ChaykhanaMenu',sitting:true,saveId:'l_cave'});
+ await h(['Enter'],1);await h([],3);await expect.poll(menu,{timeout:30_000}).toMatchObject({name:'AmuletView',seated:true,saveId:'l_cave'});await h([],3);
  expect(await menu()).toMatchObject({name:'AmuletView',sel:0,slots:2,quiet:false,owned:[QUIET],equipped:[]});await captureTrack(j,info,'217-actual-old-samovar-quiet-water-unequipped');
  await h(['Enter'],1);await h([],3);expect(await menu()).toMatchObject({quiet:true,equipped:[QUIET],slots:2});await captureTrack(j,info,'217-actual-old-samovar-equipped');
  await h(['Enter'],1);await h([],3);expect(await menu()).toMatchObject({quiet:false,equipped:[],slots:2});await captureTrack(j,info,'217-actual-old-samovar-removed');

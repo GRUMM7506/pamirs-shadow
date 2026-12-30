@@ -2,6 +2,8 @@
 import {expect,type Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
+import type {Entity} from '../../src/game/entity';
+import {LAKE_HORN_LAYOUT,LAKE_HORN_ROOM} from '../../src/world/lake-horn-route';
 import type {MovingPlatform} from '../../src/game/entities/mech';
 import {at,type BirdJourney,BIRD,CHIME,HORN,bootRigger,birdArchive,readRigger,settled} from './bird-native';
 import {dropLine,untilPhysical} from './line-native';
@@ -102,26 +104,40 @@ export async function wheelDropOldDock(j:BirdJourney){
   await j.walk(9.5,.23);await at(j,WHEEL,28);
   await j.drive([D,J],2);await untilPhysical(j,[],WHEEL,130,undefined,450);await at(j,WHEEL,130);
 }
-export function echoRead(page:Page,draw=false){
-  return page.evaluate(({draw,rect})=>{
-    const g=(window as unknown as {__game:Game}).__game,p=g.scene as Play,q=p.player;
+// A single read-only structural probe for both inspection and real-clock
+// synchronization. No dependence on the production class's minified name.
+function echoProbe(page:Page,draw:boolean,goal:number|null){
+  return page.evaluate(({draw,rect,room,mount,goal})=>{
+    const g=(window as unknown as {__game:Game}).__game,p=g.scene as Play;
+    type Echo=Entity&{phase:string;cycle:number;paused:boolean;travelled:number;reflected:boolean;mounted(p:Play):boolean};
+    const authored=p.def.id===room?p.def.ents?.filter(e=>e.type==='lakeHornEcho'&&e.x===mount[0]&&e.y===mount[1]).length??0:0;
+    const live=p.def.id===room?p.ents.filter(e=>e.x===(mount[0]+.5)*16&&e.y===(mount[1]+1)*16&&e.w===16&&e.h===16&&!e.dead&&!e.enemy&&
+      'phase'in e&&typeof e.phase==='string'&&'cycle'in e&&typeof e.cycle==='number'&&'paused'in e&&typeof e.paused==='boolean'&&
+      'travelled'in e&&typeof e.travelled==='number'&&'reflected'in e&&typeof e.reflected==='boolean'&&
+      'mounted'in e&&typeof e.mounted==='function') as Echo[]:[];
+    const a=authored===1&&live.length===1&&live[0]!.mounted(p)?live[0]:undefined;
+    let reached:{ok:boolean;cycle:number|null}|null=null;
+    if(goal!==null){
+      for(let n=0;n<=200&&a;n++){
+        if(a.cycle===goal){reached={ok:true,cycle:a.cycle};break;}
+        g.update();
+      }
+      reached??={ok:false,cycle:a?.cycle??null};
+    }
     if(draw)g.render(1);
-    const a=p.ents.find(e=>e.constructor.name==='LakeHornEcho') as unknown as {phase:string;cycle:number;paused:boolean;travelled:number;reflected:boolean}|undefined;
-    const actor=a?{phase:a.phase,cycle:a.cycle,paused:a.paused,travelled:a.travelled,reflected:a.reflected}:null;
+    const q=p.player,actor=a?{phase:a.phase,cycle:a.cycle,paused:a.paused,travelled:a.travelled,reflected:a.reflected}:null;
     const [x,y,w,h]=rect;
-    return {room:p.def.id,actor,words:p.toast?.raw??p.toast?.text??null,modal:!!p.modal,t:p.time,
+    return {snapshot:{room:p.def.id,actor,words:p.toast?.raw??p.toast?.text??null,modal:!!p.modal,t:p.time,
       x:q.cx/16,feet:q.bottom/16,saveId:p.save.saveId,flags:{...p.save.flags},visited:[...p.save.visited],
       coins:p.save.coins,items:[...p.save.collected],shards:p.save.heartShards,abilities:[...p.save.abilities],
-      chime:Array.from({length:w*h},(_,i)=>p.map.get(x+i%w,y+Math.floor(i/w)))};
-  },{draw,rect:FACES.chime});
+      chime:Array.from({length:w*h},(_,i)=>p.map.get(x+i%w,y+Math.floor(i/w)))},reached};
+  },{draw,rect:FACES.chime,room:LAKE_HORN_ROOM,mount:LAKE_HORN_LAYOUT.horn,goal});
+}
+export async function echoRead(page:Page,draw=false){
+  return (await echoProbe(page,draw,null)).snapshot;
 }
 export async function cycleAt(j:BirdJourney,goal:number){
-  const reached=await j.page.evaluate(goal=>{
-    const g=(window as unknown as {__game:Game}).__game,p=g.scene as Play;
-    const a=p.ents.find(e=>e.constructor.name==='LakeHornEcho') as unknown as {cycle:number}|undefined;
-    for(let n=0;n<=200&&a;n++){if(a.cycle===goal)return {ok:true,cycle:a.cycle};g.update();}
-    return {ok:false,cycle:a?.cycle??null};
-  },goal);
+  const {reached}=await echoProbe(j.page,false,goal);
   expect(reached,JSON.stringify(reached)).toMatchObject({ok:true,cycle:goal});
   return echoRead(j.page);
 }

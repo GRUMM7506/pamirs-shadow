@@ -4,9 +4,13 @@ import { test, expect } from '@playwright/test';
 import type { Game } from '../src/game/game';
 import type { Play } from '../src/game/play';
 import type { Loop } from '../src/engine/loop';
+import type { Title } from '../src/ui/title';
 import { newSave } from '../src/game/save';
 
-type W = Window & { __game: Game; __loop: Loop };
+type W = Window & { __game: Game; __loop: Loop;
+  __view(): {w:number;h:number;ox:number;oy:number;il:number;it:number;ir:number;ib:number;rot:boolean};
+  __touch: {buttons():{id:string;x:number;y:number}[]};
+};
 const slot = 'pamir_shadow_slot_0',
   modern = 'expedition4:' + slot;
 const bindings: Record<string, string> = {
@@ -26,17 +30,45 @@ test('Expedition • title to the sign maker and back' + (useTouch ? ' • touch
   // Replay the identical route with a virtual stick and simultaneous action touches.
   // Render two frames so pointer hit testing sees the current menu, even with the loop stopped.
   const menuPoint = (back: boolean) => page.evaluate((back) => {
-    const g = (window as unknown as W).__game;
+    const w = window as unknown as W, g = w.__game;
     g.render(1);
     g.render(1);
-    if (back) return [932, 28];
-    if (g.scene?.id === 'Prologue') return [858, 508];
-    const scene = g.scene as unknown as { page?: string; mainY(i: number): number };
-    if (scene.page === 'main') return [480, 2 * (scene.mainY(0) + 6)];
-    if (scene.page === 'slots') return [170, 220];
-    if (scene.page === 'slot') return [170, 402];
-    if (scene.page === 'diff') return [300, 194];
-    return [480, 320];
+    const v=w.__view(),box=document.querySelector('canvas#game')!.getBoundingClientRect();
+    const css=(x:number,y:number):number[]=>{
+      const u=x/v.w,a=y/v.h;
+      return v.rot?[box.right-a*box.width,box.top+u*box.height]:[box.left+u*box.width,box.top+a*box.height];
+    };
+    if(back){
+      const b=w.__touch.buttons().find(b=>b.id==='back'||b.id==='pause');
+      if(!b)throw Error('No live Back/Pause touch control');
+      return css(b.x+v.il,b.y+v.it);
+    }
+    let x=240,y=160;
+    if(g.scene?.id==='Prologue'){x=422;y=250;}
+    else if(g.scene?.id==='Title'){
+      const scene=g.scene as Title;
+      if(scene.page==='main')({x,y}=scene.mainPoint(0));
+      else if(scene.page==='slots'){x=100;y=120;}
+      else if(scene.page==='slot'){
+        // Expedition touch uses responsive slot buttons, not the old desktop popup.
+        // Observe the real New Game button center from the current render.
+        const label=scene.slotItemLabel(scene.slotItems()[0]!);
+        if(label!=='Новая игра')throw Error('Expected a fresh slot with New Game');
+        type ButtonRender=(ctx:CanvasRenderingContext2D,text:string,y:number,h:number,selected:boolean,color:string)=>void;
+        const live=scene as unknown as {renderSlotButton:ButtonRender};
+        const native=live.renderSlotButton;
+        let hit:number|undefined;
+        live.renderSlotButton=function(...args){
+          if(args[1]===label)hit=args[2]+args[3]/2;
+          native.apply(this,args);
+        };
+        try{g.render(1);}finally{live.renderSlotButton=native;}
+        if(hit===undefined)throw Error('New Game has no rendered mobile button');
+        x=240;y=hit;
+      }
+      else if(scene.page==='diff'){x=150;y=97;}
+    }
+    return css(x+v.ox,y+v.oy);
   }, back);
   const client = useTouch ? await page.context().newCDPSession(page) : null;
   const directions: Record<string, number[]> = { r: [162,436], l: [42,436], u: [102,376], d: [102,496] };

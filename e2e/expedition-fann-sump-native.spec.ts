@@ -16,9 +16,11 @@ async function assertAirHud(page:import('@playwright/test').Page,stage:'low'|'ri
  if(stage==='low'){
   expect(paint.air).toBeGreaterThan(0);expect(paint.air).toBeLessThanOrEqual(60);
   expect(paint.red,JSON.stringify(paint)).toBeGreaterThan(8);expect(paint.empty).toBeGreaterThan(45);
+  expect(paint.slots,JSON.stringify(paint)).toEqual(['red',...Array(9).fill('empty')]);
  }else if(stage==='rising'){
   expect(paint.air).toBeGreaterThanOrEqual(570);expect(paint.air).toBeLessThan(600);
   expect(paint.cyan,JSON.stringify(paint)).toBeGreaterThan(120);expect(paint.red).toBeLessThan(2);
+  expect(paint.slots,JSON.stringify(paint)).toEqual(Array(10).fill('cyan'));
  }else{
   expect(paint).toMatchObject({wet:false,air:600});expect(paint.red+paint.cyan,JSON.stringify(paint)).toBeLessThan(3);
   expect(paint.empty).toBeLessThan(6);

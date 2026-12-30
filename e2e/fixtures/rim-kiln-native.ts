@@ -1,3 +1,4 @@
+import {readLiveTeaModal} from './live-tea-gear';
 /** Recovered 219/220 browser preflight. Positive routes use only real native key/touch input. */
 import {expect,type Page,type BrowserContext} from '@playwright/test';
 import type {Game} from '../../src/game/game';
@@ -33,6 +34,7 @@ export async function kilnRead(page:Page){
    mirrors:b?{hold:b.holdTicks,opened:b.nicheOpen,rays:[...b.rays],earned:b.earned,physical:p.map.solidRect(b.cover.x+1,b.cover.y+1,b.cover.w-2,b.cover.h-2)}:null,
    facing:q.facing,owned:[...p.save.amulets],equipped:[...p.save.equipped],light:p.light,lighting:p.lighting,modalName:p.modal?.constructor.name??null,modalSel:(p.modal as {sel?:number}|null)?.sel??null};
  });
+ if(state.modalName!==null){const tea=await readLiveTeaModal(page);state.modalName=tea.name;state.modalSel=tea.sel??null;}
  return {...base,...state};
 }
 export type KilnState=Awaited<ReturnType<typeof kilnRead>>;

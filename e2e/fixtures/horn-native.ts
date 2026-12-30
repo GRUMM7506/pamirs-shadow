@@ -2,6 +2,8 @@
 import {expect,type Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
+import type {Entity} from '../../src/game/entity';
+import {HORN_LAYOUT,HORN_ROOM} from '../../src/world/horn-route';
 import type {SaveData} from '../../src/game/save';
 import type {Lang} from '../../src/game/settings';
 import {dropLine,riseLine,untilPhysical,type LineJourney} from './line-native';
@@ -75,13 +77,24 @@ export async function threadsToHorn(j:HornJourney){
 }
 export const CALLED='a_horn_called',THREADS_ENTERED='horn_threads_entered';
 export function calls(page:Page){
-  return page.evaluate(({called,entered})=>{
+  return page.evaluate(({called,entered,room,mounts})=>{
     const p=(window as unknown as {__game:Game}).__game.scene as Play;
-    const actor=p.ents.filter(e=>e.constructor.name==='HornCall') as unknown as {part:string;phase:string;age:number;span:number;arrived:boolean;lambX:number}[];
+    // Both sources have distinct authored mounts and real live parts. The
+    // production constructor names are minified; measure their actual signal
+    // state, never infer a call or arrival from a toast/receipt.
+    type Call=Entity&{part:string;phase:string;age:number;span:number;arrived:boolean;lambX:number;mounted(p:Play):boolean};
+    const actor=p.def.id===room?mounts.flatMap(([part,[x,y]])=>{
+      const authored=p.def.ents?.filter(e=>e.type==='hornCall'&&e.part===part&&e.x===x&&e.y===y).length??0;
+      const live=p.ents.filter(e=>e.x===(x+.5)*16&&e.y===(y+1)*16&&e.w===16&&e.h===14&&!e.dead&&!e.enemy&&
+        'part'in e&&e.part===part&&'phase'in e&&typeof e.phase==='string'&&'age'in e&&typeof e.age==='number'&&
+        'span'in e&&typeof e.span==='number'&&'arrived'in e&&typeof e.arrived==='boolean'&&
+        'lambX'in e&&typeof e.lambX==='number'&&'mounted'in e&&typeof e.mounted==='function') as Call[];
+      return authored===1&&live.length===1&&live[0]!.mounted(p)?[live[0]!]:[];
+    }):[];
     return {actors:actor.map(a=>({part:a.part,phase:a.phase,age:a.age,span:a.span,arrived:a.arrived,lamb:a.lambX/16})),
       called:p.save.flags[called]??0,entered:p.save.flags[entered]??0,words:p.toast?.raw??p.toast?.text??null,
       generic:p.def.ents?.filter(e=>e.type==='lamb'||e.type==='sheep').length??0};
-  },{called:CALLED,entered:THREADS_ENTERED});
+  },{called:CALLED,entered:THREADS_ENTERED,room:HORN_ROOM,mounts:[['upper',HORN_LAYOUT.upperCall],['lower',HORN_LAYOUT.lowerCall]] as const});
 }
 export const lowerCall=async(page:Page)=>(await calls(page)).actors.find(a=>a.part==='lower')!;
 export const upperCall=async(page:Page)=>(await calls(page)).actors.find(a=>a.part==='upper')!;

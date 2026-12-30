@@ -2,14 +2,13 @@ import {expect,test,type Page,type TestInfo} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
 import type {SaveData} from '../src/game/save';
-import type {RimNeonRoadTrial} from '../src/game/entities/rim-neon-road';
 import {T} from '../src/engine/tilemap';
 import {auditTouches,type FannWindow} from './fann-input';
 import {wellBoot} from './fixtures/well-native';
 import {safeTrack,captureTrack,watchNetWrites,netRaw,netWrites,type TrackNative,type Stroke} from './fixtures/pamir-track-native';
 import {trackTenRead,snowSlot} from './fixtures/pamir-track-ten-native';
 import {echoControl,echoTouch,continuousTrackKeys,L,R,D,J,U,C} from './fixtures/rim-echo-road-native';
-import {RIM_NEON_ROAD_ROOM as ROAD,RIM_NEON_ROAD_GATE as GATE,RIM_NEON_ROAD_RECEIPT as PAY} from '../src/world/neon-rim-road-route';
+import {RIM_NEON_ROAD_ROOM as ROAD,RIM_NEON_ROAD_GATE as GATE,RIM_NEON_ROAD_RECEIPT as PAY,RIM_NEON_ROAD_LAYOUT} from '../src/world/neon-rim-road-route';
 const CALL='c_last_call',DONE='c_dispatch_done';
 const visits=['c_roof','c_market','c_shrine','c_teahouse','c_dispatch_room','c_dispatch_practice','c_dispatch_yard','c_dispatch_shaft','c_dispatch_switch','c_dispatch_window',CALL];
 const oldFlags={market_awning:1,c_dispatch_dash:1,c_dispatch_signal:1,c_dispatch_called:1,[DONE]:1};
@@ -18,12 +17,16 @@ const gate=(closed:boolean)=>expect.objectContaining({flag:GATE,x:59,y:6,w:1,h:5
 const shot=(j:TrackNative,i:TestInfo,n:string)=>captureTrack(j,i,'240-'+n);
 async function boot(page:Page,extra:Partial<SaveData>={},room=CALL){const j=await wellBoot(page,{room,saveId:CALL,visited:[...visits,...(room===ROAD?[ROAD]:[])],abilities:['dash','double'],bosses:[],coins:89,collected:['older-item'],flags:oldFlags,...extra},'en',false,{flashes:false,music:0,sfx:0});await j.boot();return {...j,page};}
 async function read(page:Page,render=false){
- const b=await trackTenRead(page,[],render),e=await page.evaluate(({CALL,ROAD})=>{const p=(window as unknown as W).__game.scene as Play,q=p.player,a=p.ents.find(e=>e.constructor.name==='RimNeonRoadTrial') as RimNeonRoadTrial|undefined;
+ const b=await trackTenRead(page,[],render),e=await page.evaluate(({CALL,ROAD,control})=>{const p=(window as unknown as W).__game.scene as Play,q=p.player;
+ // Same in-bundle actor Play dispatches Dash and Double events to; never
+ // depend on a minified class name or infer the witness from saved flags.
+ const candidate=p.neonRoadTrial,actors=p.def.ents?.filter(e=>e.type==='rimNeonRoadTrial')??[];
+ const a=p.def.id===ROAD&&actors.length===1&&actors[0]!.x===control[0]&&actors[0]!.y===control[1]&&candidate&&!candidate.dead&&candidate.x===control[0]*16&&candidate.y===control[1]*16?candidate:undefined;
  return {facing:q.facing,left:q.x/16,right:(q.x+q.body.w)/16,dashAvail:q.dashAvail,doubleAvail:q.doubleAvail,dashT:q.dashT,
   trial:a?{phase:a.phase,dash:a.dashWitness,distance:a.dashDistance,double:a.doubleWitness,beam:a.beamCleared,land:a.landingWitness,earned:a.earned}:null,
   old:p.def.id===CALL?{collar:Array.from({length:30},(_,i)=>p.map.raw(54+i%6,6+Math.floor(i/6))),brackets:[p.map.raw(49,19),p.map.raw(44,16),...Array.from({length:3},(_,i)=>p.map.raw(40+i,13))],glass:Array.from({length:8},(_,i)=>p.map.raw(54+i%4,18+Math.floor(i/4))),actors:p.def.ents?.filter(e=>e.type==='lastCall').map(e=>[e.x,e.y,!!e.crank])}:null,
   future:p.def.id===ROAD?{end:[40,41,42,43,44].map(y=>p.map.raw(59,y)),cache:[6,7,8,9,10].map(y=>p.map.raw(29,y)),gap:Array.from({length:10},(_,i)=>p.map.raw(25+i,27)),beam:[28,29,30,31].map(x=>p.map.raw(x,20)),markers:p.ents.filter(e=>'to'in e&&(e.to==='rim_neon_end'||e.to==='rim_neon_cache')).length}:null};
- },{CALL,ROAD});return {...b,...e};
+ },{CALL,ROAD,control:RIM_NEON_ROAD_LAYOUT.control});return {...b,...e};
 }
 type S=Awaited<ReturnType<typeof read>>;
 function control(j:TrackNative,h:Stroke=continuousTrackKeys(j)){

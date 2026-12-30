@@ -157,6 +157,39 @@ describe('поручения', () => {
     expect(questState(s, q)).toBe('done');
   });
 
+  it('поплавок: первое знакомство в Варзобе или настоящая встреча после Наҳанга открывают то же поручение один раз', () => {
+    const q=quest('float');
+    for(const flags of [
+      {'talk:f1':1},
+      {'boss:nahang':1,'talk:f3':1},
+      {'boss:dev':1,'boss:nahang':1,'talk:f2':1,'talk:f3':1},
+    ]){
+      const s=newSave();Object.assign(s.flags,flags);s.coins=72;
+      const offer=questTalk(s,'baliqchi');
+      expect(offer).toMatchObject({id:'q_float',gift:{quest:'float'}});
+      expect(offer!.lines.map(l=>l[1]).join(' ')).toContain('под корягу');
+      expect(talk(s,'baliqchi')).toBe('q_float');
+      expect(questState(s,q)).toBe('active');expect(s.coins).toBe(72);
+      expect(talk(s,'baliqchi')).toBeNull();
+      s.flags['qi:float']=1;
+      expect(questTalk(s,'baliqchi')).toMatchObject({id:'q_float_done',gift:{shard:true,done:'float'}});
+      expect(talk(s,'baliqchi')).toBe('q_float_done');
+      expect(questState(s,q)).toBe('done');expect(talk(s,'baliqchi')).toBeNull();
+    }
+    // Neither winning nor an unrelated old greeting substitutes for meeting
+    // Hamid at his actual stop. A current/completed request is not a new one.
+    for(const flags of [
+      {},{'boss:nahang':1},{'boss:dev':1,'talk:f2':1},
+      {'talk:f3':1,'q:float':1},{'talk:f3':1,'q:float':2},
+      {'talk:f3':1,'q:float':2,'qi:float':1},
+    ]){
+      const s=newSave();Object.assign(s.flags,flags);
+      expect(questTalk(s,'baliqchi')).toBeUndefined();
+    }
+    const found=newSave();found.flags['qi:float']=1;found.flags['talk:f3']=1;
+    expect(questTalk(found,'baliqchi')).toMatchObject({id:'q_float_done',gift:{shard:true,done:'float'}});
+  });
+
   it('поплавок лежит в тайнике под водой в Камышах, рыбак берёт его и без просьбы', () => {
     const fl = ents.filter((e) => e.type === 'qitem' && e.id === 'float');
     expect(fl.length).toBe(1);

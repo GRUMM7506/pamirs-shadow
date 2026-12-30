@@ -49,6 +49,9 @@ test('160 Ash: no Public blocks both physical hatches despite Dark, two prior wi
 test('160 Ash: wrong live sample then real dry gray stamp, actual return advances only its local mark and offers the cord reading',async({page},info)=>{
   const j=await clayBoot(page,CLAY,{visited:clayKnown,abilities:[]});await j.boot();
   const initial=await j.save(),canonical=(await ashRead(page)).flags;
+  // The old raw slot remains incomplete until the first earned local save.
+  expect(initial.heartShards).toBeUndefined();
+  const expectedInventory={...clayInventory(initial),heartShards:0};
   await clayFloorToAshRoof(j);await enterAsh(j);await ashToSamples(j);
   await j.walk(30.5,.22);await j.drive([J],5);await j.drive([U],1);
   expect(await ashRead(page)).toMatchObject({mark:0,rejected:0,ground:false});
@@ -60,6 +63,7 @@ test('160 Ash: wrong live sample then real dry gray stamp, actual return advance
   const stamp=await ashUp(j,40.5);
   expect(stamp).toMatchObject({room:ASH,feet:11,...safeAsh,mark:1,toast:localWords.marked});
   expect((await j.save()).flags).toEqual({...canonical,[MARK]:1});
+  expect(clayInventory(await j.save())).toEqual(expectedInventory);
   await j.capture(info,'160-actual-gray-shard-seal-and-unchanged-coins');
   expect((await ashUp(j,40.5)).toast).toBe(localWords.saved);
   expect((await j.save()).flags[MARK]).toBe(1);
@@ -75,7 +79,7 @@ test('160 Ash: wrong live sample then real dry gray stamp, actual return advance
   await clayFloorToAshRoof(j);await ashFallToWorkbench(j);
   expect((await ashUp(j,52.5,11,24)).words).toMatch(localWords.cord);
   expect((await j.save()).flags).toEqual({...canonical,[MARK]:2});
-  expect(clayInventory(await j.save())).toEqual(clayInventory(initial));
+  expect(clayInventory(await j.save())).toEqual(expectedInventory);
 });
 
 test('160 Ash: archived first mark cannot forge an answered gloss; real stamped return recognizes the already-known two palms',async({page},info)=>{

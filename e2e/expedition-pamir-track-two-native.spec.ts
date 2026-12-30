@@ -2,7 +2,7 @@ import {expect,test,type TestInfo} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {BOSS,HOOK,oldTrack,oldBosses,historic,oldHistory,oldFlags,trackRead,safeTrack,netRaw,netWrites,watchNetWrites,trackGate,rawOpen,revokeTrackProof,restoreTrackProof,captureTrack,dryTrackWalk,trackLaunchToUpper,trackToRear,rearTrackReturn,continuousTrackKeys,startSled,boardSled,sledWindow,sledLandMarker,readTrackMarker,type TrackNative,type Stroke} from './fixtures/pamir-track-native';
-import {BACK,TRACK,TRACK2,TRACK3,ROPE,BEACON,D,R,L,J,U,T,oldTrackTwo,trackTwoRead,trackOneEarnedDeck,oneToCollar,untilTwo,twoToOne,twoInitial,oneCollarToNet,oneNetToLever,trackOneToTwo,twoInventory,twoFine,waitGust,gustGap,twoLowerRetry,twoLowerRetryTouch,twoUpperRetry,twoUpperRetryTouch,twoLowerToUpper,twoUpperToLower} from './fixtures/pamir-track-two-native';
+import {BACK,TRACK,TRACK2,TRACK3,ROPE,BEACON,D,R,L,J,U,oldTrackTwo,trackTwoRead,trackOneEarnedDeck,oneToCollar,untilTwo,twoToOne,twoInitial,oneCollarToNet,oneNetToLever,trackOneToTwo,twoInventory,twoFine,waitGust,gustGap,twoLowerRetry,twoLowerRetryTouch,twoUpperRetry,twoUpperRetryTouch,twoLowerToUpper,twoUpperToLower} from './fixtures/pamir-track-two-native';
 test.use({serviceWorkers:'block'});test.setTimeout(240_000);
 
 test('193: imported Track Two checkpoint requires genuine rooted Track One, canonical Hook and Leopard and actual visited linkage; old Track One independent',async({browser,baseURL})=>{
@@ -64,7 +64,13 @@ test('193: actual previous earned deck leads to genuine gust room; Hook-only can
  await watchNetWrites(page);const j=await trackOneEarnedDeck(page,true),raw=await netRaw(page),writes=await netWrites(page);
  const before=await trackTwoRead(page,[FACES.one,FACES.rope],true);
  expect(before).toMatchObject({room:TRACK,f:40,...safeTrack,abilities:['hook'],stops:0});
- expect(before.tiles).toEqual([rawOpen(FACES.one),Array(4).fill(T.SOLID)]);expect(before.gates).toContainEqual(trackGate(FACES.one,false));
+ // The subsequently authored Rope hatch has exact open tiles, but is
+ // physically cold without the strict numeric Snow receipt. Keep the old
+ // sled/Track Two route independent of that separate progression.
+ expect(before.tiles).toEqual([rawOpen(FACES.one),rawOpen(FACES.rope)]);expect(before.gates).toContainEqual(trackGate(FACES.one,false));
+ expect(before.flags['design:snow']).not.toBe(1);
+ expect(before.gates).toContainEqual(expect.objectContaining({flag:'all:ab:hook,boss:leopard,design:snow',x:13,y:50,w:4,h:1,closed:true,physical:true,allowed:false}));
+ expect(before.visits).not.toContain(ROPE);
  await trackOneToTwo(j);const entered=await trackTwoRead(page,[FACES.two,FACES.track03],true);
  expect(entered).toMatchObject({room:TRACK2,f:28,...safeTrack,abilities:['hook'],shape:'0011/1110',stops:0,actor:twoInitial,futureMarkers:0});
  expect(entered.tiles).toEqual([rawOpen(FACES.two),rawOpen(FACES.track03)]);expect(entered.gates).toContainEqual(trackGate(FACES.two,false));expect(entered.gates).toContainEqual(trackGate(FACES.track03,false));

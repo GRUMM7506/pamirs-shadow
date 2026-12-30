@@ -53,7 +53,8 @@ test('На Пирсе Ҳамид сначала рассказывает, что
   expect(arrived.flags).toMatchObject({ 'talk:f3': 1 });
   expect(arrived.coins).toBe(132);
   const quest = await talk(page);
-  expect(quest.lines).toContain('под корягой');
+  expect(quest.lines).toContain('Камыши на Искандеркуле');
+  expect(quest.lines).toContain('На дно, под корягу');
   expect(quest.flags).toMatchObject({ 'q:float': 1, 'talk:q_float': 1 });
   const bridge = await talk(page);
   expect(bridge.lines).not.toContain('Увидишь на Искандеркуле');
@@ -70,8 +71,13 @@ test('Слот после Наҳанга без отметки Дева не в�
   await load(page, 'l_pier', { 'boss:nahang': 1 });
   expect((await talk(page)).flags).toMatchObject({ 'talk:f3': 1 });
   const quest = await talk(page);
-  expect(quest.flags).toMatchObject({ 'q:float': 1 });
+  expect(quest.flags).toMatchObject({ 'q:float': 1, 'talk:q_float': 1 });
+  expect(quest.lines).toContain('Камыши на Искандеркуле');
+  expect(quest.lines).toContain('На дно, под корягу');
   expect(quest.flags['talk:f1']).toBeUndefined();
+  expect(quest.flags['talk:f2']).toBeUndefined();
+  expect(quest.flags['boss:dev']).toBeUndefined();
+  expect(quest.coins).toBe(132);
 });
 
 test('В Варзобе сохранились раннее знакомство и поплавок', async ({ page }) => {

@@ -9,7 +9,7 @@ import {TRACK_GUST_MAX,trackGustValue,trackGustDeclining,type GustIndex} from '.
 import {bootRigger} from './rigger-native';
 import {BACK,TRACK,TRACK2,ROPE,BEACON,oldBosses,historic,oldHistory,oldFlags,oldRear,oldTrack,
  D,R,L,J,U,trackRead,untilTrack,isolateTrackKit,rearTrackApproach,rearToTrack,
- dryTrackWalk,hopToward,dropTrack,riseTrack,trackToLaunch,startSled,boardSled,sledWindow,sledLandMarker,readTrackMarker,continuousTrackKeys,
+ dryTrackWalk,hopToward,dropTrack,riseTrack,trackToLaunch,startSled,boardSled,sledWindow,sledLandMarker,readTrackMarker,continuousTrackKeys,trackNetRecover,
  type TrackNative,type Stroke} from './pamir-track-native';
 export const TRACK3='p_track_03';
 export {BACK,TRACK,TRACK2,ROPE,BEACON,D,R,L,J,U,T};
@@ -81,12 +81,12 @@ export async function oneCollarToNet(j:TrackNative){
  return trackRead(j.page);
 }
 export async function oneNetToLever(j:TrackNative){
- const hold=continuousTrackKeys(j);
- await untilTrack(j,[L],s=>s.x<=25.8,205,hold,1);await hold([],8);
- for(const [x,f] of [[21.5,46],[17.5,43]]){
-  await hold([],1);await untilTrack(j,[L,J],s=>s.x<=x+.25,90,hold,1);
-  await untilTrack(j,[J],s=>s.ground&&s.f===f,120,hold);await hold([],8);
- }
+ // Reuse the actual former sled retry including the hard winch support
+ // at x17. The real Rope hatch made x13..16 one-way at this floor;
+ // grounded f43 alone no longer proves that the lever can be operated.
+ // The shared route observes all old landings, no damage, <=300 ticks,
+ // hard support and an idle sled; the following Up is unchanged.
+ await trackNetRecover(j);
  return j.stand(TRACK,43);
 }
 export async function twoLowerToUpper(j:TrackNative){

@@ -102,16 +102,19 @@ test('Classic movement and strike lessons occupy the bottom during real keyboard
     w.__loop.stop();p.loadRoom('c_roof',{x:3*16,y:13*16-20});p.banner=null;
     for(let i=0;i<12;i++)g.update();g.render(1);
   });
-  const move=async(term:string)=>{
+  const move=async(term:string, jump=false)=>{
     await page.keyboard.down('ArrowRight');
+    if(jump)await page.keyboard.down('Space');
     const result=await page.evaluate(()=>{
       const g=(window as unknown as W).__game,p=g.scene as Play,start=p.player.cx;
       for(let i=0;i<25 && !p.toast;i++)g.update();
       for(let i=0;i<12;i++)g.update();
-      return {text:p.toast?.text,moved:p.player.cx-start};
+      return {text:p.toast?.text,moved:p.player.cx-start,hp:p.hp,deaths:p.save.deaths};
     });
+    if(jump)await page.keyboard.up('Space');
     await page.keyboard.up('ArrowRight');
     expect(result.moved).toBeGreaterThan(10);
+    expect(result).toMatchObject({hp:5,deaths:0});
     expect(result.text).toContain(term);
     const r=await measure(page);
     expect(r.card).toBeTruthy();
@@ -121,9 +124,12 @@ test('Classic movement and strike lessons occupy the bottom during real keyboard
   if(!process.env.NO_SHOTS)await page.screenshot({path:info.outputPath('walk-lesson.png')});
   await page.evaluate(()=>{
     const g=(window as unknown as W).__game,p=g.scene as Play;
-    p.loadRoom('c_roof',{x:22.5*16,y:11*16-20});p.toast=null;p.banner=null;
+    // The original Classic95 roof has a living crawler in the strike lesson
+    // (tile 24,10). Approach from the prior platform and jump over it instead
+    // of walking directly into contact and measuring knockback as movement.
+    p.loadRoom('c_roof',{x:21*16,y:11*16-20});p.toast=null;p.banner=null;
     for(let i=0;i<5;i++)g.update();g.render(1);
   });
-  await move('удар');
+  await move('удар',true);
   if(!process.env.NO_SHOTS)await page.screenshot({path:info.outputPath('attack-lesson.png')});
 });

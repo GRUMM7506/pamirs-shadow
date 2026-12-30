@@ -1,3 +1,4 @@
+import {installPureObservers} from './preview-source-observers';
 import {expect,type Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
@@ -23,7 +24,7 @@ export async function cloudEndRead(page:Page,render=false){
   return {savePoint:s?{id:s.saveId,sitting:s.sitting,x:s.cx/16,f:(s.y+s.h)/16}:null,max:p.maxHearts,lightMax:p.save.lightMax,menu:m?.constructor.name??null,tea:m?.sp?.saveId??null,teaItems:m?.sp?m.items?.(p)??[]:[],selection:m?.sel??null,travel:m?.stops?.map(d=>d.id)??[],menuT:m?.t??0,dialog:dialog?.script.map(l=>({who:l.who,name:l.speakerName,text:l.text}))??null};
  });return {...b,...e};
 }
-export async function cloudEndTravelList(j:TrackNative){return j.page.evaluate(async()=>{const p=(window as unknown as W).__game.scene as Play,path='/src/ui/worldmap.ts',m=await import(/* @vite-ignore */path) as typeof import('../../src/ui/worldmap');return m.travelStops(p.save.visited,p.save.flags,p.save.bosses,p.save.abilities).map(d=>d.id);});}
+export async function cloudEndTravelList(j:TrackNative){await installPureObservers(j.page);return j.page.evaluate(async()=>{const p=(window as unknown as W).__game.scene as Play,path='/__pamir_e2e_pure_observers.js',m=await import(/* @vite-ignore */path) as typeof import('../../src/ui/worldmap');return m.travelStops(p.save.visited,p.save.flags,p.save.bosses,p.save.abilities).map(d=>d.id);});}
 export function cloudEndControl(j:TrackNative,h:Stroke=continuousTrackKeys(j)){
  const read=()=>cloudEndRead(j.page),g=(s:Awaited<ReturnType<typeof cloudRoadRead>>,f:number)=>s.ground&&s.vy>=0&&s.f===f;
  const drop=async(f:number)=>{await h([],2);await h([D,J],1);await cw(j,h,[],s=>g(s,f),100);await h([],3);};

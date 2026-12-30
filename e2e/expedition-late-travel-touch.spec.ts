@@ -1,3 +1,4 @@
+import {installLiveTaps,installPureObservers} from './fixtures/preview-source-observers';
 /** UI regression using an imported late-game visit history, not a full-world playthrough.
  * Verify the actual samovar, map, rendered tap rectangles and native travel/save. */
 import {expect,test} from '@playwright/test';
@@ -23,19 +24,26 @@ for(const priorCamp of [false,true])test('late Expedition travel: real 8-row pho
    await j.boot();
    const state=()=>page.evaluate(()=>{
      const p=(window as unknown as W).__game.scene as Play;
-     const m=p.modal as {sel?:number;t?:number;stops?:Array<{id:string;name?:string}>;items?:(p:Play)=>string[]}|null;
-     return {room:p.def.id,checkpoint:p.save.saveId,hp:p.hp,ground:p.player.onGround,coins:p.save.coins,menu:m?.constructor.name??null,sel:m?.sel??-1,t:m?.t??0,stops:m?.stops?.map(d=>({id:d.id,name:d.name??d.id}))??[],items:m?.items?.(p)??[]};
+     // Production minifies class names; identify the attached live samovar/menu
+     // or the actual travel view, not a label inferred from expected phase.
+     const m=p.modal as {sel?:number;t?:number;stops?:Array<{id:string;name?:string}>;
+       items?:(p:Play)=>string[];sp?:import('../src/game/entities/items').SavePoint;back?:()=>void}|null;
+     const items=m?.items?.(p)??[];
+     const seated=!!m?.sp&&m.sp.sitting&&p.ents.includes(m.sp)&&items.includes('Отдохнуть ещё')&&items.includes('Встать');
+     const travelling=Array.isArray(m?.stops)&&typeof m.back==='function'&&typeof m.sel==='number'&&typeof m.t==='number';
+     const menu=seated?'ChaykhanaMenu':travelling?'TravelView':m?.constructor.name??null;
+     return {room:p.def.id,checkpoint:p.save.saveId,hp:p.hp,ground:p.player.onGround,coins:p.save.coins,menu,sel:m?.sel??-1,t:m?.t??0,stops:m?.stops?.map(d=>({id:d.id,name:d.name??d.id}))??[],items};
    });
    expect(await state()).toMatchObject({room:HOME,ground:true,coins:47});
    const audit=()=>page.evaluate(()=>(window as unknown as FannWindow).__fannTouchAudit);
    const before=await audit(),touch=new FannTouch(page,await ctx.newCDPSession(page));
    await touch.stick(0,-43);await touch.mask(BIT.up);await j.drive([],3);await touch.releaseAtNextFrame();await j.drive([],3);
-   await page.waitForFunction(()=>(window as unknown as W).__game.scene&&((window as unknown as W).__game.scene as Play).modal?.constructor.name==='ChaykhanaMenu');
+   await expect.poll(state,{timeout:30_000}).toMatchObject({menu:'ChaykhanaMenu'});
    await j.drive([],14);
    // Read only the actual rendered tap registry. Do not assign menu selection,
    // travel coordinates, visit flags, or synthetic input after Continue.
-   const rows=async(ax:number,index:number)=>page.evaluate(async({ax,index})=>{
-     const w=window as unknown as FannWindow,g=w.__game,v=w.__view(),path='/src/ui/taps.ts';
+   const rows=async(ax:number,index:number)=>{await installLiveTaps(page);return page.evaluate(async({ax,index})=>{
+     const w=window as unknown as FannWindow,g=w.__game,v=w.__view(),path='/__pamir_e2e_live_taps.js';
      g.render(1);g.render(1);
      const m=await import(/* @vite-ignore */path) as typeof import('../src/ui/taps');
      const rows=m.tapItems().filter(a=>a.ax===ax).sort((a,b)=>a.ay-b.ay),r=rows[index<0?rows.length-1:index];
@@ -43,11 +51,19 @@ for(const priorCamp of [false,true])test('late Expedition travel: real 8-row pho
      const x=(r.x0+r.x1)/2+(r.dx??0),y=(r.y0+r.y1)/2+(r.dy??0),b=document.getElementById('game')!.getBoundingClientRect(),u=x/v.w,t=y/v.h;
      const hit=m.hitTap(x,y);
      return {rot:v.rot,menuMode:w.__touch.menuMode(),rows:rows.map(r=>({y:r.ay,top:r.y0,bottom:r.y1,sel:r.sel,two:r.twoStep,precise:r.preciseY})),plan:hit?m.tapPlan(hit,x):[],point:v.rot?{x:b.right-t*b.width,y:b.top+u*b.height}:{x:b.left+u*b.width,y:b.top+t*b.height}};
-   },{ax,index});
+   },{ax,index});};
    await j.capture(info,'late-travel-seated-teahouse');
    const tea=await state(),travelIdx=tea.items.indexOf('В путь');expect(travelIdx).toBeGreaterThanOrEqual(0);
    const tr=await rows(0,travelIdx);expect(tr.rot).toBe(true);expect(tr.menuMode).toBe(true);expect(tr.plan.at(-1)).toBe('confirm');await page.touchscreen.tap(tr.point.x,tr.point.y);await j.drive([],36);
    const initial=await state();expect(initial.menu).toBe('TravelView');expect(initial.room).toBe(HOME);expect(initial.stops.length).toBeGreaterThan(14);
+   // Validate the pure observer against the actual open production TravelView.
+   await installPureObservers(page);
+   const referenceStops=await page.evaluate(async()=>{
+     const path='/__pamir_e2e_pure_observers.js',m=await import(/* @vite-ignore */path) as typeof import('../src/ui/worldmap');
+     const s=((window as unknown as W).__game.scene as Play).save;
+     return m.travelStops(s.visited,s.flags,s.bosses,s.abilities,s.collected).map(d=>d.id);
+   });
+   expect(referenceStops).toEqual(initial.stops.map(stop=>stop.id));
    const count=initial.stops.length,last=count-1;expect(initial.stops[initial.sel]?.id).toBe(HOME);
    // Merely importing visits must not open these gated rest stations.
    expect(initial.stops.map(s=>s.id)).not.toContain('rim_neon_end');

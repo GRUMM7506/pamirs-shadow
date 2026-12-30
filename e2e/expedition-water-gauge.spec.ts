@@ -7,6 +7,8 @@ import type { Game } from '../src/game/game';
 import type { Play } from '../src/game/play';
 import type { Loop } from '../src/engine/loop';
 import type { Title } from '../src/ui/title';
+import type { Gate } from '../src/game/entities/mech';
+import { TUGAI_CITY_RETURN_GATE } from '../src/world/tugai-city-return';
 import type { WaterGaugeRope } from '../src/game/entities/water-gauge-rope';
 import { auditTouches,FannTouch,type FannWindow } from './fann-input';
 
@@ -2464,7 +2466,23 @@ test('Пропасть: настоящий порог Укрытия, сухой
   expect(await j.raw()).toEqual(raw);
 });
 
-test('Пропасть: допустимое сохранение и Continue, с докладом открыт только люк к Пику',async({page})=>{
+function chasmMouths072(page:Page) {
+  return page.evaluate(flag=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    const gates=p.ents.filter((e):e is Gate=>'flag'in e&&e.flag===flag&&'solid'in e&&'style'in e&&e.style==='shutter');
+    return {roof:Array.from({length:6},(_,i)=>p.map.get(72+i,0)),
+      west:Array.from({length:7},(_,i)=>p.map.get(0,22+i)),
+      mounts:gates.map(g=>({x:g.x/16,y:g.y/16,w:g.w/16,h:g.h/16,flag:g.flag,
+        closed:g.solid.active,physical:p.map.solidRect(g.x+1,g.y+1,g.w-2,g.h-2)})).sort((a,b)=>a.x-b.x)};
+  },`all:${saved069},${sent070},ab:hook`);
+}
+function chasmExpected072(closed:boolean){
+  const flag=`all:${saved069},${sent070},ab:hook`;
+  return {roof:[1,0,0,0,0,1],west:[1,0,0,0,0,0,1],
+    mounts:[{x:0,y:23,w:1,h:5,flag,closed,physical:closed},{x:73,y:0,w:4,h:1,flag,closed,physical:closed}]};
+}
+
+test('Пропасть: допустимое сохранение и Continue, с докладом открыты люк к Пику и проход в Лагерь',async({page,browser,baseURL},info)=>{
   const j=await boot(page,chasm072,1,1,1,{
     flags:{...chasmProof,[raised070]:1,[sent070]:1},abilities:chasmAbilities,
   });
@@ -2472,14 +2490,41 @@ test('Пропасть: допустимое сохранение и Continue, �
   const raw=await j.raw();
   await resume069(page,j);await feet(j,chasm072,11);
   expect(await j.raw()).toEqual(raw);
-  expect(await page.evaluate(()=>{
-    const p=(window as unknown as W).__game.scene as Play;
-    return [73,74,75,76].every(x=>p.map.get(x,0)===0)&&
-      [23,24,25,26,27].every(y=>p.map.get(0,y)===1);
-  })).toBe(true);
+  // Both apertures are authored in the current map. The live shutters, not
+  // an outdated wall, decide whether the actual three proofs permit passage.
+  expect(await chasmMouths072(page)).toEqual(chasmExpected072(false));
   await j.walk(87);await until(j,right,s=>s.room===shelter071);
   await j.tick(15);await feet(j,shelter071,11);
   expect(await j.raw()).toEqual(raw);
+
+  // Isolate the new west approach independently of the complete old eastern
+  // route above. Both boundary transitions are actual player input.
+  await j.fixture(chasm072,4.5,28);await j.tick(10);await feet(j,chasm072,28);
+  expect(await chasmMouths072(page)).toEqual(chasmExpected072(false));
+  await until(j,left,s=>s.room==='p_camp');await j.tick(14);await feet(j,'p_camp',28);
+  await j.snapshot(info,'072-earned-west-camp-route');
+  await until(j,right,s=>s.room===chasm072);await j.tick(14);await feet(j,chasm072,28);
+  expect(await j.raw()).toEqual(raw);
+  await resume069(page,j);await feet(j,chasm072,11);
+  expect(await j.raw()).toEqual(raw);
+
+  const unreported=await browser.newContext({baseURL,serviceWorkers:'block'});
+  try {
+    const oldPage=await unreported.newPage();
+    const old=await boot(oldPage,chasm072,1,1,1,{flags:chasmProof,abilities:chasmAbilities});
+    await feet(old,chasm072,11);
+    const prior=await old.raw();
+    expect(prior.flags[sent070]).toBeUndefined();
+    expect(await chasmMouths072(oldPage)).toEqual(chasmExpected072(true));
+    await old.fixture(chasm072,4.5,28);await old.tick(10);
+    expect(await old.preview()).toBeUndefined();
+    await old.keys([left],90,14);await feet(old,chasm072,28);
+    expect((await old.read()).x).toBeGreaterThan(1);
+    expect((await old.read()).visited).not.toContain('p_camp');
+    expect((await old.read()).flags[sent070]).toBeUndefined();
+    expect(await old.raw()).toEqual(prior);
+    await old.snapshot(info,'072-unreported-west-camp-shutter-denial');
+  }finally{await unreported.close();}
 });
 
 test('Пропасть: неподтверждённый адрес возвращает на станцию без спасения или донесения',async({page})=>{
@@ -3545,16 +3590,37 @@ test('Камышовое море: старый адрес без доступа
 
 const edge081='t_edge';
 function edgeState081(page:Page){
-  return page.evaluate(()=>{
+  return page.evaluate(cityKey=>{
     const p=(window as unknown as W).__game.scene as Play;
     const h=p.ents.find(e=>'mobLook' in e&&e.mobLook==='hopper') as
       {cx:number;state:number;windup:number;vy:number;hp:number;dead:boolean}|undefined;
+    const city=p.ents.find((e):e is Gate=>'flag'in e&&e.flag===cityKey&&'solid'in e&&'style'in e&&e.style==='shutter'&&e.x===0&&e.y===11*16);
     return {room:p.def.id,star:p.perk('starjump'),wings:p.has('double'),
       eastGate:p.map.solids.some(s=>!s.oneWay&&s.active&&s.x===89*16&&s.y===6*16),
       reedGate:p.map.solids.some(s=>!s.oneWay&&s.active&&s.x===0&&s.y===23*16),
-      cityStone:[11,12,13,14].every(y=>p.map.get(0,y)===1),
+      cityRim:Array.from({length:6},(_,i)=>p.map.get(0,10+i)),
+      cityGate:city?{flag:city.flag,x:city.x/16,y:city.y/16,w:city.w/16,h:city.h/16,closed:city.solid.active,
+        physical:p.map.solidRect(city.x+1,city.y+1,city.w-2,city.h-2)}:null,
       mob:h?{x:h.cx/16,state:h.state,windup:h.windup,vy:h.vy,hp:h.hp,dead:h.dead}:null};
-  });
+  },TUGAI_CITY_RETURN_GATE);
+}
+const closedCity081={cityRim:[1,0,0,0,0,1],cityGate:{flag:TUGAI_CITY_RETURN_GATE,x:0,y:11,w:1,h:4,closed:true,physical:true}};
+
+async function denyEarlyCity081(page:Page,j:J,before:Awaited<ReturnType<J['raw']>>){
+  // Independent negative approach: early Wings and even a forged ab:double
+  // must not grant the new late story route. Keep the actual old playthrough
+  // separate and exercise the shutter using normal leftward input.
+  await j.fixture(edge081,5.5,15);await j.tick(10);await feet(j,edge081,15);
+  expect(await edgeState081(page)).toMatchObject(closedCity081);
+  expect((await j.read()).flags.c_dispatch_done).toBeFalsy();
+  expect((await j.read()).flags.c_caller_met).toBeFalsy();
+  await j.keys([left],90,12);await feet(j,edge081,15);
+  const stayed=await j.read();
+  expect(stayed.x).toBeGreaterThan(1);
+  expect(stayed.visited).not.toContain('c_underpass');
+  expect(await j.preview()).toBeUndefined();
+  expect(await edgeState081(page)).toMatchObject(closedCity081);
+  expect(await j.raw()).toEqual(before);
 }
 
 async function crossReedBank081(page:Page,j:J){
@@ -3588,7 +3654,7 @@ test('Край тугаёв: настоящие Крылья, сухой ран�
   await until(j,left,s=>s.room===edge081);await j.tick(13);
   const edgeFeet=async(f:number)=>expect(await j.read()).toMatchObject({room:edge081,f,g:true,wet:false,hp:honest.hp,deaths:0});
   await edgeFeet(11);
-  expect(await edgeState081(page)).toMatchObject({wings:true,star:false,eastGate:false,cityStone:true,mob:{state:0,dead:false,hp:4}});
+  expect(await edgeState081(page)).toMatchObject({wings:true,star:false,eastGate:false,...closedCity081,mob:{state:0,dead:false,hp:4}});
   await j.walk(66.5);await edgeFeet(15);
   await j.keys([jump],3,1);await j.keys([jump],36,15);await edgeFeet(15);
   await j.snapshot(info,'081-dry-catch-before-second-jump');
@@ -3603,6 +3669,9 @@ test('Край тугаёв: настоящие Крылья, сухой ран�
   await j.walk(86.8);await edgeFeet(11);
   await until(j,right,s=>s.room===reeds080);await j.tick(14);
   expect(await j.read()).toMatchObject({room:reeds080,f:28,g:true,wet:false,deaths:0});
+  await resume069(page,j);await feet(j,reeds080,28);
+  expect(await j.raw()).toEqual(before);
+  await denyEarlyCity081(page,j,before);
   await resume069(page,j);await feet(j,reeds080,28);
   expect(await j.raw()).toEqual(before);
 });
@@ -3624,9 +3693,12 @@ test('Край тугаёв: звёздный прыжок и поддельны
   expect(await j.preview()).toBeUndefined();
   await j.keys([left],46,13);await feet(j,reeds080,28);
   await j.fixture(edge081,86.5,11);await j.tick(10);
-  expect(await edgeState081(page)).toMatchObject({wings:false,star:true,eastGate:true,cityStone:true});
+  expect(await edgeState081(page)).toMatchObject({wings:false,star:true,eastGate:true,...closedCity081});
   expect(await j.preview()).toBeUndefined();
   await j.keys([right],45,14);await feet(j,edge081,11);
+  expect(await j.raw()).toEqual(before);
+  await denyEarlyCity081(page,j,before);
+  await resume069(page,j);await feet(j,reeds080,28);
   expect(await j.raw()).toEqual(before);
 });
 

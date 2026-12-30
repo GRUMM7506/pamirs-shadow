@@ -34,6 +34,8 @@ export function wavesRead(page:Page,frames=0,render=false){
     [{flag:e.flag,x:e.x/16,y:e.y/16,w:e.w/16,h:e.h/16,closed:e.solid.active,physical:p.map.solidRect(e.x+1,e.y+1,e.w-2,e.h-2)}]:[]);
   const col=(x:number,y:number,h:number)=>Array.from({length:h},(_,i)=>p.map.get(x,y+i));
   const row=(x:number,y:number,w:number)=>Array.from({length:w},(_,i)=>p.map.get(x+i,y));
+  // The production LightBolt constructor name is minified. Its unique live
+  // projectile shape, direction, lifetime and pop behavior remain available.
   return {room:p.def.id,x:z.cx/16,y:z.cy/16,f:z.bottom/16,ground:z.onGround,wet:z.inWater,swimming:z.swimming,
    air:z.air,hp:p.hp,deaths:p.save.deaths,clip:p.map.solidRect(z.x,z.y,z.body.w,z.body.h),vx:z.body.vx,vy:z.body.vy,state:z.state,dash:z.dashAvail,
    flags:{...p.save.flags},coins:p.save.coins,collected:[...p.save.collected],heartShards:p.save.heartShards,
@@ -41,7 +43,7 @@ export function wavesRead(page:Page,frames=0,render=false){
    saveId:p.save.saveId,visits:[...p.save.visited],stops:p.ents.filter(e=>'saveId'in e&&'sitting'in e).length,
    toast:p.toast?.raw??p.toast?.text??null,actor:actor?{phase:actor.phase,round:actor.round,clock:actor.clock,lampX:actor.lampX/16,lampY:actor.lampY/16,lampDocked:actor.lampDocked,floorPhase:actor.floorPhase,floorProgress:actor.floorProgress,platformActive:actor.platform.active,
     engravingVisible:actor.nameVisible?.(p)??null,wave:actor.wave.map(e=>({x:e.cx/16,y:e.cy/16,hp:e.hp,dead:e.dead,defeated:e.defeated,facing:e.facing,touch:e.touchDamage,motion:e.motion,timer:e.timer,state:e.state,windup:e.windup}))}:null,
-   proof:p.save.flags['k_waves_engraving']??0,kills,minHp,locked:p.lockedDoors,boss:!!p.bossActive,deathT:p.deathT,respawnT:p.respawnT,hitstop:p.hitstop,bolts:p.ents.filter(e=>e.constructor.name==='LightBolt'&&!e.dead).length,facing:z.facing,attackCd:p.attackCd,
+   proof:p.save.flags['k_waves_engraving']??0,kills,minHp,locked:p.lockedDoors,boss:!!p.bossActive,deathT:p.deathT,respawnT:p.respawnT,hitstop:p.hitstop,bolts:p.ents.filter(e=>!e.dead&&!e.enemy&&!e.hittable&&e.w===8&&e.h===6&&e.z===1&&'life'in e&&typeof e.life==='number'&&e.life>=0&&e.life<=50&&'dir'in e&&(e.dir===1||e.dir===-1)&&'pop'in e&&typeof e.pop==='function').length,facing:z.facing,attackCd:p.attackCd,
    gates,shape:p.def.footprint?.join('/')??null,
    west:p.def.id===waves?col(0,6,5):p.def.id===sump?col(0,6,5):null,
    east:p.def.id===waves?col(89,6,5):p.def.id===chain?col(59,57,5):null,

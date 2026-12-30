@@ -76,11 +76,33 @@ jobs:
           WORKERS: ${{ inputs.population == 'public' && '2' || '1' }}
           SHARD: ${{ matrix.shard }}
           PREVIEW_DEV_URL: http://127.0.0.1:4193
-        run: node --import tsx tools/release-test-scope.ts browser "$POPULATION" --shard="$SHARD/$COUNT" --workers="$WORKERS" --forbid-only
-      - if: failure()
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/pamir-browser-logs"
+          node --import tsx tools/release-test-scope.ts browser "$POPULATION" --shard="$SHARD/$COUNT" --workers="$WORKERS" --forbid-only 2>&1 | tee "$RUNNER_TEMP/pamir-browser-logs/playwright.log"
+      - name: Package all browser evidence, keeping original diagnostic filenames
+        if: always()
+        shell: bash
+        run: |
+          # GitHub's artifact upload disallows names such as boss:leopard.png.
+          # Keep the entire evidence tree (including hidden metadata and successful
+          # snapshots) inside one portable, legally named archive.
+          mkdir -p test-results "$RUNNER_TEMP/pamir-browser-logs"
+          if [ -f "$RUNNER_TEMP/pamir-editor-dev.log" ]; then
+            cp "$RUNNER_TEMP/pamir-editor-dev.log" "$RUNNER_TEMP/pamir-browser-logs/editor-dev.log"
+          fi
+          if [ ! -f "$RUNNER_TEMP/pamir-browser-logs/playwright.log" ]; then
+            printf '%s\n' 'Browser command did not run; see preceding workflow steps.' > "$RUNNER_TEMP/pamir-browser-logs/playwright.log"
+          fi
+          tar -czf "$RUNNER_TEMP/pamir-browser-results.tar.gz" -C "$GITHUB_WORKSPACE" test-results -C "$RUNNER_TEMP" pamir-browser-logs
+          tar -tzf "$RUNNER_TEMP/pamir-browser-results.tar.gz" > /dev/null
+      - name: Upload complete browser evidence on success or failure
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: e2e-results-${{ inputs.population }}-${{ matrix.shard }}-${{ github.run_attempt }}
-          path: test-results
-          if-no-files-found: ignore
+          path: ${{ runner.temp }}/pamir-browser-results.tar.gz
+          if-no-files-found: error
+          compression-level: 0
           retention-days: 7

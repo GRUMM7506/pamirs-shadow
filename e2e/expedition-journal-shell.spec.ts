@@ -74,7 +74,13 @@ async function continueOld(p:Page){await p.waitForFunction(()=>!!(window as unkn
  await press(p,'Enter',3);if(await p.evaluate(()=>((window as unknown as W).__game.scene as unknown as {page:string}).page==='news'))await press(p,'Escape',2);
  await press(p,'Enter',2);await p.waitForFunction(()=>{const g=(window as unknown as W).__game;if(!(g.scene as Play).def)g.update();return !!(g.scene as Play).def;});await tick(p,40);
  expect(await state(p)).toMatchObject({room:arch,slot:0,preview:false,raw,writes:0,flags:archive.flags,collected:archive.collected,coin:archive.coins});}
-async function openJournal(p:Page){await press(p,'Escape',2);await tick(p,12);const m=await mode(p);expect(m).toMatchObject({page:'main'});
+async function openJournal(p:Page){
+ expect(await mode(p)).toBeNull();
+ await press(p,'Escape',2);
+ // Pause is a lazy production chunk; advancing fixed simulation ticks alone doesn't
+ // await network/module resolution. Observe the actual menu opened by Escape.
+ await expect.poll(()=>mode(p)).toMatchObject({page:'main'});
+ await tick(p,12);const m=await mode(p);expect(m).toMatchObject({page:'main'});
  const index=m!.items.indexOf('Журнал');expect(index).toBeGreaterThanOrEqual(0);const d=index-m!.sel;
  for(let i=0;i<Math.abs(d);i++)await press(p,d<0?'ArrowUp':'ArrowDown');await press(p,'Enter',2);await tick(p,10);
  expect(await mode(p)).toMatchObject({page:'journal',tab:0});}

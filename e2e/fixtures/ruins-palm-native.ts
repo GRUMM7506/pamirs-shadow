@@ -1,3 +1,4 @@
+import {installPureObservers} from './preview-source-observers';
 /** Card205 actual secret passage and native fixed lamp projection. */
 import {expect,type Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
@@ -19,9 +20,9 @@ export async function palmBoot(page:Page,room=SHRINE,extra:Partial<SaveData>={},
 }
 export async function palmState(page:Page){
  const s=await trackTenRead(page);
- const e=await page.evaluate(async()=>{
+ await installPureObservers(page);const e=await page.evaluate(async()=>{
   const p=(window as unknown as W).__game.scene as Play,q=p.player;
-  const mp='/src/ui/worldmap.ts',wp='/src/world/world.ts';
+  const mp='/__pamir_e2e_pure_observers.js',wp='/__pamir_e2e_pure_observers.js';
   const [m,w]=await Promise.all([import(/* @vite-ignore */ mp),import(/* @vite-ignore */ wp)]) as [typeof import('../../src/ui/worldmap'),typeof import('../../src/world/world')];
   const room=w.getRoom('r_palm'),adj=(p as unknown as {adjacent:AdjacentCells}).adjacent;
   const margin=adj?.margin(false,p.save.visited,f=>p.ents.some(e=>'flag'in e&&e.flag===f&&'isOpen'in e&&(e as unknown as {isOpen(p:Play):boolean}).isOpen(p)),q.cx,q.cy);

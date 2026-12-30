@@ -15,7 +15,7 @@ const notes={
  ru:'Мавзуна связала ручку ведра поясом, чтобы напоить ягнят в метель.',
  tg:'Мавзуна дастаи сатилро бо миёнбанд баст, то дар барф ба барраҳо об диҳад.'
 } as const;
-async function language(j:TrackNative,lang:'ru'|'tg'|'en'){await j.page.evaluate(async(lang)=>{const path='/src/ui/i18n.ts';const m=await import(/* @vite-ignore */path) as typeof import('../src/ui/i18n');m.setLang(lang);(window as unknown as W).__game.settings.lang=lang;},lang);}
+async function language(j:TrackNative,lang:'ru'|'tg'|'en'){await j.page.evaluate(async(lang)=>{const g=(window as unknown as W).__game;g.settings.lang=lang;g.saveSettings();},lang);}
 async function hidden(j:TrackNative,cold=true){const m=await cloudCacheMap(j.page),s=await cloudCacheRead(j.page);expect(m).toMatchObject({known:null,hiddenPair:true,publicPair:false,cacheMarkers:0});expect(s.preview).not.toBe(CACHE);expect(s.gates).toContainEqual(gate(cold));expect(s.flags[PASS]).toBeUndefined();}
 async function noKit(j:TrackNative){await j.page.evaluate(()=>{const p=(window as unknown as W).__game.scene as Play;p.save.abilities=[];p.save.bosses=p.save.bosses.filter(b=>b!=='khurshed');Reflect.deleteProperty(p.save.flags,'boss:khurshed');});}
 async function enter(j:TrackNative,h:Stroke,i:TestInfo,preview=false){

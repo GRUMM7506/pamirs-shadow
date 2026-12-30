@@ -1,12 +1,12 @@
+import {installPureObservers} from './preview-source-observers';
 /** 236: physical witness through held keyboard or trusted rotated touch. */
 import {expect,type Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
 import type {Play} from '../../src/game/play';
 import type {SaveData} from '../../src/game/save';
-import type {RimCloudCacheSeam,RimCloudCacheTrial} from '../../src/game/entities/rim-cloud-cache';
 import {type TrackNative,type Stroke} from './pamir-track-native';
 import {CLOUD,ROAD,RECEIPT as APPROACH,oldCloudVisits,cloudRoadBoot,cloudRoadRead,cw,fine,hop,launch,fly,windTouch,continuousTrackKeys,L,R,U,D,J} from './rim-cloud-road-native';
-import {RIM_CLOUD_CACHE_ROOM as CACHE,RIM_CLOUD_CACHE_GATE as GATE,RIM_CLOUD_CACHE_RECEIPT as RECEIPT,RIM_CLOUD_CACHE_NOTE as NOTE} from '../../src/world/cloud-rim-cache-route';
+import {RIM_CLOUD_CACHE_ROOM as CACHE,RIM_CLOUD_CACHE_GATE as GATE,RIM_CLOUD_CACHE_RECEIPT as RECEIPT,RIM_CLOUD_CACHE_NOTE as NOTE,RIM_CLOUD_CACHE_LAYOUT as LAYOUT} from '../../src/world/cloud-rim-cache-route';
 export {CLOUD,ROAD,CACHE,GATE,RECEIPT,NOTE,APPROACH,oldCloudVisits,windTouch,continuousTrackKeys,L,R,U,D,J};
 export const PASS='pass:rim_cloud_cache|rim_cloud_road@x-25,-399.5';
 type W=Window&{__game:Game};
@@ -14,15 +14,21 @@ export async function cloudCacheBoot(page:Page,extra:Partial<SaveData>={},room=R
  return cloudRoadBoot(page,room,{visited:[...oldCloudVisits,ROAD,...(room===CACHE?[CACHE]:[])],flags:{'design:west':1,...(room===CACHE?{[PASS]:1,[RECEIPT]:1}:{})},collected:room===CACHE?['older-item',NOTE]:['older-item'],...(room===CACHE?{saveId:CACHE}:{}),...extra});
 }
 export async function cloudCacheRead(page:Page,render=false){
- const base=await cloudRoadRead(page,render),other=await page.evaluate(()=>{
-  const p=(window as unknown as W).__game.scene as Play,q=p.player,a=p.ents.find(e=>e.constructor.name==='RimCloudCacheSeam') as RimCloudCacheSeam|undefined,t=p.ents.find(e=>e.constructor.name==='RimCloudCacheTrial') as RimCloudCacheTrial|undefined;
+ const base=await cloudRoadRead(page,render),other=await page.evaluate(({ROAD,CACHE,control,belt})=>{
+  const p=(window as unknown as W).__game.scene as Play,q=p.player;
+  // These real Play getters use the production bundle's own class identity,
+  // exactly as the gate crossing and native jump event dispatch do.
+  const candidateSeam=p.cloudCacheSeam,candidateTrial=p.cloudCacheTrial;
+  const authored=(room:string,type:string,[x,y]:readonly[number,number])=>p.def.id===room&&p.def.ents?.filter(e=>e.type===type).length===1&&p.def.ents.some(e=>e.type===type&&e.x===x&&e.y===y);
+  const a=candidateSeam&&!candidateSeam.dead&&candidateSeam.x===control[0]*16&&candidateSeam.y===control[1]*16&&authored(ROAD,'rimCloudCacheSeam',control)?candidateSeam:undefined;
+  const t=candidateTrial&&!candidateTrial.dead&&candidateTrial.x===belt[0]*16&&candidateTrial.y===belt[1]*16&&authored(CACHE,'rimCloudCacheTrial',belt)?candidateTrial:undefined;
   return {right:(q.x+q.body.w)/16,left:q.x/16,seam:a?{ready:a.gateReady,cross:a.canCross(p)}:null,claim:t?{entered:t.entered,phase:t.phase,double:t.doubleWitness,earned:t.earned}:null};
- });return {...base,...other};
+ },{ROAD,CACHE,control:LAYOUT.control,belt:LAYOUT.belt});return {...base,...other};
 }
 export async function cloudCacheMap(page:Page){
- return page.evaluate(async({CACHE,ROAD})=>{
+ await installPureObservers(page);return page.evaluate(async({CACHE,ROAD})=>{
   const g=(window as unknown as W).__game,p=g.scene as Play;g.render(1);g.render(1);
-  const wp='/src/world/world.ts',mp='/src/ui/worldmap.ts';const [world,map]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];
+  const wp='/__pamir_e2e_pure_observers.js',mp='/__pamir_e2e_pure_observers.js';const [world,map]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];
   const def=world.getRoom(CACHE),r=map.roomInfos().get(ROAD),c=map.roomInfos().get(CACHE);
   return {known:def?map.known(p,def):null,hiddenPair:!!r?.hidden.some(e=>e.to===CACHE)&&!!c?.hidden.some(e=>e.to===ROAD),publicPair:!!r?.doors.some(e=>e.to===CACHE)||!!c?.doors.some(e=>e.to===ROAD),cacheMarkers:p.ents.filter(e=>'to'in e&&e.to===CACHE&&'exitShown'in e&&e.exitShown===true).length};
  },{CACHE,ROAD});

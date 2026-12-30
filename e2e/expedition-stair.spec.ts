@@ -3,6 +3,7 @@ import type { Loop } from '../src/engine/loop';
 import type { Game } from '../src/game/game';
 import type { Play } from '../src/game/play';
 import type { Title } from '../src/ui/title';
+import type { Gate } from '../src/game/entities/mech';
 
 import { BIT } from '../src/engine/input';
 import { auditTouches, FannTouch, liveFrames, type FannWindow } from './fann-input';
@@ -10,7 +11,8 @@ import { auditTouches, FannTouch, liveFrames, type FannWindow } from './fann-inp
 test.use({ serviceWorkers: 'block' });
 
 type W = Window & { __game: Game; __loop: Loop };
-const tunnel = 'l_tunnel', stair = 'r_stair';
+const tunnel = 'l_tunnel', stair = 'r_stair', tower = 'r_watch', hall = 'r_hall1';
+const witness='r_threshold_witnessed';
 const slot = 'expedition4:pamir_shadow_slot_0';
 const left = 'ArrowLeft', right = 'ArrowRight';
 type Direction = typeof left | typeof right | 'ArrowDown' | 'ArrowUp';
@@ -67,14 +69,15 @@ async function stairJourney(page: Page, abilities: string[], spawn: string, flag
     });
     return read();
   };
-  const through = async (dir: Direction, target: string, limit = 140) => {
-    await page.keyboard.down(dir);
+  const through = async (dir: Direction, target: string, limit = 140, extra: string[] = []) => {
+    const held=[dir,...extra];
+    for (const key of held) await page.keyboard.down(key);
     try {
       await page.evaluate(({ target, limit }) => {
         const g = (window as unknown as W).__game;
         for (let i = 0; i < limit && (g.scene as Play).def.id !== target; i++) g.update();
       }, { target, limit });
-    } finally { await page.keyboard.up(dir); }
+    } finally { for (const key of held) await page.keyboard.up(key); }
     await updates(8);
     return read();
   };
@@ -196,9 +199,14 @@ test('Ступени: путь от самовара Пещеры, обе воз
   await j.updates(12);
   expect(await j.read()).toMatchObject({room:stair,y:11,deaths:0});
   expect((await j.read()).x).toBeLessThan(1.5);
-  expect((await j.preview()).neighbor).toBeUndefined();
-  await j.picture(info,'sealed-west-tower-and-reading');
-  expect(await j.through(left, 'r_watch', 40)).toMatchObject({room:stair,y:11});
+  // The Watchtower has a real dry, ungated west seam in the delivered map.
+  const west=await j.preview();
+  expect(west.neighbor).toBe(tower);
+  expect(west.visited).not.toContain(tower); // looking across may not discover it
+  await j.picture(info,'open-west-tower-and-reading');
+  expect(await j.through(left,tower,40)).toMatchObject({room:tower,y:11,hp:5,wet:false,deaths:0});
+  expect((await j.preview()).visited).toContain(tower);
+  expect(await j.through(right,stair,40)).toMatchObject({room:stair,y:11,hp:5,wet:false,deaths:0});
   // Drop through the east landing rather than climbing to the optional cache.
   for(let i=0;i<9 && (await j.read()).x<16;i++) {
     await j.keys([right,'KeyX'],8); await j.keys([right],7);
@@ -317,8 +325,29 @@ test('Stair seam both ways on trusted Chromium touch', async ({browser,baseURL},
   } finally { await mobile.close(); }
 });
 
-test('Будущий Колонный зал не открывается старым флагом свидетельства', async ({page})=>{
-  const j=await stairJourney(page,['dash','pogo','swim'],'l_cave',{l_guide_done:1,'boss:nahang':1,r_threshold_witnessed:1});
+// The lower mouth is deliberately open terrain; its live shutter, not a stone
+// placeholder, enforces the exact testimony. Keep the old wrong-key denial
+// and also exercise the genuine imported positive record with ordinary input.
+async function witnessGate(page:Page) {
+  return page.evaluate(key=>{
+    const p=(window as unknown as W).__game.scene as Play;
+    // Hall has three shutters for the same testimony; read the actual paired one.
+    const x=p.def.id==='r_hall1'?133:43,y=p.def.id==='r_hall1'?1:65;
+    const g=p.ents.find((e):e is Gate=>'flag'in e&&e.flag===key&&'solid'in e&&'style'in e&&e.style==='shutter'&&e.x===x*16&&e.y===y*16);
+    return g?{x:g.x/16,y:g.y/16,w:g.w/16,h:g.h/16,active:g.solid.active,flag:g.flag}:null;
+  },witness);
+}
+async function inspectionDrop(j:Awaited<ReturnType<typeof stairJourney>>) {
+  await j.walk(45.69,.11);
+  expect(await j.read()).toMatchObject({room:stair,y:28,hp:5,grounded:true});
+  await j.keys(['ArrowDown','Space'],24,105);
+  expect(await j.read()).toMatchObject({room:stair,y:62,hp:5,grounded:true});
+}
+
+test('Колонный зал: чужие флаги не открывают нижний люк, старое свидетельство открывает оба направления', async ({page,browser,baseURL},info)=>{
+  const wrong={l_guide_done:1,'boss:nahang':1,r_threshold_lifted:1,l_hold_drained:1,l_boat_log:1};
+  const j=await stairJourney(page,['dash','pogo','swim'],'l_cave',wrong);
+  expect(j.resumed.flags[witness]).toBeFalsy();
   await j.place(stair,36.5,25);
   await j.keys(['ArrowDown','Space'],20,22);
   expect(await j.read()).toMatchObject({ room:stair, y:28, wet:false, hp:5 });
@@ -329,5 +358,42 @@ test('Будущий Колонный зал не открывается ста�
     const p=(window as unknown as W).__game.scene as Play;
     return Array.from({length:6},(_,i)=>p.map.get(42+i,67));
   });
-  expect(bottom).toEqual([1,1,1,1,1,1]);
+  expect(bottom).toEqual([1,0,0,0,0,1]); // four authored open tiles with solid lips
+  expect(await witnessGate(page)).toEqual({x:43,y:65,w:4,h:1,active:true,flag:witness});
+  await inspectionDrop(j);
+  const refused=await j.through('ArrowDown',hall,95,['Space']);
+  expect(refused).toMatchObject({room:stair,hp:5,deaths:0,wet:false});
+  expect(refused.y).toBeLessThanOrEqual(65);
+  expect(refused.flags[witness]).toBeFalsy();
+  expect((await j.preview()).neighbor).toBeUndefined();
+  expect((await j.preview()).visited).not.toContain(hall);
+  await j.picture(info,'real-lower-shutter-denies-wrong-keys');
+  // Isolate the other face of the actual barrier, without granting discovery
+  // to the first direction or changing the witness record.
+  await j.place(hall,135.5,5);
+  expect(await witnessGate(page)).toEqual({x:133,y:1,w:4,h:1,active:true,flag:witness});
+  expect(await j.through('ArrowUp',stair,75,['Space'])).toMatchObject({room:hall,hp:5,deaths:0});
+  expect((await j.preview()).neighbor).not.toBe(stair);
+
+  const prior=await browser.newContext({baseURL,serviceWorkers:'block'});
+  try {
+    const oldPage=await prior.newPage();
+    // Restore the exact historical positive receipt from the earlier scenario.
+    // An already earned witness remains valid without fabricating a lifted flag.
+    const old=await stairJourney(oldPage,['dash','pogo','swim'],'l_cave',{l_guide_done:1,'boss:nahang':1,[witness]:1});
+    expect(old.resumed.flags[witness]).toBe(1);
+    expect(old.resumed.flags.r_threshold_lifted).toBeFalsy();
+    await old.place(stair,36.6,28);
+    expect(await witnessGate(oldPage)).toMatchObject({x:43,y:65,w:4,h:1,active:false,flag:witness});
+    await inspectionDrop(old);
+    expect((await old.preview()).visited).not.toContain(hall);
+    expect(await old.through('ArrowDown',hall,100,['Space'])).toMatchObject({room:hall,y:2,hp:5,deaths:0,wet:false});
+    expect(await witnessGate(oldPage)).toMatchObject({x:133,y:1,w:4,h:1,active:false,flag:witness});
+    expect((await old.preview()).visited).toContain(hall);
+    await old.picture(info,'earned-old-witness-opens-real-hall');
+    await old.keys(['Space'],38,8);
+    expect(await old.read()).toMatchObject({room:stair,hp:5,deaths:0});
+    await old.updates(33);
+    expect(await old.read()).toMatchObject({room:stair,y:62,hp:5,deaths:0,flags:{[witness]:1}});
+  } finally { await prior.close(); }
 });

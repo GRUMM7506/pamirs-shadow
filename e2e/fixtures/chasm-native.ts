@@ -24,7 +24,7 @@ export function chasmBoot(page:Page,room=pool,save:Partial<SaveData>={},lang:Lan
 }
 
 export function readChasm(page:Page,rects:readonly Rect[]=[]){
-  return page.evaluate(({tile,water,stone,rects,rooms,panel,purse})=>{
+  return page.evaluate(({tile,water,stone,rects,rooms,panel,purse,glassFlag})=>{
     const w=window as unknown as W,p=w.__game.scene as Play,hero=p.player;
     const bug=p.ents.find(e=>!e.dead&&'mobLook'in e&&e.mobLook==='cbug') as CrystalBug|undefined;
     const next=(p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent?.current;
@@ -39,6 +39,12 @@ export function readChasm(page:Page,rects:readonly Rect[]=[]){
       visited:rooms.filter(id=>p.save.visited.includes(id)),preview:next?.room.id??null,
       physicalFlags:p.map.solids.filter(s=>s.active&&!s.oneWay).map(s=>[s.x/tile,s.y/tile,s.w/tile,s.h/tile]),
       stone:rects.map(([x,y,a,b])=>Array.from({length:a*b},(_,i)=>p.map.get(x+i%a,y+Math.floor(i/a))).every(v=>v===stone)),
+      faceTiles:rects.map(([x,y,a,b])=>Array.from({length:a*b},(_,i)=>p.map.get(x+i%a,y+Math.floor(i/a)))),
+      // The completed map has a real four-tile Glass hatch; its static
+      // aperture is not the lock. Observe the actual authored gate entity
+      // and its dynamic collider, even when it is inactive.
+      glassSeal:p.ents.flatMap(e=>'flag'in e&&e.flag===glassFlag&&'solid'in e&&typeof e.solid==='object'&&e.solid!==null&&'active'in e.solid?
+        [{x:e.x/tile,y:e.y/tile,w:e.w/tile,h:e.h/tile,closed:e.solid.active,physical:p.map.solidRect(e.x+1,e.y+1,e.w-2,e.h-2)}]:[]),
       camLocked:!!p.cam.lock,parts:marks,modal:!!p.modal,
       panelCount:p.ents.filter(e=>!e.dead&&'id'in e&&e.id===panel).length,
       cacheCount:p.ents.filter(e=>!e.dead&&'key'in e&&e.key===purse).length,
@@ -48,7 +54,7 @@ export function readChasm(page:Page,rects:readonly Rect[]=[]){
         .map(e=>{const s=e as unknown as {cx:number;cy:number;vx:number;vy:number};
           return {x:s.cx/tile,y:s.cy/tile,vx:s.vx,vy:s.vy};}),
     };
-  },{tile:TILE,water:T.WATER,stone:T.SOLID,rects,rooms:[wing,glow,chasm,pool,arena,glass,air],panel,purse});
+  },{tile:TILE,water:T.WATER,stone:T.SOLID,rects,rooms:[wing,glow,chasm,pool,arena,glass,air],panel,purse,glassFlag:'design:discover_k_glass'});
 }
 
 /** An ordinary ledge-to-ledge jump using the actual keyboard and momentum. */

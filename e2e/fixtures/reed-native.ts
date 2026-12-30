@@ -1,3 +1,4 @@
+import {installPureObservers} from './preview-source-observers';
 /** Independent card 153 proof. All positive seams use real keyboard or Chromium touch. */
 import {expect,type Page} from '@playwright/test';
 import {TILE} from '../../src/config';
@@ -154,8 +155,8 @@ export async function openRealReedDrawing(page:Page){
 }
 
 export async function reedTravel(page:Page){
-  return page.evaluate(async()=>{
-    const route='/src/ui/worldmap.ts';
+  await installPureObservers(page);return page.evaluate(async()=>{
+    const route='/__pamir_e2e_pure_observers.js';
     const {travelStops,roomInfos}:typeof import('../../src/ui/worldmap')=await import(/* @vite-ignore */ route);
     const p=(window as unknown as Browser).__game.scene as Play;
     return {stops:travelStops(p.save.visited,p.save.flags,p.save.bosses).map(d=>d.id),

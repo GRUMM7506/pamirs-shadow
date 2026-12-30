@@ -1,3 +1,4 @@
+import {installPureObservers} from './fixtures/preview-source-observers';
 import {oldCloudVisits} from './fixtures/rim-cloud-road-native';
 import {expect,test,type Page,type TestInfo} from '@playwright/test';
 import type {Game} from '../src/game/game';
@@ -21,7 +22,7 @@ async function read(page:Page,render=false){
  });return {...b,...a};
 }
 async function mapRead(page:Page){
- return page.evaluate(async({CACHE,ROAD})=>{const g=(window as unknown as W).__game,p=g.scene as Play;g.render(1);g.render(1);const wp='/src/world/world.ts',mp='/src/ui/worldmap.ts';const [world,map]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../src/world/world'),typeof import('../src/ui/worldmap')];
+ await installPureObservers(page);return page.evaluate(async({CACHE,ROAD})=>{const g=(window as unknown as W).__game,p=g.scene as Play;g.render(1);g.render(1);const wp='/__pamir_e2e_pure_observers.js',mp='/__pamir_e2e_pure_observers.js';const [world,map]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../src/world/world'),typeof import('../src/ui/worldmap')];
  const d=world.getRoom(CACHE),r=map.roomInfos().get(ROAD),c=map.roomInfos().get(CACHE);return {known:d?map.known(p,d):null,hiddenPair:!!r?.hidden.some(e=>e.to===CACHE)&&!!c?.hidden.some(e=>e.to===ROAD),publicPair:!!r?.doors.some(e=>e.to===CACHE)||!!c?.doors.some(e=>e.to===ROAD),markers:p.ents.filter(e=>'to'in e&&e.to===CACHE&&'exitShown'in e&&e.exitShown===true).length};
  },{CACHE,ROAD});
 }
@@ -57,7 +58,7 @@ async function earn(j:TrackNative,h:Stroke,i:TestInfo,preview=false){const c=con
 const alphabet:Record<number,{char:string;w:number}>={};let atlasWidth=8;for(const char of new Set(GLYPH_CHARS())){const g=glyphDef(char)!;alphabet[atlasWidth-8]={char,w:g.w};atlasWidth+=g.w+1;}
 async function actualWords(j:TrackNative){return j.page.evaluate(({glyphs,width,height})=>{const g=(window as unknown as W).__game,ctx=g.ctx,old=ctx.drawImage;const words:{text:string;x:number;y:number}[]=[];let run:{image:CanvasImageSource;y:number;next:number;index:number}|null=null;
  ctx.drawImage=new Proxy(old,{apply(draw,context,args){const [image,sx,sy,sw,sh,x,y,dw,dh]=args,c=glyphs[Number(sx)],font=image as {width?:number;height?:number};if(args.length===9&&font.width===width&&font.height===height&&sy===0&&sh===height&&dh===height&&c&&c.w===sw&&dw===sw){const gap=run?Number(x)-run.next:-1;if(run&&run.image===image&&run.y===y&&(gap===0||gap===3)){words[run.index]!.text+=(gap?' ':'')+c.char;run.next=Number(x)+c.w+1;}else{words.push({text:c.char,x:Number(x),y:Number(y)});run={image,y,next:Number(x)+c.w+1,index:words.length-1};}}else run=null;return Reflect.apply(draw,context,args);}});try{g.render(1);}finally{ctx.drawImage=old;}return words;},{glyphs:alphabet,width:atlasWidth,height:GLYPH_H});}
-async function language(j:TrackNative,lang:'ru'|'tg'|'en'){await j.page.evaluate(async(lang)=>{const path='/src/ui/i18n.ts';const m=await import(/* @vite-ignore */path) as typeof import('../src/ui/i18n');m.setLang(lang);(window as unknown as W).__game.settings.lang=lang;},lang);}
+async function language(j:TrackNative,lang:'ru'|'tg'|'en'){await j.page.evaluate(async(lang)=>{const g=(window as unknown as W).__game;g.settings.lang=lang;g.saveSettings();},lang);}
 const views={en:['Album','Cut frame','Frame from the Other Side','The light faded, but its silhouette stayed on film.','Views','Oqsukon','Tea house above the salt flats','White salt flats below. The road to hot tea.','Finds'],ru:['Альбом','Вырезанный кадр','Кадр из Изнанки','Свет ушёл, а силуэт остался на плёнке.','Виды','Оқсукон','Чайхана над солончаками','Белые солончаки внизу. Дорога к тёплому чаю.','Находки'],tg:['Албом','Кадри бурида','Кадр аз Паси парда','Нур рафт, вале соя дар навор монд.','Манзара','Оқсукон','Чойхона болои шӯразор','Шӯразорҳои сафед дар поён. Роҳ ба сӯи чойи гарм.','Ёдгориҳо']} as const;
 const baseTabs={en:['Frescoes','Quests','People','Guardians','Summary'],ru:['Фрески','Задания','Люди','Стражи','Итоги'],tg:['Нақшҳо','Супориш','Одамон','Посбонон','Натиҷа']} as const;
 async function settle(j:TrackNative){await j.page.evaluate(()=>{(window as unknown as W).__game.render(1);});await j.drive([],22);await j.page.evaluate(()=>{(window as unknown as W).__game.render(1);});}

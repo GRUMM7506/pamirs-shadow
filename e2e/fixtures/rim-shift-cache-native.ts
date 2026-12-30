@@ -1,3 +1,4 @@
+import {installPureObservers} from './preview-source-observers';
 /** Card224 genuine keyboard/touch progression and read-only native actor/physical gate evidence. */
 import {expect,type Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
@@ -17,7 +18,7 @@ export async function shiftCacheRead(page:Page,render=false){const b=await shift
  const a=p.ents.find(e=>'heardCount'in e&&'gateReady'in e) as RimShiftCacheSeam|undefined,c=p.ents.find(e=>'entered'in e&&'earned'in e) as RimShiftCacheClaim|undefined;
  return {seam:a?{phase:a.phase,heard:a.heardCount,echo:a.echoTicks,light:a.lightTicks,doubled:a.doubleWitness,armed:a.gateReady,cross:a.canCross(p)}:null,claim:c?{entered:c.entered,earned:c.earned}:null,cacheMarkers:p.ents.filter(e=>'to'in e&&e.to==='rim_shift_cache'&&'exitShown'in e&&e.exitShown===true).length,frescoes:[...p.save.frescoes]};},{render});
  return {...b,...extra};}
-export async function discovery(j:TrackNative,render=true){return j.page.evaluate(async(render)=>{const g=(window as unknown as W).__game,p=g.scene as Play;if(render){g.render(1);g.render(1);}const wp='/src/world/world.ts',mp='/src/ui/worldmap.ts';const [world,map]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];const d=world.getRoom('rim_shift_cache');return {known:d?map.known(p,d):null,preview:(p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent?.current?.room.id??null};},render);}
+export async function discovery(j:TrackNative,render=true){await installPureObservers(j.page);return j.page.evaluate(async(render)=>{const g=(window as unknown as W).__game,p=g.scene as Play;if(render){g.render(1);g.render(1);}const wp='/__pamir_e2e_pure_observers.js',mp='/__pamir_e2e_pure_observers.js';const [world,map]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];const d=world.getRoom('rim_shift_cache');return {known:d?map.known(p,d):null,preview:(p as unknown as {adjacent?:{current?:{room:{id:string}}}}).adjacent?.current?.room.id??null};},render);}
 type CState=Awaited<ReturnType<typeof shiftCacheRead>>;
 export async function cacheWait(j:TrackNative,h:Stroke,keys:string[]|((s:CState)=>string[]),want:(s:CState)=>boolean,max=180){let s=await shiftCacheRead(j.page);for(let n=0;n<max&&!want(s);n++){await h(typeof keys==='function'?keys(s):keys,1);s=await shiftCacheRead(j.page);}expect(want(s),JSON.stringify(s)).toBe(true);return s;}
 export async function oldToolsUpper(j:TrackNative,h:Stroke){await toolsMouth(j,h);await down(j,h,ROAD,3);for(const f of [6,8,11])await drop(j,h,f);}

@@ -547,25 +547,70 @@ async function caveRafik(page:Page){
 }
 test('Устье: после Наҳанга один Рафик разговаривает у самовара, не в нижнем отводе',async({page},info)=>{
   const j=await caveJourney(page,withoutLight,names,{...earlier,[publicProof]:1},['dev','nahang','bronze']);
-  await enterCave(j);
-  expect(await caveRafik(page)).toEqual([{x:19.5,feet:11}]);
-  await j.walk(19.5,.18);
-  expect(await feet(j,cave,11)).toMatchObject({hp:5});
-  await j.keys([up],2,17);
-  await page.waitForFunction(()=>{
+  const arrive=async()=>{
+    await enterCave(j);
+    expect(await caveRafik(page)).toEqual([{x:19.5,feet:11}]);
+    await j.walk(19.5,.18);
+    expect(await feet(j,cave,11)).toMatchObject({hp:5});
+  };
+  const open=async()=>{
+    await j.keys([up],2,17);
+    await page.waitForFunction(()=>{
+      const p=(window as unknown as W).__game.scene as Play;
+      return !!(p.modal as null|{script?:{who:string}[]})?.script?.some(line=>line.who==='rafik');
+    });
+    return j.read();
+  };
+  const modalPosition=()=>page.evaluate(()=>{
     const p=(window as unknown as W).__game.scene as Play;
-    return !!(p.modal as null|{script?:{who:string}[]})?.script?.some(line=>line.who==='rafik');
+    const modal=p.modal as null|{i:number;script?:unknown[]};
+    return modal?.script?{i:modal.i,last:modal.script.length-1}:null;
   });
-  const dialogue=await j.read();
-  expect(dialogue.words).toMatch(/там внизу кто-то дышит/iu);
-  expect(dialogue.flags['talk:r4']).toBe(1);
-  await j.keys(['Enter'],2,10);
+  await arrive();
+  const initial=await raw(page);
+  const dialogue=await open();
+  // A missed early meeting must not be assumed. The current cave scene
+  // introduces the parcel and the actual address before handing it over later.
+  expect(dialogue.words).toMatch(/Всю дорогу думаю про одну посылку/iu);
+  expect(dialogue.words).toMatch(/Сорок лет её возвращали на склад/iu);
+  expect(dialogue.words).toMatch(/Хранителю вершины/iu);
+  expect(dialogue.words).toMatch(/ещё раз перетрясу свой рюкзак/iu);
+  expect(dialogue.flags['talk:r4']).toBeUndefined();
+  expect(await raw(page)).toEqual(initial);
+  for(let n=0;n<16;n++){
+    const pos=await modalPosition();
+    expect(pos).not.toBeNull();
+    if(pos!.i===pos!.last)break;
+    await j.keys(['Enter'],2,16);
+  }
+  expect(await modalPosition()).toMatchObject({i:2,last:2});
+  await j.updates(160);
   await j.picture(info,'cave-mouth-native-rafik-by-the-samovar');
+  expect((await j.read()).flags['talk:r4']).toBeUndefined();
+  expect(await raw(page)).toEqual(initial);
+  // Interrupt the real conversation by reloading the ordinary slot. There
+  // was no checkpoint change or earned receipt merely from opening the modal.
+  expect((await j.continueSlot()).room).toBe(names);
+  await arrive();
+  expect((await open()).words).toBe(dialogue.words);
   for(let n=0;n<16&&(await j.read()).modal;n++)await j.keys(['Enter'],2,16);
-  expect((await j.read()).modal).toBe(false);
+  const complete=await j.read();
+  expect(complete.modal).toBe(false);
+  expect(complete.flags['talk:r4']).toBe(1);
+  expect(complete.flags['talk:r5']).toBeUndefined();
+  const persisted=await raw(page);
+  expect(persisted.flags['talk:r4']).toBe(1);
+  expect(persisted.flags['talk:r5']).toBeUndefined();
+  expect(persisted).toMatchObject({coins:initial.coins,collected:initial.collected,heartShards:initial.heartShards});
   await toNames(j);
   await enterCave(j);
   expect(await caveRafik(page)).toEqual([{x:19.5,feet:11}]);
+  expect((await j.continueSlot()).flags['talk:r4']).toBe(1);
+  await arrive();
+  expect((await open()).words).not.toBe(dialogue.words);
+  const after=await raw(page);
+  expect(after.flags['talk:r4']).toBe(1);
+  expect(after).toMatchObject({coins:initial.coins,collected:initial.collected,heartShards:initial.heartShards});
 });
 
 test('Устье: после Стража тёмных пещер Рафик ушёл, но тот же настоящий стык остаётся открыт',async({page})=>{

@@ -1,3 +1,4 @@
+import {installPureObservers} from './preview-source-observers';
 /** Card227: third distinct native Hook and physically discovered hidden branch. */
 import {expect,type Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
@@ -19,10 +20,10 @@ export async function cacheBoot(page:Page,room=TRACK7,extra:Partial<SaveData>={}
 }
 export async function cacheRead(page:Page,render=false){
  const base=await windRoadRead(page,render);
- const extra=await page.evaluate(async({render,CACHE,ROAD})=>{
+ await installPureObservers(page);const extra=await page.evaluate(async({render,CACHE,ROAD})=>{
   const g=(window as unknown as W).__game,p=g.scene as Play,a=p.windCacheSeam,c=p.ents.find(e=>'entered'in e&&'earned'in e) as RimWindCacheClaim|undefined;
   if(render){g.render(1);g.render(1);}
-  const wp='/src/world/world.ts',mp='/src/ui/worldmap.ts';
+  const wp='/__pamir_e2e_pure_observers.js',mp='/__pamir_e2e_pure_observers.js';
   const [world,map]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];
   const d=world.getRoom(CACHE),road=map.roomInfos().get(ROAD),hidden=map.roomInfos().get(CACHE);
   return {seam:a?{phase:a.phase,hook:a.hookWitness,pop:a.hookReleased,landing:a.landingWitness,ready:a.gateReady,canCross:a.canCross(p)}:null,

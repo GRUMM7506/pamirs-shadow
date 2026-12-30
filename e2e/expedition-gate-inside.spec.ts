@@ -415,8 +415,29 @@ for(const opened of [false,true]){
         await liveFrames(page,3);
       };
       if(!opened){
-        await move(outside,20.25,true);
-        expect((await pose()).x).toBeGreaterThan(18.9);
+        // First four drops share only x19..20 of one-way boards. The
+        // solid lip ends at x19; a center-only x>18.9 can still leave the
+        // player's left body overlapping the lip, and a delayed real touch
+        // release can overshoot even that. Steer/nudge to real support.
+        await move(outside,21.1,true);
+        const contact=()=>page.evaluate(()=>{
+          const p=(window as unknown as FannWindow).__game.scene as Play,q=p.player,b=q.body;
+          return {room:p.def.id,center:q.cx/16,left:b.x/16,right:(b.x+b.w)/16,y:q.bottom/16,ground:q.onGround,hp:p.hp,
+            vx:b.vx,solidBelow:p.map.solidRect(b.x,b.y+1,b.w,b.h),oneWay:p.map.oneWayBelow(b.x,b.y+b.h,b.w)};
+        });
+        const ready=(s:Awaited<ReturnType<typeof contact>>)=>s.left>=19&&s.right<=21&&!s.solidBelow&&s.oneWay&&Math.abs(s.vx)<.25;
+        await liveFrames(page,8);
+        let stance=await contact();
+        for(let n=0;n<10&&!ready(stance);n++){
+          expect(stance).toMatchObject({room:outside,y:28,ground:true,hp:5});
+          const west=stance.center>20;
+          await t.stick(west?-32:32,0);await t.mask(west?BIT.left:BIT.right);
+          await liveFrames(page,1);await t.release();await liveFrames(page,8);
+          stance=await contact();
+        }
+        expect(stance,JSON.stringify(stance)).toMatchObject({room:outside,y:28,ground:true,hp:5,solidBelow:false,oneWay:true});
+        expect(ready(stance),JSON.stringify(stance)).toBe(true);
+        console.log('GATE_INSIDE_SETTLED_REAL_TOUCH '+JSON.stringify(stance));
         for(const f of [31,34,37,40])await dropTouch(outside,f);
         await move(outside,16.65,true);
         for(const f of [43,46,48])await dropTouch(outside,f);

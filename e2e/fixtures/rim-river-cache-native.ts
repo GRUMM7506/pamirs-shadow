@@ -1,3 +1,4 @@
+import {installPureObservers} from './preview-source-observers';
 /** Unexecuted draft: all movement and proof use actual native held input. */
 import {expect,type Page} from '@playwright/test';
 import type {Game} from '../../src/game/game';
@@ -16,10 +17,10 @@ export async function riverCacheArchive(page:Page,extra:Partial<SaveData>={},roo
  const j=await reedBoot(page,CACHE,{...spoorArchive,visited:[...riverVisits,CACHE],abilities:['double','swim'],bosses:riverBosses,flags:{...spoorArchive.flags,[PASS]:1,[RECEIPT]:1},collected:[BIRD],...extra},{quality:0});await j.boot();return j;
 }
 export async function riverCacheRead(page:Page,render=false){
- const base=await riverRead(page,render),extra=await page.evaluate(async({CACHE,RIM,render})=>{
+ await installPureObservers(page);const base=await riverRead(page,render),extra=await page.evaluate(async({CACHE,RIM,render})=>{
  const g=(window as unknown as W).__game,p=g.scene as Play,a=p.riverCacheSeam,c=p.ents.find(e=>e.constructor.name==='RimRiverCacheClaim') as RimRiverCacheClaim|undefined;
  if(render){g.render(1);g.render(1);}
- const wp='/src/world/world.ts',mp='/src/ui/worldmap.ts';
+ const wp='/__pamir_e2e_pure_observers.js',mp='/__pamir_e2e_pure_observers.js';
  const [world,map]=await Promise.all([import(/* @vite-ignore */wp),import(/* @vite-ignore */mp)]) as [typeof import('../../src/world/world'),typeof import('../../src/ui/worldmap')];
  const def=world.getRoom(CACHE),road=map.roomInfos().get(RIM),hidden=map.roomInfos().get(CACHE);
  return {seam:a?{phase:a.phase,under:a.underWitness,refill:a.airRecovery,pocket:a.pocketWitness,surface:a.surfaceWitness,ready:a.gateReady,canCross:a.canCross(p)}:null,claim:p.def.id===CACHE&&c?{entered:c.entered,earned:c.earned}:null,known:def?map.known(p,def):null,hiddenPair:!!road?.hidden.some(e=>e.to===CACHE)&&!!hidden?.hidden.some(e=>e.to===RIM),publicPair:!!road?.doors.some(e=>e.to===CACHE)||!!hidden?.doors.some(e=>e.to===RIM),cacheMarkers:p.ents.filter(e=>'to'in e&&e.to===CACHE&&'exitShown'in e&&e.exitShown===true).length};

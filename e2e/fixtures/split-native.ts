@@ -1,3 +1,4 @@
+import {installPureObservers} from './preview-source-observers';
 /** Card 154 proof helpers. Positive room changes are always made by trusted player input. */
 import {expect,type Page} from '@playwright/test';
 import {TILE} from '../../src/config';
@@ -70,9 +71,9 @@ export async function liftReedBack(j:ReedNative){
 }
 
 /** View/door discovery is read from runtime; do not activate any map or quest receipt. */
-export function splitTopology(page:Page){
-  return page.evaluate(async()=>{
-    const path='/src/ui/worldmap.ts';
+export async function splitTopology(page:Page){
+  await installPureObservers(page);return page.evaluate(async()=>{
+    const path='/__pamir_e2e_pure_observers.js';
     const {travelStops,roomInfos}:typeof import('../../src/ui/worldmap')=await import(/* @vite-ignore */ path);
     const p=(window as unknown as WB).__game.scene as Play;
     return {doors:roomInfos().get(p.def.id)?.doors.map(d=>d.to)??[],
