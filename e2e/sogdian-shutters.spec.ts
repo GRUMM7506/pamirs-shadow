@@ -6,7 +6,7 @@ import type { TouchControls } from '../src/ui/touch';
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
 test('Чароғ ведёт свет до шахты: обрыв, повтор, противовес и оба подхода к Стражу', async ({ page }) => {
-  await page.goto('/?room=r_temple&ab=dash,pogo,wall,swim,light&hd=1');
+  await page.goto('/?world=archive169&room=r_temple&ab=dash,pogo,wall,swim,light&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -89,13 +89,13 @@ test('Чароғ ведёт свет до шахты: обрыв, повтор, 
 
 test('Обычные лампы не дают обойти главу, а старый слот после Стража сохраняет доступ', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'r_well', abilities: ['dash', 'pogo', 'wall', 'swim', 'light'], coins: 83,
       visited: ['r_well', 'r_boss'], flags: { 'boss:bronze': 1, 'well:open': 1, 'crypt:open': 1 },
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -125,7 +125,7 @@ test('Обычные лампы не дают обойти главу, а ста
 });
 
 test('Шахта: четыре уступа возвращают к Храму обычными прыжками', async ({ page }) => {
-  await page.goto('/?room=r_sogd_daylight&tx=21&ty=14&ab=light&hd=1');
+  await page.goto('/?world=archive169&room=r_sogd_daylight&tx=21&ty=14&ab=light&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
   const path = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -166,7 +166,7 @@ test('Тач: от чаши до шахты с двумя пальцами, бе
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   try {
     const page = await context.newPage();
-    await page.goto(new URL('/?room=r_sogd_rail&tx=24&ty=14&ab=light&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`).href);
+    await page.goto(new URL('/?world=archive169&room=r_sogd_rail&tx=24&ty=14&ab=light&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`).href);
     await page.waitForFunction(() => {
       const p = (window as unknown as GameWindow).__dev?.play();
       return p && p.player.onGround;

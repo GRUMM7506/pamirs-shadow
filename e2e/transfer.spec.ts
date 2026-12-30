@@ -22,6 +22,7 @@ interface TitleScene {
   slots: ({ coins: number } | null)[];
   mainItems(): string[];
   mainY(i: number): number;
+  mainPoint(i:number):{x:number;y:number};
 }
 type W = { __dev?: unknown; __game: { scene: TitleScene } };
 const title = <T>(page: Page, f: (t: TitleScene) => T): Promise<T> =>
@@ -249,8 +250,8 @@ test('телефон: перенос открывается пальцем, по
   await expect.poll(() => title(page, (t) => t.t)).toBeGreaterThan(20);
   await tap(240, 60); // «нажми любую кнопку»
   await expect.poll(() => title(page, (t) => t.page)).toBe('main');
-  const at = await title(page, (t) => t.mainY(t.mainItems().indexOf('Перенос прогресса')));
-  await tap(240, at + 5);
+  const at = await title(page, (t) => t.mainPoint(t.mainItems().indexOf('Перенос прогресса')));
+  await tap(at.x, at.y);
   await expect.poll(() => title(page, (t) => t.page)).toBe('transfer');
   // «Вставить код»: под заголовком второго раздела
   const row = await title(page, (t) => t.transfer!.items().indexOf('Вставить код'));

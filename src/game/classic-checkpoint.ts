@@ -1,9 +1,9 @@
 import type { SaveData } from './save';
-import { parseRoom } from '../world/room';
-import { getRoom } from '../world/world';
+import { parseRoom, type RoomDef } from '../world/room';
 
 /**
- * Migration table from the 165-room main (eed6996) to the 95-room map (2fef992).
+ * The 70 checksummed addresses from the 165-room main (eed6996), plus the four
+ * later Sharif pilot rooms in interim Classic169. Never a migration between worlds.
  * The first field is an existing roof/samovar, the other two are the archived
  * dimensions in screen cells (for validating an exported dropped-coin location).
  * The rooms themselves stay in Git and in the v4 work, never in Classic's registry.
@@ -79,17 +79,35 @@ const RETIRED: Readonly<Record<string, readonly [fallback: string, width: number
   h_open_ledger: ['h_gate', 1, 1],
   t_survey_lookout: ['t_camp', 1, 1],
   t_survey_fork: ['t_camp', 1, 1],
+  k_resonance_01: ['k_entry', 2, 3],
+  k_sharif_arch: ['k_entry', 3, 2],
+  k_sharif_shop: ['k_entry', 1, 1],
+  k_sill_01: ['k_entry', 1, 1],
 };
 
-export function retiredRoom(id: string): (typeof RETIRED)[string] | undefined {
-  return Object.hasOwn(RETIRED, id) ? RETIRED[id] : undefined;
+/** Restoring a Classic95 save never changes the active game mode or its storage namespace. */
+export interface CheckpointWorld {
+  readonly classic95: boolean;
+  readonly lookup: (id: string) => RoomDef | undefined;
 }
 
-/** Keep all progress and collectable IDs; translate only a checkpoint unavailable on this map. */
-export function restoreClassicCheckpoint(s: SaveData): boolean {
-  if (getRoom(s.room)) return false;
-  const retired = retiredRoom(s.room);
-  const def = retired && getRoom(retired[0]);
+export function retiredRoom(id: string, world: CheckpointWorld): (typeof RETIRED)[string] | undefined {
+  return world.classic95 && Object.hasOwn(RETIRED, id) ? RETIRED[id] : undefined;
+}
+
+/** Imported dropped coins may legally remain in a retired room (but are not spawned in Classic95). */
+export function saveRoomBounds(id: string, world: CheckpointWorld): { w: number; h: number } | undefined {
+  const live = world.lookup(id);
+  if (live) return live;
+  const archive = retiredRoom(id, world);
+  return archive && { w: archive[1], h: archive[2] };
+}
+
+/** In-memory only. Old slot bytes must remain untouched until the next ordinary save. */
+export function restoreClassicCheckpoint(s: SaveData, world: CheckpointWorld): boolean {
+  if (!world.classic95 || world.lookup(s.room)) return false;
+  const retired = retiredRoom(s.room, world);
+  const def = retired && world.lookup(retired[0]);
   const checkpoint = def && parseRoom(def).ents.find((e) => e.type === 'save');
   if (!def || !checkpoint) return false;
   s.archivedCheckpoint ??= { room: s.room, saveId: s.saveId };

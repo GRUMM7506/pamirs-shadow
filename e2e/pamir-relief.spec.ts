@@ -5,7 +5,7 @@ import type { Loop } from '../src/engine/loop';
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
 test('Памир: подцепить страховку, вытянуть дозорного, прочесть записку, известить Хисор и открыть Пик', async ({ page }) => {
-  await page.goto('/?room=p_shrine&ab=dash,pogo,wall,swim,light,double,hook&hd=1');
+  await page.goto('/?world=archive169&room=p_shrine&ab=dash,pogo,wall,swim,light,double,hook&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const route = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -77,7 +77,7 @@ test('Памир: подцепить страховку, вытянуть доз
     const eastRope = p.player.hookTarget?.x;
     step('', 16);
     const safe = p.hp === ledgeHp;
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
     return { withoutHook, rope, station, premature, rescue, reply, note, open, eastRope, safe, beforeHook, aim, raised, beforeReply, sent };
   });
   expect(route).toMatchObject({
@@ -86,7 +86,7 @@ test('Памир: подцепить страховку, вытянуть доз
     reply: expect.stringContaining('снимает рукавицы'), note: true, open: true, eastRope: 376, safe: true,
   });
 
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const loaded = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -102,13 +102,13 @@ test('Памир: подцепить страховку, вытянуть доз
 
 test('Слот после победы над Барсом не требует повторной спасательной главы', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'p_camp', abilities: ['dash', 'pogo', 'wall', 'swim', 'light', 'double', 'hook'],
       coins: 73, flags: { 'boss:leopard': 1 }, bosses: ['leopard'],
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -123,7 +123,7 @@ test('Слот после победы над Барсом не требует �
 });
 
 test('Ненатянутый канат не поднимает салазки и не открывает выход', async ({ page }) => {
-  await page.goto('/?room=p_relief_winch&ab=dash,hook&hd=1');
+  await page.goto('/?world=archive169&room=p_relief_winch&ab=dash,hook&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -142,13 +142,13 @@ test('Ненатянутый канат не поднимает салазки �
 
 test('Старый слот, уже побывавший на Пике, не обязан отправлять донесение', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'p_bridge', abilities: ['dash', 'pogo', 'wall', 'swim', 'light', 'double', 'hook'],
       coins: 19, flags: { pamir_relief_done: 1 }, visited: ['p_bridge', 'p_peak'],
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -163,7 +163,7 @@ test('Старый слот, уже побывавший на Пике, не о�
 });
 
 test('Новый слот: восточный выход закрыт до спасения, Пик закрыт до донесения', async ({ page }) => {
-  await page.goto('/?room=p_relief_winch&ab=dash,pogo,wall,swim,light,double,hook&hd=1');
+  await page.goto('/?world=archive169&room=p_relief_winch&ab=dash,pogo,wall,swim,light,double,hook&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;

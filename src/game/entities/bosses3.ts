@@ -6,12 +6,18 @@
 import { TILE } from '../../config';
 import { sound } from '../../audio/sound';
 import { PK } from '../../gfx/particles';
+import { KHURSHED_ASHT_EYE,drawKhurshedAsht,drawKhurshedPendingTracks,drawKhurshedStandSweep } from '../../gfx/khurshed-asht';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { Boss, BOSS_TYPES, Shockwave } from './bosses';
 import { Sheep, springOff } from './flock';
+import {KHURSHED_RAM_TIERS,KhurshedRam,khurshedRamMouths,khurshedRamPad,type RamMouth,type RamSummonView} from './khurshed-rams';
+import {KHURSHED_STAND_FLOOR,KHURSHED_STAND_TIERS,KhurshedStandSweep,standFlight,type StandBeat,type StandPhase,type StandTell} from './khurshed-last-stand';
 import { prompt } from './items';
-import { Npc } from './npcs';
+import { Npc,pickTalk } from './npcs';
+import {ASHT_FOLD_CHALLENGE,ASHT_FOLD_WORDS} from '../../story/expedition-asht-fold';
+import {ASHT_FOLD_LAYOUT,isAuthoredAshtFold} from '../../world/asht-fold-route';
+import {atlas,expedition} from '../../world/expedition-mode';
 import { test } from '../../story/cond';
 import { D, drawFluffy, E, L, penAt, penWhite, R, star } from './wildart';
 
@@ -508,6 +514,13 @@ function kSit(t: number, o: KOpts): void {
 }
 
 
+type FoldSpan = readonly [left: number, right: number];
+const FOLD_DECK: FoldSpan = [ASHT_FOLD_LAYOUT.lane[0] * TILE, (ASHT_FOLD_LAYOUT.lane[1] + 1) * TILE];
+
+function clampFoldX(x: number, span: FoldSpan, width: number): number {
+  return Math.max(span[0], Math.min(span[1] - width, x));
+}
+
 /** Посох-бумеранг: летит через кошару и возвращается в руку. Низкий — перепрыгнуть, высокий — не прыгать. */
 export class Crook extends Entity {
   life = 0;
@@ -522,6 +535,7 @@ export class Crook extends Entity {
     this.w = 20;
     this.h = 8;
     this.x = owner.cx + dir * 34 - 10;
+    if (owner.foldDeck) this.x = clampFoldX(this.x, owner.foldDeck, this.w);
     this.y = y - 4;
     this.vx = dir * v0;
     this.touchDamage = 1;
@@ -531,6 +545,15 @@ export class Crook extends Entity {
     this.life++;
     this.vx -= this.dir * 0.105;
     this.x += this.vx;
+    const deck = this.owner.foldDeck;
+    if (deck && this.x !== clampFoldX(this.x, deck, this.w)) {
+      this.x = clampFoldX(this.x, deck, this.w);
+      if (this.vx * this.dir < 0) {
+        this.dead = true;
+        return;
+      }
+      this.vx = -this.dir * Math.max(2, Math.abs(this.vx) * 0.6);
+    }
     // о стену — сразу назад
     if (this.vx * this.dir > 0 && p.map.solidRect(this.x + 4, this.y + 2, this.w - 8, this.h - 4)) this.vx = -this.dir * Math.max(2, Math.abs(this.vx) * 0.6);
     if (this.life % 3 === 0) p.parts.spawn(this.cx, this.cy, 0, 0, 10, '#ffe0a0', 1, 0, PK.GLOW, 0.9);
@@ -565,7 +588,9 @@ export class Crook extends Entity {
     D(Math.round(-c * 11), Math.round(-sn * 11), WOOD2);
   }
   override lights(p: Play): void {
-    p.lightLayer.add(this.cx, this.cy, 22, '#ffd8a0', 0.35);
+    const deck = this.owner.foldDeck;
+    const radius = deck ? Math.min(22, this.cx - deck[0], deck[1] - this.cx) : 22;
+    if (radius > 0) p.lightLayer.add(this.cx, this.cy, radius, '#ffd8a0', 0.35);
   }
 }
 
@@ -581,6 +606,7 @@ export class StampedeSheep extends Entity {
     floor: number,
     readonly dir: number,
     private readonly horned: boolean,
+    private readonly deck?: FoldSpan,
   ) {
     super();
     this.w = 18;
@@ -600,10 +626,14 @@ export class StampedeSheep extends Entity {
       this.vy += 0.3;
       this.y += this.vy;
       this.x += this.dir * 1.2;
-      if (this.out > 34) this.dead = true;
+      if (this.out > 34 || (this.deck && this.x !== clampFoldX(this.x, this.deck, this.w))) this.dead = true;
       return;
     }
     this.x += this.dir * 3.3;
+    if (this.deck && this.x !== clampFoldX(this.x, this.deck, this.w)) {
+      this.dead = true;
+      return;
+    }
     if (springOff(p, this)) this.squash = 1;
     if (this.life % 5 === 0) p.parts.spawn(this.cx - this.dir * 8, this.y + this.h, -this.dir * 0.4, -0.5, 12, '#c8a878', 1, 0.05, PK.SQUARE);
     if (this.life % 40 === 7) sound.sfx('bleat', 1 + (this.life % 3) * 0.15, 0.35);
@@ -629,6 +659,18 @@ export class StampedeSheep extends Entity {
   }
 }
 
+// Sheep thrown onto this deck still spring the player, but may not wander into other room routes.
+class FoldCombatSheep extends Sheep {
+  constructor(p: Play, private readonly deck: FoldSpan) { super(p, 0, 0); }
+
+  override move(p: Play, vx: number, vy: number): [boolean, boolean] {
+    const wanted = this.x + vx;
+    const target = clampFoldX(wanted, this.deck, this.w);
+    const [hx, hy] = super.move(p, target === wanted ? vx : target - this.x, vy);
+    return [hx || target !== wanted, hy];
+  }
+}
+
 /** Барашек, которого швырнул чабан: в полёте — снаряд, приземлился — обычная овца. На неё можно запрыгнуть. */
 export class TossedSheep extends Entity {
   life = 0;
@@ -638,11 +680,12 @@ export class TossedSheep extends Entity {
     private vx: number,
     private vy: number,
     private readonly floor: number,
+    private readonly deck?: FoldSpan,
   ) {
     super();
     this.w = 16;
     this.h = 12;
-    this.x = x - 8;
+    this.x = this.deck ? clampFoldX(x - 8, this.deck, this.w) : x - 8;
     this.y = y - 6;
     this.touchDamage = 1;
     this.z = 2;
@@ -653,18 +696,24 @@ export class TossedSheep extends Entity {
     this.x += this.vx;
     this.y += this.vy;
     if (this.life % 16 === 3) sound.sfx('bleat', 1.5, 0.4);
-    if (this.x < 20 || this.x > p.map.pw - 36) this.vx = -this.vx;
+    if (this.deck) {
+      const edge = clampFoldX(this.x, this.deck, this.w);
+      if (this.x !== edge) {
+        this.x = edge;
+        this.vx = -this.vx;
+      }
+    } else if (this.x < 20 || this.x > p.map.pw - 36) this.vx = -this.vx;
     if (this.y + this.h < this.floor || this.vy <= 0) return;
     // приземлилась: отряхнулась и пасётся. В кошаре не больше трёх — старшая уходит
     this.dead = true;
-    const s = new Sheep(p, 0, 0);
-    s.x = this.x;
+    const s = this.deck ? new FoldCombatSheep(p, this.deck) : new Sheep(p, 0, 0);
+    s.x = this.deck ? clampFoldX(this.x, this.deck, s.w) : this.x;
     s.y = this.floor - s.h;
     s.homeX = s.x;
     s.squash = 1;
     s.fluffy = true;
     s.facing = this.vx > 0 ? 1 : -1;
-    const flock = p.ents.filter((e) => e instanceof Sheep && !e.dead);
+    const flock = p.ents.filter((e) => e instanceof Sheep && !e.dead && (!this.deck || e instanceof FoldCombatSheep));
     if (flock.length >= 3) {
       const old = flock[0]!;
       old.dead = true;
@@ -694,7 +743,7 @@ export class TossedSheep extends Entity {
 }
 
 /** Каким приёмам какой номер состояния (нужно тестам и снимкам). */
-export const K = { idle: 0, flop: 1, crook: 2, whistle: 3, roll: 4, dazed: 5, rest: 6, toss: 7, bump: 8, tea: 9 } as const;
+export const K = { idle: 0, flop: 1, crook: 2, whistle: 3, roll: 4, dazed: 5, rest: 6, toss: 7, bump: 8, tea: 9, summon: 10, finalStand: 11 } as const;
 /** Чаепитие: сколько кадров он пьёт и на какую долю здоровья поправляется, если не помешать. */
 export const TEA_FRAMES = 150;
 export const TEA_HEAL = 0.12;
@@ -704,6 +753,7 @@ const TEA_SIPS = 8;
 // 10. Хуршед — чабан Ашта.
 export class Khurshed extends Boss {
   readonly bossId = 'khurshed';
+  readonly foldDeck?: FoldSpan;
   /** Пузом сверху и клубком — тяжёлые удары. */
   protected override heavyStates: readonly number[] = [K.flop, K.roll];
   readonly title = 'Хуршед';
@@ -727,9 +777,192 @@ export class Khurshed extends Boss {
   teaLeft = 1;
   /** Пиалу выбили из рук — чай разлит. */
   private spilled = false;
+  private ramMouths:readonly RamMouth[]=[];
+  private rams:KhurshedRam[]=[];
+  private ramReleased=0;
+  private ramStarted=-1;
+  private ramRecovery=-1;
+  private ramCalledPhase=0;
+  private ramSafeUntil=0;
+  private finalStarted=false;
+  private standStep=0;
+  private standRound=0;
+  private standBeat:StandBeat='low';
+  private standPhase:StandPhase='tell';
+  private standAt=0;
+  private standDuration=0;
+  private standDirection:1|-1=1;
+  private standMouth?:RamMouth;
+  private standFlight?:StandTell['flight'];
+  private standCount=0;
+  private standTick=-1;
+  private standHazard?:KhurshedStandSweep|KhurshedRam;
+
+  get encounterPhase():number{return this.finalStarted?4:this.phase;}
+  get standTell():StandTell|null{
+    if(!this.foldDeck||!this.finalStarted||this.state!==K.finalStand||this.dyingT>0)return null;
+    return {beat:this.standPhase==='open'?'open':this.standBeat,phase:this.standPhase,elapsed:this.animT-this.standAt,
+      duration:this.standDuration,direction:this.standDirection,x:this.cx,floor:KHURSHED_STAND_FLOOR,mouth:this.standMouth?.x,
+      round:this.standRound,step:this.standStep,count:this.standCount,
+      flight:this.standPhase==='open'?undefined:this.standFlight};
+  }
+
+  get ramSummon():RamSummonView|null{
+    if(!this.foldDeck||this.state!==K.summon||this.ramStarted<0||this.dyingT>0||!this.ramMouths.length)return null;
+    return {phase:this.ramRecovery>=0?'recovery':this.ramReleased?'release':'call',
+      elapsed:this.animT-this.ramStarted,duration:this.ramMouths[0]!.delay,mouths:this.ramMouths};
+  }
+
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 60, 68, 78);
+    if (expedition && !atlas && !p.rush && isAuthoredAshtFold(p.def)) {
+      this.foldDeck = FOLD_DECK;
+      this.hp=this.maxHp=Math.round(this.maxHp*KHURSHED_STAND_TIERS[p.rules.id].hp);
+      this.touchDamage = 0;
+    }
   }
+  override shouldWake(p: Play): boolean {
+    if (!this.foldDeck) return super.shouldWake(p);
+    const player = p.player;
+    return player.state === 'normal' && player.onGround &&
+      Math.abs(player.y + player.body.h - ASHT_FOLD_LAYOUT.lane[2] * TILE) <= 1 &&
+      player.cx - player.body.w / 2 >= this.foldDeck[0] &&
+      player.cx <= ASHT_FOLD_LAYOUT.wake * TILE;
+  }
+  override wake(p:Play):void {
+    super.wake(p);
+    if(this.foldDeck&&p.bossIntro)p.bossIntro.sub=ASHT_FOLD_CHALLENGE[p.game.settings.lang];
+  }
+  override move(p: Play, vx: number, vy: number): [boolean, boolean] {
+    if (!this.foldDeck) return super.move(p, vx, vy);
+    const wanted = this.x + vx;
+    const target = clampFoldX(wanted, this.foldDeck, this.w);
+    const [hx, hy] = super.move(p, target === wanted ? vx : target - this.x, vy);
+    return [hx || target !== wanted, hy];
+  }
+  private tryRamSummon(p:Play):boolean{
+    if(!this.foldDeck||this.ramCalledPhase>=this.phase||this.retortT>0||!this.onGround(p)||
+      p.ents.some(e=>!e.dead&&(e instanceof Crook||e instanceof StampedeSheep&&e.touchDamage>0||
+        e instanceof TossedSheep||e instanceof Shockwave)))return false;
+    const tier=KHURSHED_RAM_TIERS[p.rules.id];
+    const mouths=khurshedRamMouths(tier,this.phase,p.player.cx);
+    if(!mouths.length||!mouths.every(m=>khurshedRamPad(p,m.x)))return false;
+    this.ramCalledPhase=this.phase;
+    this.ramMouths=mouths;this.ramReleased=0;this.ramStarted=this.animT;this.ramRecovery=-1;
+    this.press=0;
+    this.begin(K.summon);
+    this.tell(tier.call,.84);
+    sound.sfx('whistle',.76,.7);
+    return true;
+  }
+
+  private runRamSummon(p:Play):void{
+    const view=this.ramSummon;
+    if(!view){this.setState(K.idle);return;}
+    const tier=KHURSHED_RAM_TIERS[p.rules.id];
+    const mouth=this.ramMouths[this.ramReleased];
+    if(mouth&&view.elapsed>=mouth.delay){
+      this.ramReleased++;
+      if(khurshedRamPad(p,mouth.x)&&this.rams.filter(e=>!e.dead).length<2){
+        const ram=new KhurshedRam(p,this,mouth,tier);
+        this.rams.push(ram);
+        p.ents.push(ram);
+        p.parts.burst(mouth.x,ASHT_FOLD_LAYOUT.lane[2]*TILE-4,9,'#c6a16a',1.5,p.rng,20,.08,1);
+        sound.sfx('bleat',.72,.55);
+      }
+    }
+    if(this.ramReleased<this.ramMouths.length||this.rams.some(e=>!e.dead))return;
+    if(this.ramRecovery<0){
+      this.ramRecovery=this.animT;
+      this.windup=0;
+    }else if(this.animT-this.ramRecovery>=tier.settle){
+      this.clearSummonedRams();
+      // The courier can finish a jump or step clear before body contact returns.
+      this.ramSafeUntil=this.animT+14;
+      this.setState(K.idle);
+    }
+  }
+
+  private clearSummonedRams():void{
+    for(const ram of this.rams)ram.retire();
+    this.rams=[];this.ramMouths=[];this.ramReleased=0;this.ramStarted=-1;this.ramRecovery=-1;
+  }
+
+  private startLastStand(p:Play):void{
+    this.curl(p,false);
+    this.clearSummonedRams();
+    // A new beat never inherits a returning projectile or a previous charge.
+    for(const e of p.ents){
+      if(e instanceof Crook||e instanceof Shockwave||e instanceof StampedeSheep||e instanceof TossedSheep){
+        e.dead=true;e.touchDamage=0;
+      }
+    }
+    this.finalStarted=true;
+    this.retortT=this.press=0;
+    this.touchDamage=0;
+    this.setState(K.finalStand);
+    this.prepareStandBeat(p);
+  }
+
+  private prepareStandBeat(p:Play):void{
+    const tier=KHURSHED_STAND_TIERS[p.rules.id];
+    this.standCount=tier.sequence.length;
+    this.standBeat=tier.sequence[(this.standRound+this.standStep)%tier.sequence.length]!;
+    this.standPhase='tell';
+    this.standAt=this.animT;
+    this.standDuration=this.standBeat==='ram'?tier.ramTell:tier.tell;
+    this.standDirection=p.player.cx<this.cx?-1:1;
+    this.facing=this.standDirection;
+    this.standMouth=undefined;
+    this.standFlight=undefined;
+    if(this.standBeat==='ram'){
+      const mouth=khurshedRamMouths(KHURSHED_RAM_TIERS[p.rules.id],3,p.player.cx)[0];
+      if(mouth&&khurshedRamPad(p,mouth.x)){
+        this.standMouth=mouth;
+        this.standDirection=mouth.direction;
+        this.facing=mouth.direction;
+      }
+    }else this.standFlight=standFlight(this.cx,this.standBeat,this.standDirection,tier.reach);
+    this.tell(this.standDuration,this.standBeat==='high'?1.25:this.standBeat==='low'?.73:.94);
+  }
+
+  private runLastStand(p:Play):void{
+    if(this.standTick===this.animT)return;
+    this.standTick=this.animT; // Boss tempo may call fight twice, not two actual tell ticks.
+    const tier=KHURSHED_STAND_TIERS[p.rules.id],elapsed=this.animT-this.standAt;
+    if(this.standPhase==='tell'&&elapsed>=this.standDuration){
+      this.standAt=this.animT;this.standDuration=0;this.standPhase='active';this.windup=0;
+      if(this.standBeat==='ram'){
+        if(this.standMouth&&khurshedRamPad(p,this.standMouth.x)){
+          this.standHazard=new KhurshedRam(p,this,this.standMouth,KHURSHED_RAM_TIERS[p.rules.id]);
+          sound.sfx('bleat',.75,.6);
+        }
+      }else{
+        this.standHazard=new KhurshedStandSweep(this,this.standBeat,this.standDirection,tier.speed,tier.reach);
+        sound.sfx('swing',1.1,this.standBeat==='high'?.58:.74);
+      }
+      if(this.standHazard)p.ents.push(this.standHazard);
+    }
+    if(this.standPhase==='active'&&(!this.standHazard||this.standHazard.dead)){
+      this.standHazard=undefined;
+      this.standAt=this.animT;this.standDuration=tier.gap;this.standPhase='gap';
+    }else if(this.standPhase==='gap'&&elapsed>=this.standDuration){
+      if(++this.standStep<this.standCount)this.prepareStandBeat(p);
+      else{
+        this.standAt=this.animT;this.standDuration=tier.open;this.standPhase='open';
+        sound.sfx('land',.64,.52);
+      }
+    }else if(this.standPhase==='open'&&elapsed>=this.standDuration){
+      this.standRound++;this.standStep=0;
+      this.prepareStandBeat(p);
+    }
+  }
+
+  override shielded(dir:number,kind:Parameters<Boss['onHit']>[3],p:Play):boolean{
+    return !!this.foldDeck&&this.finalStarted&&this.state===K.finalStand&&this.standPhase!=='open'||
+      super.shielded(dir,kind,p);
+  }
+
   private crookOut(p: Play): boolean {
     return p.ents.some((e) => e instanceof Crook && !e.dead);
   }
@@ -742,11 +975,13 @@ export class Khurshed extends Boss {
     this.w = on ? 48 : 60;
     this.y += on ? 24 : -24;
     this.h = on ? 44 : 68;
+    if (this.foldDeck) this.x = clampFoldX(this.x, this.foldDeck, this.w);
     if (on || !p.map.solidRect(this.x, this.y, this.w, this.h)) return;
     // клубок докатился вплотную к стене или воротам, а встал он шире: отодвинуть, иначе вязнет в них до конца боя
     for (let d = 1; d <= 12; d++) {
       for (const s of [d, -d]) {
-        if (p.map.solidRect(this.x + s, this.y, this.w, this.h)) continue;
+        if (p.map.solidRect(this.x + s, this.y, this.w, this.h) ||
+          (this.foldDeck && this.x + s !== clampFoldX(this.x + s, this.foldDeck, this.w))) continue;
         this.x += s;
         return;
       }
@@ -763,6 +998,7 @@ export class Khurshed extends Boss {
         this.facing = dx > 0 ? 1 : -1;
         if (Math.abs(dx) > 84) this.move(p, this.facing * (0.45 + this.phase * 0.1), 0);
         if (this.stateT > 58 - this.phase * 8) {
+          if(this.tryRamSummon(p))break;
           // вплотную — толчок пузом; иначе что-нибудь из запаса, не повторяясь
           let pick: number;
           if (Math.abs(dx) < 64 && Math.abs(pl.cy - this.cy) < 46 && this.last !== K.bump) pick = K.bump;
@@ -775,10 +1011,17 @@ export class Khurshed extends Boss {
         }
         break;
       }
+      case K.finalStand:
+        this.runLastStand(p);
+        break;
+      case K.summon:
+        this.runRamSummon(p);
+        break;
       case K.flop:
         // пузом: приседает, взлетает и падает туда, где стоял герой; от удара по земле бегут две волны
         if (this.stateT === 34) {
-          this.aimX = Math.max(184, Math.min(p.map.pw - 70, pl.cx));
+          this.aimX = this.foldDeck ? clampFoldX(pl.cx - this.w / 2, this.foldDeck, this.w) + this.w / 2
+            : Math.max(184, Math.min(p.map.pw - 70, pl.cx));
           this.airVx = Math.max(-4.2, Math.min(4.2, (this.aimX - this.cx) / 50));
           this.vy = -8.6;
           sound.sfx('jump', 0.45, 0.9);
@@ -789,7 +1032,9 @@ export class Khurshed extends Boss {
             p.shake(9, 22);
             sound.sfx('slam', 0.7);
             const sp = 2.3 + this.phase * 0.3;
-            p.ents.push(new Shockwave(this.x - 10, floor, -1, sp, '#e8c88a'), new Shockwave(this.x + this.w, floor, 1, sp, '#e8c88a'));
+            const west = this.foldDeck ? clampFoldX(this.x - 10, this.foldDeck, 10) : this.x - 10;
+            const east = this.foldDeck ? clampFoldX(this.x + this.w, this.foldDeck, 10) : this.x + this.w;
+            p.ents.push(new Shockwave(west, floor, -1, sp, '#e8c88a', this.foldDeck), new Shockwave(east, floor, 1, sp, '#e8c88a', this.foldDeck));
             p.parts.burst(this.cx, floor - 2, 18, '#c8a878', 2.6, p.rng, 26, 0.1, 2);
             if (--this.hops > 0) {
               // в третьей фазе — сразу второй прыжок
@@ -819,8 +1064,10 @@ export class Khurshed extends Boss {
         const n = 3 + this.phase;
         if (this.stateT >= 40 && this.n < n && (this.stateT - 40) % 30 === 0) {
           const fromL = this.facing > 0;
-          p.ents.push(new StampedeSheep(fromL ? 150 : p.map.pw - 40, floor, fromL ? 1 : -1, this.n % 3 === 2));
-          p.parts.burst(fromL ? 150 : p.map.pw - 40, floor - 4, 6, '#c8a878', 1.6, p.rng, 18, 0.08, 1);
+          const entry = this.foldDeck ? (fromL ? this.foldDeck[0] + 12 : this.foldDeck[1] - 12)
+            : (fromL ? 150 : p.map.pw - 40);
+          p.ents.push(new StampedeSheep(entry, floor, fromL ? 1 : -1, this.n % 3 === 2, this.foldDeck));
+          p.parts.burst(entry, floor - 4, 6, '#c8a878', 1.6, p.rng, 18, 0.08, 1);
           this.n++;
         }
         if (this.stateT > 40 + n * 30 + 10) this.setState(K.idle);
@@ -858,8 +1105,9 @@ export class Khurshed extends Boss {
         // швыряет барашков навесом: по одному на фазу. Приземлившись, они остаются — и на них можно прыгать
         const n = this.phase;
         if (this.stateT >= 24 && this.n < n && (this.stateT - 24) % 26 === 0) {
-          const tgt = pl.cx + pl.body.vx * 14;
-          p.ents.push(new TossedSheep(this.cx + this.facing * 10, this.y - 8, Math.max(-4.6, Math.min(4.6, (tgt - this.cx) / 52)), -6.2, floor));
+          const lead = pl.cx + pl.body.vx * 14;
+          const tgt = this.foldDeck ? clampFoldX(lead - 8, this.foldDeck, 16) + 8 : lead;
+          p.ents.push(new TossedSheep(this.cx + this.facing * 10, this.y - 8, Math.max(-4.6, Math.min(4.6, (tgt - this.cx) / 52)), -6.2, floor, this.foldDeck));
           this.n++;
           sound.sfx('swing', 0.6);
           sound.sfx('bleat', 1.4, 0.7);
@@ -891,7 +1139,9 @@ export class Khurshed extends Boss {
         }
         if (this.stateT >= 16 && this.stateT < 26) {
           const x0 = this.facing > 0 ? this.cx : this.cx - 62;
-          if (pl.x < x0 + 62 && pl.x + pl.body.w > x0 && pl.y < floor && pl.y + pl.body.h > this.y) {
+          const left = this.foldDeck ? Math.max(x0, this.foldDeck[0]) : x0;
+          const right = this.foldDeck ? Math.min(x0 + 62, this.foldDeck[1]) : x0 + 62;
+          if (left < right && pl.x < right && pl.x + pl.body.w > left && pl.y < floor && pl.y + pl.body.h > this.y) {
             const hp0 = p.hp;
             p.damage(1, this.cx);
             if (p.hp < hp0) {
@@ -919,10 +1169,14 @@ export class Khurshed extends Boss {
       this.passes = this.phase;
       this.tell(36, 0.5);
     } else if (pick === K.toss) this.tell(24, 0.9);
-    else if (pick !== K.tea) this.tell(16, 0.9);
+    else if (pick !== K.tea && pick !== K.summon && pick !== K.finalStand) this.tell(16, 0.9);
   }
   override onPhase(p: Play): void {
     this.curl(p, false);
+    if(this.foldDeck&&this.ramStarted>=0){
+      this.clearSummonedRams();
+      this.ramSafeUntil=this.animT+14;
+    }
     this.teaLeft = 1;
     sound.sfx('bleat', 0.7, 0.8);
   }
@@ -942,25 +1196,44 @@ export class Khurshed extends Boss {
       if (this.dyingT > 110) this.finish(p);
       return;
     }
+    // Do not stack the generic close-range retaliation on a different,
+    // simultaneously active ground pattern. Normal melee still hurts him.
+    if(this.foldDeck&&(this.state===K.summon||this.state===K.finalStand))this.retortT=this.press=0;
     super.update(p);
+    if(this.foldDeck&&this.awake&&this.introT===0&&this.dyingT===0&&!this.dead){
+      const threshold=KHURSHED_STAND_TIERS[p.rules.id].threshold;
+      if(!this.finalStarted&&this.phase===3&&this.hp<=this.maxHp*threshold&&this.onGround(p)&&
+        this.y+this.h===KHURSHED_STAND_FLOOR)this.startLastStand(p);
+      this.touchDamage=this.state===K.summon||this.state===K.finalStand||this.animT<this.ramSafeUntil?0:1;
+    }
     this.dress(p);
   }
   override die(p: Play): void {
     if (this.dyingT > 0) return;
     this.curl(p, false);
     super.die(p);
-    for (const e of p.ents) if (e instanceof Crook || e instanceof StampedeSheep || e instanceof TossedSheep) e.dead = true;
+    if(this.foldDeck){
+      this.clearSummonedRams();
+      this.standHazard?.retire();
+      this.standHazard=undefined;
+    }
+    for (const e of p.ents) if (e instanceof Crook || e instanceof StampedeSheep || e instanceof TossedSheep || (this.foldDeck && e instanceof FoldCombatSheep)) e.dead = true;
   }
   /** Сел пить чай: в кошаре остаётся собеседник. */
   override onDefeated(p: Play): void {
+    if(expedition&&!atlas&&!p.rush&&isAuthoredAshtFold(p.def)){
+      if(!p.ents.some(e=>e instanceof KhurshedNpc&&!e.dead))p.ents.push(new KhurshedNpc(p,...ASHT_FOLD_LAYOUT.tea));
+      return;
+    }
     const npc = new KhurshedNpc(p, 0, Math.round((this.y + this.h) / TILE) - 1);
     npc.x = this.cx - npc.w / 2;
     p.ents.push(npc);
   }
   override onHit(p: Play, dmg: number, dir: number, kind: Parameters<Boss['onHit']>[3]): boolean {
     const fl = this.flashT;
+    const hp = this.hp;
     const r = super.onHit(p, dmg, dir, kind);
-    if (this.state === K.tea && this.stateT >= 12 && this.dyingT === 0 && this.hp > 0) {
+    if ((!this.foldDeck || this.hp < hp) && this.state === K.tea && this.stateT >= 12 && this.dyingT === 0 && this.hp > 0) {
       // чай разлит: черепки, пар и обида — лечение сорвано
       this.spilled = true;
       const v = p.vrng;
@@ -997,7 +1270,8 @@ export class Khurshed extends Boss {
   }
   /** Блик «вот сейчас» перед ударом — на глазу (поза меняет, где голова). */
   protected override glow(): void {
-    this.cue(this.eyeSx, this.eyeSy);
+    // This phase has physical staff and ram-pad cues, not a blinking overlay over the pose.
+    if(this.state!==K.finalStand)this.cue(this.eyeSx, this.eyeSy);
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const cx = x + this.w / 2;
@@ -1007,6 +1281,9 @@ export class Khurshed extends Boss {
     const ph = this.phase;
     const dying = this.dyingT > 0;
     const crook = !this.crookOut(p);
+    const authored=!!this.foldDeck;
+    const summon=authored?this.ramSummon:null;
+    const finalStand=authored?this.standTell:null;
     let pose: KPose = 'stand';
     let face: KFace | undefined;
     let whistle = false;
@@ -1049,7 +1326,10 @@ export class Khurshed extends Boss {
     if (pose === 'throw') face = 'grit';
     if (st === K.rest && !dying) face = this.spilled ? 'grit' : 'bliss';
     const wob = dying && this.dyingT <= 44 ? Math.round(Math.sin(this.dyingT * 0.5) * 2) : 0;
-    drawKhurshed(ctx, cx + wob, base, this.facing, pose, this.animT, {
+    const draw=authored?drawKhurshedAsht:drawKhurshed;
+    draw(ctx, cx + wob, base, this.facing, pose, this.animT, {
+      summon,
+      finalStand,
       white: this.white,
       crook,
       spin: this.spin,
@@ -1071,7 +1351,10 @@ export class Khurshed extends Boss {
       ctx.globalAlpha = 1 - c / 12;
       for (let i = 0; i < 3; i++) {
         const r = 4 + c * 1.5 + i * 5;
-        for (let a = -0.9; a <= 0.5; a += 0.18) D(Math.round(20 + Math.cos(a) * r), Math.round(-60 + Math.sin(a) * r), '#ffffff');
+        const mouthX=authored?KHURSHED_ASHT_EYE[0]!+6:20;
+        const mouthY=authored?KHURSHED_ASHT_EYE[1]!+13:-60;
+        for (let a = -0.9; a <= 0.5; a += 0.18)
+          D(Math.round(mouthX + Math.cos(a) * r), Math.round(mouthY + Math.sin(a) * r), '#ffffff');
       }
       ctx.globalAlpha = 1;
     }
@@ -1105,14 +1388,30 @@ export class Khurshed extends Boss {
       }
       ctx.globalAlpha = 1;
     }
-    this.eyeSx = cx + wob + this.facing * K_EYE[0]!;
-    this.eyeSy = base + K_EYE[1]!;
+    const eye=authored?KHURSHED_ASHT_EYE:K_EYE;
+    this.eyeSx = cx + wob + this.facing * eye[0]!;
+    this.eyeSy = base + eye[1]!;
     this.mark(x, y);
-    if (!dying) this.bang(ctx, cx, y - 26);
+    if (!dying&&!finalStand) this.bang(ctx, cx, y - (authored?42:26));
   }
   override renderFx(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {
     if (this.dyingT > 0) return;
     super.renderFx(ctx, p, camX, camY);
+    const stand=this.standTell;
+    if(stand?.phase==='tell'){
+      const flight=stand.flight;
+      if(flight)drawKhurshedStandSweep(ctx,flight.from-camX,flight.to-camX,flight.y-camY,
+        stand.direction,stand.elapsed,stand.duration);
+      if(stand.mouth!==undefined&&khurshedRamPad(p,stand.mouth))
+        drawKhurshedPendingTracks(ctx,stand.mouth-camX,stand.floor-camY,stand.direction,stand.elapsed,stand.duration);
+    }
+    const summon=this.foldDeck?this.ramSummon:null;
+    if(summon&&summon.phase!=='recovery'){
+      const floor=ASHT_FOLD_LAYOUT.lane[2]*TILE;
+      for(const mouth of summon.mouths)
+        if(summon.elapsed<mouth.delay&&khurshedRamPad(p,mouth.x))
+          drawKhurshedPendingTracks(ctx,mouth.x-camX,floor-camY,mouth.direction,summon.elapsed,mouth.delay);
+    }
     if (this.state === K.flop && this.stateT >= 34) {
       // тень на земле: сюда он упадёт; ближе к земле — гуще и шире
       const fy = Math.round(p.map.ph - 2 * TILE - camY);
@@ -1139,6 +1438,8 @@ export class KhurshedNpc extends Npc {
   }
   override near(p: Play): boolean {
     const pl = p.player;
+    if(expedition&&!atlas&&!p.rush&&isAuthoredAshtFold(p.def)&&
+      (!pl.onGround||pl.inWater||pl.bottom!==this.y+this.h))return false;
     return Math.abs(pl.cx - this.cx) < 52 && Math.abs(pl.bottom - (this.y + this.h)) < 18;
   }
   override update(p: Play): void {
@@ -1150,9 +1451,12 @@ export class KhurshedNpc extends Npc {
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const face = p.player.cx < this.cx ? -1 : 1;
     const t = this.t;
-    drawKhurshed(ctx, x + this.w / 2, y + this.h, face, 'sit', t, { crook: true, tea: true, sip: t % 300 > 250, blink: t % 170 < 6 });
-    if (!this.talking && this.near(p)) prompt(p, x + 8, y - 66, this.label);
-    else if (!this.talking && this.d.talks.some((tk) => test(tk.when, p.save) && !p.save.flags['talk:' + tk.id])) {
+    const draw=expedition&&!atlas&&!p.rush&&isAuthoredAshtFold(p.def)?drawKhurshedAsht:drawKhurshed;
+    draw(ctx, x + this.w / 2, y + this.h, face, 'sit', t, { crook: true, tea: true, sip: t % 300 > 250, blink: t % 170 < 6 });
+    const authored=expedition&&!atlas&&!p.rush&&isAuthoredAshtFold(p.def);
+    if(!this.talking&&this.near(p))prompt(p,x+8,y-66,authored?ASHT_FOLD_WORDS[p.game.settings.lang].tea:this.label);
+    else if(!this.talking&&(authored?!!pickTalk(p,this.id).key:
+      this.d.talks.some(tk=>test(tk.when,p.save)&&!p.save.flags['talk:'+tk.id]))) {
       const b = Math.round(Math.sin(this.t * 0.1));
       ctx.fillStyle = this.d.color;
       ctx.fillRect(Math.round(x) + 7, Math.round(y) - 58 + b, 2, 4);

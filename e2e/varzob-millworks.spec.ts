@@ -8,7 +8,7 @@ interface GameWindow {
 }
 
 test('Мельница: два отскока, подъём по стене и обратный путь без потери здоровья', async ({ page }) => {
-  await page.goto('/?room=v_mill_store&ab=pogo&hd=1');
+  await page.goto('/?world=archive169&room=v_mill_store&ab=pogo&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: dev, __loop: loop } = window as unknown as GameWindow;

@@ -1,0 +1,86 @@
+name: run a complete declared test population
+'on':
+  workflow_call:
+    inputs:
+      population: {type: string, required: true}
+      artifact: {type: string, required: true}
+      digest: {type: string, required: true}
+
+permissions: {contents: read}
+
+jobs:
+  native:
+    name: ${{ inputs.population }} native ${{ matrix.shard }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: ${{ fromJSON(inputs.population == 'public' && '[1,2,3,4]' || '[1]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v5
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - name: Run the selected complete native population
+        env:
+          POPULATION: ${{ inputs.population }}
+          COUNT: ${{ inputs.population == 'public' && '4' || '1' }}
+          SHARD: ${{ matrix.shard }}
+        run: node --import tsx tools/release-test-scope.ts native "$POPULATION" --shard="$SHARD/$COUNT" --maxWorkers=2
+
+  browser:
+    name: ${{ inputs.population }} browser ${{ matrix.shard }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: ${{ fromJSON(inputs.population == 'public' && '[1,2,3,4,5,6,7,8]' || '[1]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v5
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          path: dist
+      - name: Verify the downloaded files, not a separately rebuilt copy
+        env:
+          ACTUAL: "${{ hashFiles('dist/**') }}"
+          EXPECTED: ${{ inputs.digest }}
+        run: |
+          test -n "$EXPECTED"
+          test "$ACTUAL" = "$EXPECTED"
+          node --import tsx tools/check-release-artifact.ts
+      - name: Supply actual DEV editor for its dedicated draft-save scenarios
+        run: |
+          mkdir -p public/generated
+          cp -a dist/generated/. public/generated/
+          node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 4193 --strictPort > "$RUNNER_TEMP/pamir-editor-dev.log" 2>&1 &
+          for i in {1..60}; do
+            if curl --silent --fail http://127.0.0.1:4193/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/pamir-editor-dev.log"
+          exit 1
+      - name: Run the selected complete browser population on the identical artifact
+        env:
+          POPULATION: ${{ inputs.population }}
+          COUNT: ${{ inputs.population == 'public' && '8' || '1' }}
+          WORKERS: ${{ inputs.population == 'public' && '2' || '1' }}
+          SHARD: ${{ matrix.shard }}
+          PREVIEW_DEV_URL: http://127.0.0.1:4193
+        run: node --import tsx tools/release-test-scope.ts browser "$POPULATION" --shard="$SHARD/$COUNT" --workers="$WORKERS" --forbid-only
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results-${{ inputs.population }}-${{ matrix.shard }}-${{ github.run_attempt }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7

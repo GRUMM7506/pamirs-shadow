@@ -4,6 +4,7 @@
  * frame.ts остаётся как был (им пользуются диалоги и сущности), здесь — всё новое.
  * Цвета не берутся из frame.ts: frame сам зовёт menuItem отсюда (иначе цикл импортов).
  */
+import { phoneUI } from './phone-menu';
 import { makeCanvas } from '../gfx/canvas';
 import { drawText, textWidth } from '../gfx/font';
 import { actionLabel, type Action, type Input } from '../engine/input';
@@ -357,6 +358,10 @@ export interface ItemOpts {
   twoStep?: boolean;
   /** Без звёздочки (у пункта свой значок). */
   noStar?: boolean;
+  /** Exact 11px row for the fully owned optional Expedition catalog. */
+  compactRow?: boolean;
+  /** Explicit bitmap glyph size for reflowed phone rows. */
+  textScale?: number;
 }
 
 /**
@@ -366,25 +371,25 @@ export interface ItemOpts {
 export function menuItem(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, selected: boolean, o: ItemOpts = {}): void {
   const align = o.align ?? 'left';
   const iw = o.icon ? 14 : 0;
-  const w = textWidth(text) + iw;
+  const w = textWidth(text, o.textScale) + iw;
   const x0 = align === 'center' ? x - w / 2 : x;
   const dx = Math.round(o.dx ?? 0);
   const dy = Math.round(o.dy ?? 0);
   const a = o.alpha ?? 1;
   if (a < 1) ctx.globalAlpha = a;
   if (selected) {
-    const gy = glide(o.key ?? `${Math.round(x)}:${align}`, y) + dy;
+    const gy = (o.compactRow?y:glide(o.key ?? `${Math.round(x)}:${align}`, y)) + dy;
     const bw = o.barW ?? w + 28;
     const bx0 = align === 'center' ? x - bw / 2 : x0 - 14;
-    drawSelBar(ctx, bx0 + dx, bx0 + bw + dx, gy, align === 'center');
+    if(o.compactRow){ctx.save();ctx.beginPath();ctx.rect(bx0+dx,gy,bw,11);ctx.clip();drawSelBar(ctx,bx0+dx,bx0+bw+dx,gy,align==='center');ctx.restore();}else drawSelBar(ctx, bx0 + dx, bx0 + bw + dx, gy, align === 'center');
     if (!o.noStar) drawStar(ctx, (align === 'center' ? x0 - 9 : x0 - 8) + dx, gy + 5);
     if (align === 'center' && !o.noStar) drawStar(ctx, x0 + w + 9 + dx, gy + 5);
   }
   if (o.icon) drawIcon(ctx, o.icon, x0 + 5 + dx, y + 5 + dy, o.disabled ? DIM : undefined);
   const color = o.disabled ? K.faint : selected ? K.sel : (o.color ?? K.text);
-  drawText(ctx, text, x0 + iw + dx, y + dy, { color });
+  drawText(ctx, text, x0 + iw + dx, y + dy, { color, scale: o.textScale, ...(o.compactRow?{shadow:null}:{}) });
   if (a < 1) ctx.globalAlpha = 1;
-  addTap({ x0: x0 - 10, x1: x0 + w, y0: y - 2, y1: y + 10, ax: x, ay: y, sel: selected, twoStep: o.twoStep });
+  addTap({ x0: o.compactRow?(align==='center'?x-(o.barW??w+28)/2:x0-14):x0-10, x1: o.compactRow?(align==='center'?x+(o.barW??w+28)/2:x0-14+(o.barW??w+28)):x0+w, y0: o.compactRow?y:y-2, y1: o.compactRow?y+11:y+10, ax: x, ay: y, sel: selected, twoStep: o.twoStep,...(o.compactRow?{preciseY:true}:{}) });
 }
 
 // ───────────── вкладки, полосы, подсказки ─────────────
@@ -402,7 +407,8 @@ export function drawTabs(ctx: CanvasRenderingContext2D, labels: readonly string[
     out.push(cx);
     const on = i === sel;
     const label = labels[i]!;
-    const tw = textWidth(label) + (icons ? 13 : 0);
+    const phone=phoneUI(), sc=phone?Math.min(1.4,(step-(icons?13:0)-4)/Math.max(1,textWidth(label))):1;
+    const tw = textWidth(label,sc) + (icons ? 13 : 0);
     if (on) {
       const gx = glide('tabs', cx);
       const bw = tw + 18;
@@ -420,8 +426,8 @@ export function drawTabs(ctx: CanvasRenderingContext2D, labels: readonly string[
       drawIcon(ctx, icons[i]!, lx + 5, y + 5);
       ctx.globalAlpha = 1;
     }
-    drawText(ctx, label, lx + (icons ? 13 : 0), y, { color: on ? K.sel : K.dim });
-    addTap({ x0: cx - step / 2 + 2, x1: cx + step / 2 - 2, y0: y - 5, y1: y + 12, ax: cx, ay: y, sel: on, noConfirm: true });
+    drawText(ctx, label, lx + (icons ? 13 : 0), y-(phone?1:0), { scale:sc, color: on ? K.sel : K.dim });
+    addTap({ x0: cx - step / 2 + 2, x1: cx + step / 2 - 2, y0: y - (phone?7:5), y1: y + (phone?16:12), ax: cx, ay: y, sel: on, noConfirm: true });
   }
   return out;
 }

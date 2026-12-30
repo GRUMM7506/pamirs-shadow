@@ -10,7 +10,7 @@ import { isPriceEnding, priceEndingPending, PRICE_FINALE } from '../price-ending
 import { prompt } from './items';
 
 // Хранитель Хисора, не его тёзка из Ашта. Лицо появляется только после боя.
-const KEEPER_FACE: FaceDef = {
+export const KEEPER_FACE: FaceDef = {
   skin: '#bc886b', hair: '#9ea3b5', eyes: '#333044', hat: 'hood',
   hatColor: '#514657', hatColor2: '#b89980', beard: 'short', beardColor: '#c0b7b4',
   cloth: '#665267', cloth2: '#bb986d', old: true,
@@ -68,6 +68,14 @@ export class FinaleKeeper extends Entity {
     else if (isPriceEnding(p.save.ending)) p.replayPriceEnding();
   }
 
+  protected voicesPending(p:Play):boolean {
+    return priceEndingPending(p.save);
+  }
+
+  protected keeperHint(p:Play):string|undefined {
+    if (!p.endingT&&!p.modal&&this.near(p))return isPriceEnding(p.save.ending)?'Повторить эпилог':'Подойти к Сафару';
+  }
+
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const end = p.save.ending;
     const bright = end === 'dawn';
@@ -98,7 +106,7 @@ export class FinaleKeeper extends Entity {
     ctx.beginPath();
     ctx.arc(cx, cy, 19, 0, Math.PI * 2);
     ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.stroke();
-    if (priceEndingPending(p.save)) {
+    if (this.voicesPending(p)) {
       heldVoices(ctx, cx, cy, p.roomTime);
     } else if (closed) {
       ctx.beginPath();
@@ -128,7 +136,8 @@ export class FinaleKeeper extends Entity {
     actor(ctx, npcSprite('hisor_final_keeper', KEEPER_FACE), x + (bright ? 65 : 51),
       base, -1, p.roomTime + 37, closed || !end);
     if (isPriceEnding(end)) drawText(ctx, PRICE_FINALE[end].name, x + 8, y - 85, { align: 'center', color: accent, shadow: null });
-    if (!p.endingT && !p.modal && this.near(p)) prompt(p, x + 8, y - 103, isPriceEnding(end) ? 'Повторить эпилог' : 'Подойти к Сафару');
+    const hint=this.keeperHint(p);
+    if(hint)prompt(p,x+8,y-103,hint);
   }
 
   override lights(p: Play): void {

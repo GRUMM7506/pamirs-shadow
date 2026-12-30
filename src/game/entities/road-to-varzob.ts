@@ -1,9 +1,12 @@
+import { expedition } from '../../world/expedition-mode';
+import { nasibaCall } from '../../story/varzob';
+import { local } from '../../story/lost-address';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import type { Solid } from '../../engine/tilemap';
 import { drawText } from '../../gfx/font';
 import { drawStoryProp } from '../../gfx/story-props';
-import { NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
+import { NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { DialogModal } from '../../ui/dialog';
 import { CITY_NAME } from '../../world/city-name';
 import { ROAD as R, ROAD_CARRIAGE_FIRST, ROAD_CARRIAGE_LAST, ROAD_CARRIAGE_W } from '../../world/road-to-varzob';
@@ -137,6 +140,14 @@ export class RoadToVarzob extends Entity {
     }
     if (!f['boss:serpent'] && !p.save.bosses.includes('serpent')) {
       p.toastMsg('Насиба: «Над городом ещё Змей. Пока пассажиры ждут здесь».', PALE);
+    } else if (expedition) {
+      p.modal = new DialogModal(nasibaCall(p.save), scene => {
+        if (f[R.signal] && !f[R.done]) {
+          latch(scene, R.done, local('Вверх к реке, направо к Камнепаду.', 'Ба дарё боло, ба Сангрез рост.', 'Up to the river, right to the rockfall.'));
+        } else if (!f[R.brief]) {
+          latch(scene, R.brief, local('Открыт путь под навесы слева.', 'Роҳи чап кушода шуд.', 'The road to the left is open.'));
+        }
+      });
     } else if (f[R.done]) {
       p.modal = new DialogModal([{ who: 'nasiba', text: 'Первые уже свернули к реке. Только теперь и вправду видно, куда ведёт эта дорога.' }]);
     } else if (f[R.signal]) {
@@ -171,7 +182,7 @@ export class RoadToVarzob extends Entity {
       ctx.save();
       ctx.translate(x + 8, y + 16);
       if (p.player.cx < this.cx) ctx.scale(-1, 1);
-      ctx.drawImage(npc.frames[0]!, -NPC_CX, -NPC_FY);
+      ctx.drawImage(npcDetailFrame(this.id, NPCS.nasiba!.face, npc, 0), -NPC_CX, -NPC_FY, NPC_W, NPC_H);
       ctx.restore();
       if (this.near(p)) prompt(p, x + 8, y - 41, 'Насиба');
     } else if (this.part === 'reset') {

@@ -1,3 +1,6 @@
+import {expedition,atlas} from '../world/expedition-mode';
+import { isClassic95 } from '../world/classic-profile';
+import { saveRoomBounds } from './classic-checkpoint';
 /**
  * Перенос прогресса на другое устройство: всё, что помнит это устройство, — одной строкой.
  * Сервера у игры нет, поэтому строку несёт сам игрок: ссылкой, кодом из буфера или файлом.
@@ -7,7 +10,6 @@
 import { MOVE, TILE } from '../config';
 import { CELL_H, CELL_W } from '../world/room';
 import { getRoom } from '../world/world';
-import { retiredRoom } from './classic-checkpoint';
 import { completion } from './completion';
 import { deleteSlot, deserialize, loadSlot, migrate, SAVE_VERSION, serialize, SLOTS, storage, STORE, storeSet, writeSlot, type SaveData, type Storage } from './save';
 
@@ -164,25 +166,25 @@ export function extractCode(text: string): string | null {
   return m ? m[0] : null;
 }
 
+type SaveRoomBounds = (id: string) => { w: number; h: number } | undefined;
+const activeSaveBounds: SaveRoomBounds = id => saveRoomBounds(id, { classic95: isClassic95(), lookup: getRoom });
+
 /** Сохранение из чужих рук: типы на месте, комната существует — иначе игра упадёт уже после приёма. */
-export function sane(s: SaveData): boolean {
+export function sane(s: SaveData, lookup: SaveRoomBounds = activeSaveBounds): boolean {
   const dropped = s.dropped;
-  const droppedRoom = dropped && typeof dropped === 'object' && !Array.isArray(dropped) && typeof dropped.room === 'string' ? getRoom(dropped.room) : undefined;
-  const retiredDroppedRoom = dropped && typeof dropped.room === 'string' ? retiredRoom(dropped.room) : undefined;
-  const droppedW = droppedRoom?.w ?? retiredDroppedRoom?.[1] ?? 0;
-  const droppedH = droppedRoom?.h ?? retiredDroppedRoom?.[2] ?? 0;
+  const droppedRoom = dropped && typeof dropped === 'object' && !Array.isArray(dropped) && typeof dropped.room === 'string' ? lookup(dropped.room) : undefined;
   const droppedOk = dropped === null || (
-    !!dropped && typeof dropped === 'object' && !Array.isArray(dropped) && droppedW > 0 && droppedH > 0 &&
+    !!dropped && typeof dropped === 'object' && !Array.isArray(dropped) && !!droppedRoom &&
     // Переход проверяет центр героя, а тень сохраняет левый край его хитбокса.
-    Number.isFinite(dropped.x) && dropped.x >= -MOVE.hitboxW / 2 && dropped.x < droppedW * CELL_W * TILE &&
-    Number.isFinite(dropped.y) && dropped.y >= 0 && dropped.y < droppedH * CELL_H * TILE &&
+    Number.isFinite(dropped.x) && dropped.x >= -MOVE.hitboxW / 2 && dropped.x < droppedRoom.w * CELL_W * TILE &&
+    Number.isFinite(dropped.y) && dropped.y >= 0 && dropped.y < droppedRoom.h * CELL_H * TILE &&
     Number.isSafeInteger(dropped.amount) && dropped.amount > 0
   );
   const nums = [s.maxHp, s.heartShards, s.lightMax, s.coins, s.slotsMax, s.time, s.deaths, s.ngPlus];
   const lists = [s.abilities, s.visited, s.collected, s.bosses, s.amulets, s.equipped, s.frescoes];
   return (
     typeof s.room === 'string' &&
-    !!(getRoom(s.room) ?? retiredRoom(s.room)) &&
+    !!lookup(s.room) &&
     typeof s.saveId === 'string' &&
     nums.every((n) => typeof n === 'number' && Number.isFinite(n) && n >= 0) &&
     lists.every((l) => l.every((x) => typeof x === 'string')) &&
@@ -198,21 +200,21 @@ export function sane(s: SaveData): boolean {
  * новой версии, битые данные. Миграция сама достроит любой объект до «новой игры», поэтому версия
  * и комната проверяются в самом файле, до неё.
  */
-export function readSaveFile(text: string): SaveData | null {
+export function readSaveFile(text: string, lookup: SaveRoomBounds = activeSaveBounds): SaveData | null {
   try {
     const raw = JSON.parse(text) as Record<string, unknown> | null;
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const v = raw.version;
     if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > SAVE_VERSION) return null;
-    if (typeof raw.room !== 'string' || !(getRoom(raw.room) ?? retiredRoom(raw.room))) return null;
+    if (typeof raw.room !== 'string' || !lookup(raw.room)) return null;
     const s = migrate(raw);
-    return sane(s) ? s : null;
+    return sane(s, lookup) ? s : null;
   } catch {
     return null;
   }
 }
 
-export async function decodeBundle(text: string): Promise<Bundle> {
+export async function decodeBundle(text: string, lookup: SaveRoomBounds = activeSaveBounds): Promise<Bundle> {
   if (text.length > MAX_TRANSFER_TEXT) throw new TransferError('Код переноса слишком большой — проверь его источник.');
   const code = extractCode(text);
   if (!code) throw new TransferError(/TP\d[a-z]\./.test(text) ? 'Код обрезан — скопируй его целиком.' : 'Это не код переноса.');
@@ -252,7 +254,7 @@ export async function decodeBundle(text: string): Promise<Bundle> {
     } catch {
       throw new TransferError('Код испорчен — скопируй его заново.');
     }
-    if (!sane(save)) throw new TransferError('Эта версия игры не понимает сохранение из кода — обнови игру.');
+    if (!sane(save, lookup)) throw new TransferError('Эта версия игры не понимает сохранение из кода — обнови игру.');
     slots.push(save);
   }
   const last = Number(raw.last);
@@ -268,7 +270,9 @@ export async function decodeBundle(text: string): Promise<Bundle> {
 
 /** Ссылка, которая сама предложит перенос, когда её откроют. Код — в «#…»: на сервер он не уходит. */
 export function linkFor(code: string, base: string): string {
-  return `${base.replace(/[#?].*$/, '')}#${LINK_PARAM}=${code}`;
+  const requested = new URLSearchParams(base.split('#', 1)[0]!.split('?', 2)[1] ?? '').get('world');
+  const explicit = requested === 'classic' || requested === 'expedition' || requested === 'atlas' ? '?world=' + requested : '';
+  return `${base.replace(/[#?].*$/, '')}${explicit}#${LINK_PARAM}=${code}`;
 }
 /** То, что стоит в адресе после «#perenos=», если страницу открыли по ссылке переноса (как есть, без проверки). */
 export function payloadFromHash(hash: string): string | null {
@@ -295,7 +299,7 @@ export interface SlotDiff {
   /** Здешний слот продвинут дальше пришедшего: стоит предупредить. */
   loses: boolean;
 }
-const brief = (s: SaveData | null): SlotDiff['come'] => (s ? { pct: completion(s), time: s.time, room: s.room } : null);
+const brief = (s: SaveData | null): SlotDiff['come'] => (s ? { pct: completion(s,expedition&&!atlas), time: s.time, room: s.room } : null);
 
 /** Что изменится, если принять перенос: по слотам. */
 export function diffBundle(b: Bundle, st: Storage | null = storage()): SlotDiff[] {

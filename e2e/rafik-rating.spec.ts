@@ -6,14 +6,14 @@ interface GameWindow { __dev: DevApi; __loop: Loop }
 
 test('Пятый рейтинг: отчёт, ход без рывка, возврат на мост и одна награда в старом слоте', async ({ page }) => {
   await page.addInitScript(() => {
-    if (localStorage.getItem('pamir_shadow_slot_0')) return;
-    localStorage.setItem('pamir_shadow_last', '0');
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    if (localStorage.getItem('archive169:pamir_shadow_slot_0')) return;
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'c_night_yard', abilities: ['dash', 'pogo', 'wall', 'swim'], coins: 83,
       visited: ['c_night_yard', 'c_service_bridge'], flags: { 'q:yard_address': 2, 'talk:r5': 1, c_service_bridge_hatch: 1 },
     }));
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -135,7 +135,7 @@ test('Пятый рейтинг: отчёт, ход без рывка, возв�
 });
 
 test('До замера люк не даёт пройти под Служебный мост с обратной стороны', async ({ page }) => {
-  await page.goto('/?room=c_service_bridge&ab=dash&hd=1');
+  await page.goto('/?world=archive169&room=c_service_bridge&ab=dash&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const first = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;

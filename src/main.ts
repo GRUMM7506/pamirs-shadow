@@ -1,3 +1,4 @@
+import { atlas, expedition } from './world/expedition-mode';
 import { enterFullscreen, initFullscreen, initInstall } from './ui/install';
 import { fitScreen, screenFit } from './ui/screen';
 import { initUpdate, watchUpdates } from './ui/update';
@@ -20,6 +21,7 @@ import { drawIcon } from './gfx/icon';
 import { applyQuery, installDev } from './dev';
 import { Title } from './ui/title';
 import { watchTransferLinks } from './ui/transfer';
+import { selectWorld } from './world/world-selection';
 import { TouchControls } from './ui/touch';
 import { setSound, sound } from './audio/sound';
 import { WebAudioSound } from './audio/engine';
@@ -183,18 +185,30 @@ setHeroSkin(loadSkin());
 const touch = new TouchControls(game, canvas);
 touch.attach();
 (window as unknown as { __touch: TouchControls }).__touch = touch;
-const directPlay = /[?&](room|ab|play)=/.test(location.search);
+const directPlay = atlas || /[?&](room|ab|play)=/.test(location.search);
 if (directPlay) {
   // Dev-переход ждёт свою графику до публикации __dev: проверяющий видит уже готовую сцену.
   await initialAtmos;
-  game.setScene(new Play(game, newSave(), 0));
-  const queryRoom = getRoom(new URLSearchParams(location.search).get('room') ?? 'c_roof');
+  const query = new URLSearchParams(location.search);
+  // Direct room/ability links are disposable previews, not a selected save.
+  // Editor drafts alone retain their existing isolated preview storage.
+  const draftPreview = import.meta.env.DEV && query.get('pack') === 'draft';
+  game.setScene(new Play(game, newSave(), draftPreview ? 0 : -1, true));
+  const queryRoom = getRoom(query.get('room') ?? 'c_roof');
   if (queryRoom) await prepareAtmos(queryRoom.zone);
 }
 const api = installDev(game);
-if (directPlay) applyQuery(api);
+if (directPlay) {
+  applyQuery(api);
+  if (atlas) (await import('./ui/atlas-picker')).installAtlasPicker();
+}
 else {
-  watchTransferLinks();
+  if (!expedition) watchTransferLinks();
+  else window.addEventListener('hashchange', () => {
+    // Pasting an old bare Classic transfer into the open 4.0 title changes only
+    // the fragment. Reload into its proper edition; never redirect during play.
+    if (game.scene?.id === 'Title' && selectWorld(location) === 'classic95') location.reload();
+  });
   game.setScene(new Title(game));
 }
 

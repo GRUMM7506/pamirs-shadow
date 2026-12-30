@@ -1,3 +1,4 @@
+import { beginArchiveSlot, expectArchiveIsolation } from './fixtures/archive-slot';
 import { expect, test } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
@@ -5,13 +6,12 @@ import type { Loop } from '../src/engine/loop';
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
 test('Две насечки: настоящий круг из Мышиного зала через обвал и зеркало', async ({ page }) => {
-  await page.goto('/?room=k_bats&tx=4&ty=14&ab=dash,pogo,wall,swim,light&hd=1');
+  await beginArchiveSlot(page, '/?world=archive169&room=k_bats&tx=4&ty=14&ab=dash,pogo,wall,swim,light&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(async () => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
     const p = d.play()!;
-    p.slot = 0;
     const step = (keys: string, n = 1) => d.drive([[keys, n]]);
     const flag = (key: string) => p.save.flags[key] ?? 0;
     const fail = (label: string): never => { throw new Error(label + ': ' + JSON.stringify({ ...d.state(), cx: p.player.cx, feet: p.player.bottom, toast: p.toast?.text })); };
@@ -124,7 +124,7 @@ test('Две насечки: настоящий круг из Мышиного �
     const reward = p.save.coins - coins;
     await talk();
     const noRepeat = p.save.coins - coins === reward;
-    const saved = JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}').flags;
+    const saved = JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0') ?? '{}').flags;
     return { closedStart, accepted, notMarkedInDark, interrupted, chalk, returnClosed, surveyOnly, rim, dryRetreat, wrongRoof, wrongOne,
       stillClosed, aligned, rope, returnOpen, done, reward, noRepeat, saved: [saved?.k_trail_aligned, saved?.k_trail_rope, saved?.['q:fann_trail']], room: p.def.id };
   });
@@ -133,17 +133,18 @@ test('Две насечки: настоящий круг из Мышиного �
     wrongRoof: expect.stringContaining('мокрый свод'), wrongOne: expect.stringContaining('одинарной насечке'),
     stillClosed: true, aligned: 1, rope: 1, returnOpen: true, done: 2, reward: 65, noRepeat: true, saved: [1, 1, 2], room: 'k_bats',
   });
+  await expectArchiveIsolation(page);
 });
 
 test('Две насечки: загруженный слот сдаёт поручение у самовара после Стража', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'c_teahouse', abilities: ['dash', 'pogo', 'wall', 'swim', 'light', 'double'],
       coins: 31, bosses: ['dark'], flags: { 'boss:dark': 1, 'q:fann_trail': 1, k_trail_chalk: 1, k_trail_rim: 1, k_trail_aligned: 1, k_trail_rope: 1 },
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(async () => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;

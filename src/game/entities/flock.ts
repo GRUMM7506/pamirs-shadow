@@ -1,3 +1,9 @@
+import {isAuthoredAshtCamp} from '../../world/asht-camp-route';
+import {drawPastureHoofTell} from '../../gfx/expedition-asht-pasture';
+import {isAuthoredAshtPasture} from '../../world/asht-pasture-route';
+import {atlas,expedition} from '../../world/expedition-mode';
+import {ashtTrailLambNote} from '../../story/expedition-asht-trail';
+import {Body,T} from '../../engine/tilemap';
 /**
  * Отара Ашта: овцы (на спину можно запрыгнуть — подбросит), потерянные ягнята, загон в коше и баран-кочкор.
  * Овцы и ягнята — не враги: их нельзя убить, и свет с них не копится.
@@ -209,10 +215,12 @@ export class Lamb extends Entity {
   private found = 0;
   private vy = 0;
   private dir = 1;
+  private departure:Body|null=null;
   constructor(
     tx: number,
     ty: number,
     readonly id: string,
+    readonly groundedRescue=false,
   ) {
     super();
     this.w = 12;
@@ -223,6 +231,16 @@ export class Lamb extends Entity {
   }
   override update(p: Play): void {
     if (this.found > 0) {
+      if(this.departure){
+        const b=this.departure;
+        this.found++;
+        b.moveX(p.map,1.6);
+        this.vy=Math.min(this.vy+0.3,4);
+        if(b.moveY(p.map,this.vy))this.vy=this.found%16<3?-1.65:0;
+        this.x=b.x;this.y=b.y;
+        if(this.found>70)this.dead=true;
+        return;
+      }
       // вприпрыжку прочь и тает
       this.found++;
       this.x += this.dir * 1.6;
@@ -237,16 +255,21 @@ export class Lamb extends Entity {
   }
   override onTouch(p: Play): void {
     if (this.found > 0) return;
+    if(this.groundedRescue){
+      if(!p.player.onGround||p.player.inWater||p.player.bottom!==this.y+this.h||(p.save.flags['lamb:'+this.id]??0)>0)return;
+      this.departure=new Body(this.w,this.h);
+      this.departure.x=this.x;this.departure.y=this.y;
+    }
     this.found = 1;
     this.vy = -2.6;
-    this.dir = p.player.cx < this.cx ? 1 : -1;
+    this.dir = this.groundedRescue||p.player.cx < this.cx ? 1 : -1;
     p.save.flags['lamb:' + this.id] = 1;
     const n = lambCount(p.save);
     sound.sfx('bleat', 1.6, 0.9);
     sound.sfx('chest');
     p.ring(this.cx, this.cy, 26, '#ffd8e4', 20);
     for (let i = 0; i < 8; i++) p.parts.spawn(this.cx + p.vrng.range(-8, 8), this.y, p.vrng.range(-0.5, 0.5), p.vrng.range(-1.4, -0.5), 40, i % 2 ? '#ff9ab8' : '#fff4f0', 2, 0.01, PK.GLOW, 0.96);
-    p.toastMsg(n >= LAMB_IDS.length ? 'Вся отара дома! Загляни в кош к Умеду.' : `Ягнёнок побежал домой: ${n} из ${LAMB_IDS.length}`, '#ffd8e4');
+    p.toastMsg(this.groundedRescue?ashtTrailLambNote(p.game.settings.lang,n,LAMB_IDS.length):n >= LAMB_IDS.length ? 'Вся отара дома! Загляни в кош к Умеду.' : `Ягнёнок побежал домой: ${n} из ${LAMB_IDS.length}`, '#ffd8e4');
     p.autosave();
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
@@ -276,8 +299,10 @@ export class LambPen extends Entity {
     this.z = -2;
   }
   override update(p: Play): void {
-    if (p.save.flags[ASHT_WATER.flowing] && this.watering < 1) this.watering = Math.min(1, this.watering + 0.014);
-    if (this.t % 30 === 1) this.n = lambCount(p.save);
+    const camp=expedition&&!atlas&&!p.rush&&!!p.def&&isAuthoredAshtCamp(p.def);
+    const flow=p.save.flags[ASHT_WATER.flowing]??0;
+    if ((camp?flow>0:!!flow) && this.watering < 1) this.watering = Math.min(1, this.watering + 0.014);
+    if (this.t % 30 === 1) this.n = camp?LAMB_IDS.filter(id=>(p.save.flags['lamb:'+id]??0)>0).length:lambCount(p.save);
     if (this.n > 0 && this.t % 240 === 120 && Math.abs(p.player.cx - this.cx) < 140) sound.sfx('bleat', 1.5 + (this.t % 7) * 0.05, 0.35);
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
@@ -376,7 +401,11 @@ export class Ram extends Enemy {
     }
     this.gravity(p);
   }
-  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if(expedition&&!atlas&&!p.rush&&isAuthoredAshtPasture(p.def)&&this.state===1&&this.windup>0){
+      drawPastureHoofTell(ctx,x+this.w/2,y+this.h,this.cx,this.y+this.h,this.facing,this.stateT,
+        (wx,wy)=>p.map.at(wx,wy+1)===T.SOLID&&p.map.at(wx,wy-2)===T.EMPTY);
+    }
     const white = this.flashT > 0 || (this.windup > 0 && this.windup % 8 < 3);
     const low = this.state === 1 || this.state === 2 ? 3 : this.state === 3 ? 5 : 0;
     const ox = this.windup > 0 ? (this.windup % 4 < 2 ? 1 : -1) : 0;

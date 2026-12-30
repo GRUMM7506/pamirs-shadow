@@ -22,7 +22,7 @@ for (const device of ['keyboard', 'touch']) {
     if (device === 'touch') test.use({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } });
 
     test('Бельевые мостки: безопасный промах, повторная попытка и награда', async ({ page }) => {
-      await page.goto('/?room=c_lantern_stair&ab=dash');
+      await page.goto('/?world=archive169&room=c_lantern_stair&ab=dash');
       await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
 
       const result = await page.evaluate((inputDevice) => {

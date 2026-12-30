@@ -31,6 +31,10 @@ export interface PlayerHost {
   wind(): number;
   /** Течение реки в точке. */
   current(x: number, y: number): number;
+  readonly plungePool?: boolean;
+  readonly lakeCurrents?: boolean;
+  readonly sustainedSwimCurrent?: boolean;
+  readonly quietWaterAir?: boolean;
   /** Надет ли амулет, меняющий движение (например, 'updash'). */
   perk?(id: string): boolean;
   event(e: PlayerEvent, x: number, y: number, dir?: number): void;
@@ -90,6 +94,7 @@ export class Player {
   stateT = 0;
   invuln = 0;
   air: number = MOVE.airMax;
+  private airQuarter=0;
   inWater = false;
   /** Плывёт: в глубокой воде и умеет плавать. Без умения по дну ходят — позы и управление обычные. */
   swimming = false;
@@ -144,6 +149,7 @@ export class Player {
   }
 
   place(x: number, y: number): void {
+    this.airQuarter=0;
     this.body.x = Math.round(x);
     this.body.y = Math.round(y);
     this.body.rx = 0;
@@ -193,7 +199,7 @@ export class Player {
     }
     this.inWater = waterNow;
     this.wading = waterNow && this.shallow(map);
-    this.swimming = waterNow && !this.wading && h.has('swim');
+    this.swimming = waterNow && !this.wading && (h.has('swim') || !!h.plungePool);
 
     if (this.onGround) {
       this.coyote = MOVE.coyoteFrames;
@@ -268,20 +274,21 @@ export class Player {
     if (this.state !== 'hurt' || this.stateT > 2) {
       if (map.spikeHit(b.x + 1, b.y + 2, b.w - 2, b.h - 2) || map.touches(b.x, b.y + 4, b.w, b.h - 4, T.LAVA, 2)) {
         h.event('hazard', this.cx, this.cy);
-      } else if (this.inWater && !h.has('swim') && map.touches(b.x, b.y + 4, b.w, b.h - 4, T.WATER) && this.deepWater(map)) {
+      } else if (this.inWater && !h.plungePool && !h.has('swim') && map.touches(b.x, b.y + 4, b.w, b.h - 4, T.WATER) && this.deepWater(map)) {
         h.event('deep', this.cx, this.cy);
       }
     }
     if (this.inWater && h.has('swim')) {
       const headUnder = map.at(this.cx, b.y + 2) === T.WATER;
       if (headUnder) {
-        this.air--;
+        if(h.quietWaterAir){this.airQuarter+=3;if(this.airQuarter>=4){this.airQuarter-=4;this.air--;}}
+        else {this.airQuarter=0;this.air--;}
         if (this.air <= 0) {
-          this.air = MOVE.airMax;
+          this.air = MOVE.airMax;this.airQuarter=0;
           h.event('drown', this.cx, this.cy);
         }
-      } else this.air = Math.min(MOVE.airMax, this.air + 6);
-    } else this.air = Math.min(MOVE.airMax, this.air + 10);
+      } else {this.airQuarter=0;this.air = Math.min(MOVE.airMax, this.air + 6);}
+    } else {this.airQuarter=0;this.air = Math.min(MOVE.airMax, this.air + 10);}
 
     this.pickAnim(h);
   }
@@ -357,7 +364,7 @@ export class Player {
 
     // горизонталь (почтальон бежит быстрее и так же резво разгоняется)
     const swift = this.runScale(h);
-    const runMax = MOVE.runMax * swift;
+    const runMax = MOVE.runMax * swift * (this.wading && h.plungePool ? 0.62 : 1);
     const leap = this.jumpScale(h);
     const target = ix * runMax;
     let accel: number;
@@ -657,9 +664,16 @@ export class Player {
     const ix = inp.axisX();
     const iy = inp.axisY();
     if (ix !== 0) this.facing = ix;
-    b.vx = approach(b.vx, ix * MOVE.swimSpeed, MOVE.swimAccel);
+    const cur = h.current(this.cx, h.plungePool ? this.bottom - 1 : this.cy);
+    // A sustained lake current must survive the next stroke's deceleration.
+    const sustained = h.lakeCurrents || h.sustainedSwimCurrent;
+    const drift = h.plungePool ? cur * 0.66 : sustained ? cur * 0.55 : 0;
+    b.vx = approach(b.vx, ix * MOVE.swimSpeed + drift, MOVE.swimAccel);
     const surface = h.map.at(this.cx, b.y + 4) !== T.WATER;
-    if (iy !== 0) b.vy = approach(b.vy, iy * MOVE.swimSpeed, MOVE.swimAccel);
+    // Aerated pools lift a non-swimmer back to the surface, without granting diving.
+    if (h.plungePool && !h.has('swim')) {
+      b.vy = approach(Math.min(2.2,b.vy), surface ? 0 : -1.25, 0.32);
+    } else if (iy !== 0) b.vy = approach(b.vy, iy * MOVE.swimSpeed, MOVE.swimAccel);
     else b.vy = approach(b.vy, surface ? 0 : -0.35, 0.05);
     // выпрыгнуть из воды у поверхности
     if (this.jumpBuf > 0 && surface) {
@@ -672,8 +686,7 @@ export class Player {
       b.vy = Math.min(b.vy, -2.2);
       this.jumpBuf = 0;
     }
-    const cur = h.current(this.cx, this.cy);
-    if (cur !== 0) b.vx += cur * 0.05;
+    if (cur !== 0 && !h.plungePool && !sustained) b.vx += cur * 0.05;
     this.dashAvail = true;
     this.doubleAvail = true;
     this.starAvail = true;

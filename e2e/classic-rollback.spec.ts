@@ -7,7 +7,7 @@ type W = Window & { __dev: DevApi; __loop: Loop; __game: { scene: { id: string; 
 const slot = 'pamir_shadow_slot_0';
 
 test('Классика • обычный финал после победы без Хранителя и выбора', async ({ page }) => {
-  await page.goto('/?room=h_throne&ab=dash,light,double,hook&hd=1');
+  await page.goto('/?world=classic&room=h_throne&ab=dash,light,double,hook&hd=1');
   await page.waitForFunction(() => !!(window as unknown as W).__dev?.play());
   const after = await page.evaluate(() => {
     const { __dev: d } = window as unknown as W;
@@ -36,7 +36,7 @@ test('Классика • продолжить смешанный слот из
     localStorage.setItem('pamir_shadow_last', '0');
   }, { slot, initial });
   const resume = async () => {
-    await page.goto('/?hd=1');
+    await page.goto('/?world=classic&hd=1');
     await page.waitForFunction(() => !!(window as unknown as W).__dev);
     return page.evaluate(() => {
       const { __dev: d, __loop: loop } = window as unknown as W;
@@ -70,7 +70,7 @@ test('Классика • старый слот у трона завершае�
     }));
     localStorage.setItem('pamir_shadow_last', '0');
   }, slot);
-  await page.goto('/?hd=1');
+  await page.goto('/?world=classic&hd=1');
   await page.waitForFunction(() => !!(window as unknown as W).__dev);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as W;

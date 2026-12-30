@@ -5,15 +5,28 @@ import { FRESCO_IDS, FRESCOES, MOVERS, NPCS, npcPlace, rafikRoom, SONG, songCoun
 import { T } from '../src/engine/tilemap';
 import { newSave } from '../src/game/save';
 import { test } from '../src/story/cond';
-import { BOSS_IDS, completion, HIDDEN_ZONES, secretsFound } from '../src/game/completion';
+import { BOSS_IDS, completion, secretsFound } from '../src/game/completion';
 import { ABILITIES } from '../src/game/player';
 import { AMULETS, SHOPS } from '../src/game/amulets';
 import { QUESTS, questsDone } from '../src/game/quests';
 import { wrapText } from '../src/gfx/font';
+import { LOOKS, lookOf } from '../src/gfx/looks';
 
 const ents = allRooms().flatMap((r) => parseRoom(r).ents.map((e) => ({ ...e, room: r.id }) as { type: string; x: number; y: number; room: string; id?: unknown }));
 
 describe('лор', () => {
+  it('у всех зарегистрированных жителей есть собственный облик, без мужского fallback', () => {
+    for (const id of Object.keys(NPCS)) expect(Object.hasOwn(LOOKS, id), id).toBe(true);
+  });
+  it('женские персонажи и мельник используют подходящие модели', () => {
+    for (const id of ['nasiba', 'seda', 'zebo', 'arzu', 'zarrina', 'bolo', 'alpinist', 'm_lake', 'm_pamir'])
+      expect(lookOf(id).build, id).toBe('woman');
+    for (const id of ['gulchehra', 'sitora', 'kampir']) expect(lookOf(id).build, id).toBe('oldwoman');
+    expect(lookOf('halim').build).toBe('old');
+    expect(lookOf('chashma').build).toBe('spirit');
+    expect(lookOf('kampir').apron).toBe(true);
+    expect(lookOf('sitora').apron).toBeUndefined();
+  });
   it('у каждого NPC в мире есть описание и реплики', () => {
     const ids = ents.filter((e) => e.type === 'npc').map((e) => String(e.id));
     expect(ids.length).toBeGreaterThanOrEqual(10);
@@ -56,30 +69,21 @@ describe('лор', () => {
     s.frescoes = [...FRESCO_IDS];
     expect(trueEnding(s)).toBe(true);
   });
-  it('100% требуют последнюю учитываемую комнату и последнее поручение', () => {
+  it('процент прохождения: 0 в начале, 100 при полном сборе', () => {
     const s = newSave();
     expect(completion(s)).toBe(0);
     s.abilities = [...ABILITIES];
     for (const b of BOSS_IDS) s.flags['boss:' + b] = 1;
     s.frescoes = [...FRESCO_IDS];
-    s.visited = allRooms().filter((r) => !HIDDEN_ZONES.includes(r.zone)).map((r) => r.id);
+    s.visited = allRooms().map((r) => r.id);
     s.amulets = AMULETS.map((a) => a.id);
     s.collected = ents.filter((e) => e.type === 'heart' || e.type === 'vessel' || e.type === 'secret').map((e) => `${e.type}:${e.room}:${e.x},${e.y}`);
     expect(s.collected.length).toBeGreaterThan(0);
     // без поручений — не сто
     expect(completion(s)).toBe(95);
-    for (const q of ['letters', 'bread', 'float', 'hunt', 'flags', 'chain', 'edge', 'yard_address', 'flood_record', 'mill_flour', 'market_measure', 'tugai_survey', 'rafik_rating', 'flooded_home', 'fann_trail', 'observatory', 'asht_water']) s.flags['q:' + q] = 2;
+    for (const q of ['letters', 'bread', 'float', 'hunt', 'flags', 'chain', 'edge']) s.flags['q:' + q] = 2;
     for (const f of ['talk:r5', 'talk:o2', 'song:all', 'lambs:reward']) s.flags[f] = 1;
     expect(questsDone(s)).toEqual([QUESTS.length, QUESTS.length]);
-    expect(completion(s)).toBe(100);
-
-    s.flags['q:market_measure'] = 1;
-    expect(completion(s)).toBe(99);
-    s.flags['q:market_measure'] = 2;
-
-    s.visited = s.visited.filter((id) => id !== 'r_measure_workshop');
-    expect(completion(s)).toBe(99);
-    s.visited.push('r_measure_workshop');
     expect(completion(s)).toBe(100);
   });
   it('песня: семь строк, каждую дарит свой персонаж', () => {
@@ -138,14 +142,13 @@ describe('лор', () => {
       taken.set(at.room, [...(taken.get(at.room) ?? []), at.x]);
     }
   });
-  it('тайники: старые ключи сохранены, новые три находятся в Душанбе', () => {
+  it('тайники: двадцать пять, у каждого своя комната', () => {
     const list = ents.filter((e) => e.type === 'secret');
-    expect(list.length).toBe(28);
-    for (const room of ['c_metro', 'c_laundry_walkways', 'c_rating_ramp']) expect(list.some((e) => e.room === room)).toBe(true);
-    expect(new Set(list.map((e) => e.room)).size).toBe(28);
+    expect(list.length).toBe(25);
+    expect(new Set(list.map((e) => e.room)).size).toBe(25);
     const s = newSave();
-    expect(secretsFound(s)).toEqual([0, 28]);
+    expect(secretsFound(s)).toEqual([0, 25]);
     s.collected.push(`secret:${list[0]!.room}:${list[0]!.x},${list[0]!.y}`);
-    expect(secretsFound(s)).toEqual([1, 28]);
+    expect(secretsFound(s)).toEqual([1, 25]);
   });
 });

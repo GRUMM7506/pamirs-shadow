@@ -17,6 +17,7 @@ export interface TapItem {
   twoStep?: boolean;
   /** Только выделить (вкладки). */
   noConfirm?: boolean;
+  preciseY?: boolean;
   /** Сдвиг опорного кадра, в котором нарисован пункт (ставит addTap). */
   dx?: number;
   dy?: number;
@@ -64,7 +65,7 @@ export function hitTap(x: number, y: number): TapItem | undefined {
   return last.find((i) => {
     const lx = x - (i.dx ?? 0);
     const ly = y - (i.dy ?? 0);
-    return lx >= i.x0 - 6 && lx <= i.x1 + 6 && ly >= i.y0 - 3 && ly <= i.y1 + 3;
+    return lx >= i.x0 - 6 && lx <= i.x1 + 6 && (i.preciseY?ly>=i.y0&&ly<i.y1:ly>=i.y0-3&&ly<=i.y1+3);
   });
 }
 

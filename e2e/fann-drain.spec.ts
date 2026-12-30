@@ -1,3 +1,4 @@
+import { beginArchiveSlot, expectArchiveIsolation } from './fixtures/archive-slot';
 import { expect, test } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import type { DevApi } from '../src/dev';
@@ -7,17 +8,16 @@ import { auditTouches, FannTouch, liveFrames, type FannWindow } from './fann-inp
 import { FANN_DRAIN_LATCH } from '../src/world/fann-drain';
 
 type W = { __dev: DevApi; __loop: Loop; __game: { render(alpha: number): void } };
-const url = '/?room=k_fann_return&tx=7&ty=14&ab=dash,pogo,wall,swim,light,double&hd=1';
+const url = '/?world=archive169&room=k_fann_return&tx=7&ty=14&ab=dash,pogo,wall,swim,light,double&hd=1';
 
 test('Отвод ручья: нырнуть под выступ, всплыть и открыть засов со стороны шахты', async ({ page }, info) => {
-  await page.goto(url);
+  await beginArchiveSlot(page, url);
   await page.waitForFunction(() => !!(window as unknown as W).__dev?.play());
   const path = await page.evaluate(({ latch, review }) => {
     const { __dev: d, __loop: loop, __game: game } = window as unknown as W;
     loop.stop();
     const p = d.play()!;
     p.save.flags.fann_echo_addressed = 1;
-    p.slot = 0;
     const initialHp = p.hp;
     const step = (k: string, n = 1) => d.drive([[k, n]]);
     const room = () => p.def.id;
@@ -104,13 +104,14 @@ test('Отвод ручья: нырнуть под выступ, всплыть 
     step('', 13);
     snap('shortcut');
     go('right', () => room() === 'k_fann_bolt', 'Сухая дверь обратно в шахту');
-    const persisted = JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}').flags?.[latch];
+    const persisted = JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0') ?? '{}').flags?.[latch];
     return { initialHp, hp: p.hp, roots, room: room(), visited, closed, flag: p.save.flags[latch], persisted, shots };
   }, { latch: FANN_DRAIN_LATCH, review: !!process.env.FANN_DRAIN_REVIEW });
   const { shots, ...result } = path;
   expect(result).toEqual({ initialHp: path.initialHp, hp: path.initialHp, roots: 'k_root', room: 'k_fann_bolt',
     visited: ['k_fann_drain', 'k_fann_air', 'k_fann_bolt'], closed: true, flag: 1, persisted: 1 });
   for (const [name, png] of Object.entries(shots)) await writeFile(info.outputPath(name + '.png'), Buffer.from(png, 'base64'));
+  await expectArchiveIsolation(page);
 });
 
 
@@ -156,7 +157,7 @@ test('Тач: спуск в ручей и подводный ход одним �
 });
 
 test('с прежней точки у правого берега можно выплыть к воздушному карману', async ({ page }) => {
-  await page.goto('/?room=k_fann_air&tx=26&ty=13&ab=swim&hd=1');
+  await page.goto('/?world=archive169&room=k_fann_air&tx=26&ty=13&ab=swim&hd=1');
   await page.waitForFunction(() => !!(window as unknown as W).__dev?.play());
   const returned = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as W;

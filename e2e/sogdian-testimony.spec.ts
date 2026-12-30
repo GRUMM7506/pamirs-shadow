@@ -9,7 +9,7 @@ import type { Loop } from '../src/engine/loop';
 interface GameWindow { __dev: DevApi; __loop: Loop; __game: Game }
 
 test('Руины: два световых свидетельства, Зал имён, выход и загрузка', async ({ page }, info) => {
-  await page.goto('/?room=r_deep&ab=dash,pogo,wall,swim,light&hd=1');
+  await page.goto('/?world=archive169&room=r_deep&ab=dash,pogo,wall,swim,light&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const progress = await page.evaluate(() => {
     const { __dev: d, __loop: loop, __game: game } = window as unknown as GameWindow;
@@ -93,7 +93,7 @@ test('Руины: два световых свидетельства, Зал и�
     east('r_sogd_names');
     east('k_entry');
     p.autosave();
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
     return { shots, closed, fromFloor, edict, cloth, names, blockedDrop, outside, inside, choice, shortcut, flags: [seen('edict'), seen('cloth'), seen('public')] };
   });
   expect(progress).toMatchObject({ closed: true, fromFloor: 0, flags: [1, 1, 1] });
@@ -109,7 +109,7 @@ test('Руины: два световых свидетельства, Зал и�
     choice: expect.stringContaining('сама'),
   });
 
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const loaded = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -126,13 +126,13 @@ test('Руины: два световых свидетельства, Зал и�
 
 test('Старое сохранение в пещерах не требует новой главы; свет с обратной стороны не открывает решётку', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'k_entry', abilities: ['dash', 'pogo', 'wall', 'swim', 'light'], coins: 117,
       visited: ['r_boss', 'r_deep', 'k_entry'], flags: { 'boss:bronze': 1 },
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -155,7 +155,7 @@ test('Старое сохранение в пещерах не требует н
 });
 
 test('Можно вернуться за полотном, если приказ уже проявлен, а Зал имён ещё закрыт', async ({ page }) => {
-  await page.goto('/?room=r_sogd_names&ab=light&hd=1');
+  await page.goto('/?world=archive169&room=r_sogd_names&ab=light&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -193,7 +193,7 @@ test('Тач: через ход водоносов снаружи внутрь �
   try {
     const page = await context.newPage();
     await auditTouches(page);
-    await page.goto(new URL('/?room=r_sogd_gate_top&tx=9&ty=14&ab=dash,pogo,wall,swim,light&hd=1', baseURL).href);
+    await page.goto(new URL('/?world=archive169&room=r_sogd_gate_top&tx=9&ty=14&ab=dash,pogo,wall,swim,light&hd=1', baseURL).href);
     const state = () => page.evaluate(() => {
       const p = (window as unknown as FannWindow).__dev.play()!;
       return { room: p.def.id, feet: p.player.bottom, grounded: p.player.onGround, hp: p.hp, cx: p.player.cx, hint: p.toast?.text };
@@ -231,7 +231,7 @@ test('Двор водоносов: старый верхний люк прохо
   try {
     const page = await context.newPage();
     await auditTouches(page);
-    await page.goto(new URL('/?room=r_sogd_cistern&tx=14&ty=0&ab=light&hd=1', baseURL).href);
+    await page.goto(new URL('/?world=archive169&room=r_sogd_cistern&tx=14&ty=0&ab=light&hd=1', baseURL).href);
     await page.waitForFunction(() => !!(window as unknown as FannWindow).__dev?.play()?.player.onGround);
     await liveFrames(page, 165);
     const touch = new FannTouch(page, await context.newCDPSession(page));

@@ -1,3 +1,10 @@
+import {isAuthoredTugaiPoplars} from '../../world/tugai-poplar-route';
+import {isAuthoredWatchSaddle,WATCH_SADDLE_LAYOUT} from '../../world/watch-saddle-route';
+import {isAuthoredGlacier} from '../../world/expedition-glacier-heart';
+import {iceWolfLane} from '../../world/pamir-ice-lanes';
+import {CHASM_VOLLEY} from '../../world/chasm-route';
+import { EAGLE_NEST_LAYOUT,isAuthoredEagleNest } from '../../world/expedition-eagle-nest';
+import { isAuthoredWindLedge } from '../../world/expedition-wind-ledge';
 /** Враги: 19 видов с разным поведением и читаемыми телеграфами атак. */
 import { TILE, VIEW_H, VIEW_W } from '../../config';
 import { animFrame, drawFrame, getAtlas, type Frame } from '../../gfx/atlas';
@@ -29,6 +36,7 @@ export abstract class Enemy extends Entity {
   state = 0;
   stateT = 0;
   homeX = 0;
+  patrolRadius = Infinity;
   homeY = 0;
   /** Невидим в темноте, пока не освещён. */
   hidden = false;
@@ -199,6 +207,7 @@ export abstract class Enemy extends Entity {
 
   /** Край платформы впереди? */
   edgeAhead(p: Play, dir: number): boolean {
+    if ((this.x - this.homeX) * dir >= this.patrolRadius) return true;
     const fx = dir > 0 ? this.x + this.w + 1 : this.x - 2;
     const t = p.map.at(fx, this.y + this.h + 2);
     return !(t === T.SOLID || t === T.ONEWAY || t === T.ICE || t === T.BREAK);
@@ -555,10 +564,12 @@ export class Hopper extends Enemy {
   override update(p: Play): void {
     if (!this.base(p)) return;
     const ground = this.onGround(p);
+    const grove=!!p.def&&isAuthoredTugaiPoplars(p.def);
+    const inLane= !grove || p.player.cx>=43*TILE&&p.player.cx<=55*TILE&&p.player.bottom>=22*TILE;
     if (this.state === 0) {
       this.anim = 'hopper0';
       this.vx *= 0.7;
-      if (ground && this.stateT > 50 && this.distToPlayer(p) < 160) {
+      if (inLane && ground && this.stateT > 50 && this.distToPlayer(p) < 160) {
         this.facing = p.player.cx > this.cx ? 1 : -1;
         this.setState(1);
         this.windup = 24;
@@ -577,7 +588,8 @@ export class Hopper extends Enemy {
         p.parts.burst(this.cx, this.y + this.h, 6, '#75625c', 1.5, p.rng, 16, 0.05);
       }
     }
-    const [hx] = this.move(p, this.vx, 0);
+    const stride=grove?(this.vx<0?Math.max(this.vx,Math.min(0,43*TILE-this.cx)):Math.min(this.vx,Math.max(0,54*TILE-this.cx))):this.vx;
+    const [hx] = this.move(p,stride,0);
     if (hx) this.vx = -this.vx * 0.5;
     this.gravity(p);
   }
@@ -585,6 +597,8 @@ export class Hopper extends Enemy {
 
 // 5. Летучая тень: висит, пикирует на героя.
 export class Bat extends Enemy {
+  hallRoost=false;
+  private returningToRoost=false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 12, 6, 2);
     this.anim = 'bat_hang';
@@ -605,6 +619,28 @@ export class Bat extends Enemy {
   override update(p: Play): void {
     if (!this.base(p)) return;
     const pl = p.player;
+    // These three local bats defend individual stretches of the ceiling,
+    // not the whole cavern. Let them turn visibly and fly back rather than
+    // stack up in the lower shelter. The original bat remains unchanged.
+    const outside=this.hallRoost&&(pl.cy>=17*TILE||Math.abs(pl.cx-(this.homeX+this.w/2))>12*TILE);
+    if(this.hallRoost&&this.state!==0&&(outside||this.returningToRoost)){
+      this.returningToRoost=true;
+      this.windup=0;
+      this.anim='bat';
+      const dx=this.homeX-this.x,dy=this.homeY-this.y,d=Math.hypot(dx,dy);
+      if(d<2&&!p.map.solidRect(this.homeX,this.homeY,this.w,this.h)){
+        this.x=this.homeX;this.y=this.homeY;this.vx=this.vy=0;
+        this.returningToRoost=false;
+        this.anim='bat_hang';
+        this.setState(0);
+      }else{
+        const speed=Math.min(1.9,d)/(d||1);
+        this.vx=dx*speed;this.vy=dy*speed;
+        if(Math.abs(dx)>.2)this.facing=dx>0?1:-1;
+        this.move(p,this.vx,this.vy);
+      }
+      return;
+    }
     if (this.state === 0) {
       if (Math.abs(pl.cx - this.cx) < 70 && pl.cy > this.cy && pl.cy - this.cy < 180) {
         this.setState(1);
@@ -683,6 +719,21 @@ export class ShieldBearer extends Enemy {
   }
 }
 
+// Aquatic movement keeps the entire body in water, leaving diving bells safe.
+function swimMove(e: Enemy, p: Play, vx: number, vy: number): [boolean, boolean] {
+  if (!p.lakeCurrents) return e.move(p, vx, vy);
+  const wet = (x: number, y: number): boolean =>
+    p.map.at(x, y) === T.WATER &&
+    p.map.at(x + e.w - 1, y) === T.WATER &&
+    p.map.at(x, y + e.h - 1) === T.WATER &&
+    p.map.at(x + e.w - 1, y + e.h - 1) === T.WATER;
+  const canX = wet(e.x + Math.sign(vx) * Math.ceil(Math.abs(vx)), e.y);
+  const [hx] = e.move(p, canX ? vx : 0, 0);
+  const canY = wet(e.x, e.y + Math.sign(vy) * Math.ceil(Math.abs(vy)));
+  const [, hy] = e.move(p, 0, canY ? vy : 0);
+  return [hx || !canX, hy || !canY];
+}
+
 // 7. Тень-рыба: плавает в воде, делает выпад.
 export class Fish extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
@@ -720,7 +771,7 @@ export class Fish extends Enemy {
       }
       const nx = this.cx + this.facing * 8;
       if (!this.inWater(p, nx, this.cy) || p.map.solidRect(this.x + this.facing * 2, this.y, this.w, this.h)) this.facing *= -1;
-      this.move(p, this.facing * 0.7, Math.sin(this.t * 0.05) * 0.2);
+      swimMove(this, p, this.facing * 0.7, Math.sin(this.t * 0.05) * 0.2);
       if (plInWater && this.distToPlayer(p) < 110 && this.stateT > 60) {
         this.facing = pl.cx > this.cx ? 1 : -1;
         this.setState(1);
@@ -734,7 +785,7 @@ export class Fish extends Enemy {
         this.setState(2);
       }
     } else {
-      this.move(p, this.vx, this.vy);
+      swimMove(this, p, this.vx, this.vy);
       this.vx *= 0.96;
       this.vy *= 0.96;
       if (!this.inWater(p, this.cx, this.cy)) this.vy += 0.5;
@@ -760,7 +811,7 @@ export class Jelly extends Enemy {
   }
   override update(p: Play): void {
     if (!this.base(p)) return;
-    this.move(p, Math.sin(this.t * 0.013) * 0.3, (this.homeY + Math.sin(this.t * 0.03) * 24 - this.y) * 0.03);
+    swimMove(this, p, Math.sin(this.t * 0.013) * 0.3, (this.homeY + Math.sin(this.t * 0.03) * 24 - this.y) * 0.03);
     if (this.state === 0 && this.stateT > 140 && this.distToPlayer(p) < 160) {
       this.setState(1);
       this.windup = 40;
@@ -1102,8 +1153,21 @@ export class Lurker extends Enemy {
   }
 }
 
+function inChasmVolley(x:number,y:number):boolean {
+  const {west,east,ceiling,floor}=CHASM_VOLLEY;
+  return x>=west*TILE&&x<=east*TILE&&y>=ceiling*TILE&&y<floor*TILE;
+}
+
+class ChasmCrystalShot extends Shot {
+  override update(p:Play):void {
+    super.update(p);
+    if(!this.friendly&&!inChasmVolley(this.cx,this.cy))this.dead=true;
+  }
+}
+
 // 14. Кристальный жук: веер осколков.
 export class CrystalBug extends Enemy {
+  chasmSentry=false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 13, 7, 3);
     this.light = true;
@@ -1117,33 +1181,54 @@ export class CrystalBug extends Enemy {
     if (this.state === 1) return f['wind']![0]!;
     return cyc(f['walk']!, this.animT, 7);
   }
+  private seesChasmTarget(p:Play):boolean {
+    const pl=p.player;
+    if(!inChasmVolley(pl.cx,pl.cy))return false;
+    const dx=pl.cx-this.cx,dy=pl.cy-this.cy,steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/2));
+    for(let i=1;i<=steps;i++)if(p.map.solidRect(this.cx+dx*i/steps,this.cy+dy*i/steps,1,1))return false;
+    return true;
+  }
+  override shoot(p:Play,speed:number,spread=0,grav=0,color='#ff3d8b'):void {
+    if(!this.chasmSentry){super.shoot(p,speed,spread,grav,color);return;}
+    const a=Math.atan2(p.player.cy-this.cy,p.player.cx-this.cx)+spread;
+    p.ents.push(new ChasmCrystalShot(this.cx,this.cy,Math.cos(a)*speed,Math.sin(a)*speed,grav,color));
+    sound.sfx('shoot',1,.6);
+  }
   override update(p: Play): void {
     if (!this.base(p)) return;
     if (this.state === 0) {
       if (this.edgeAhead(p, this.facing) || this.wallAhead(p, this.facing)) this.facing *= -1;
       this.move(p, this.facing * 0.4, 0);
-      if (this.distToPlayer(p) < 150 && this.stateT > 110) {
+      if (this.distToPlayer(p) < 150 && this.stateT > 110 && (!this.chasmSentry||this.seesChasmTarget(p))) {
         this.setState(1);
         this.windup = 30;
         this.facing = p.player.cx > this.cx ? 1 : -1;
       }
     } else if (this.state === 1 && this.stateT >= 30) {
-      for (let i = -1; i <= 1; i++) this.shoot(p, 2.4, i * 0.3, 0, '#7ff0e0');
+      if(!this.chasmSentry||this.seesChasmTarget(p))
+        for (let i = -1; i <= 1; i++) this.shoot(p, 2.4, i * 0.3, 0, '#7ff0e0');
       this.setState(0);
     }
     this.gravity(p);
   }
+  override renderEmit(ctx:CanvasRenderingContext2D,p:Play,x:number,y:number):void {
+    if(!this.chasmSentry||this.seesChasmTarget(p))super.renderEmit(ctx,p,x,y);
+  }
   override lights(p: Play): void {
+    if(this.chasmSentry&&!this.seesChasmTarget(p))return;
     p.lightLayer.add(this.cx, this.y, 26, '#a88cff', this.windup > 0 ? 0.8 : 0.3);
   }
 }
 
 // 15. Огонёк-тень: летит к герою, свет его жжёт.
 export class Wisp extends Enemy {
+  /** Bound only the two authored Grotto wisps to their parts of the vault. */
+  grottoRoost=false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 6, 6, 2);
     this.anim = 'wisp';
     this.mobLook = 'wisp';
+    this.homeY=this.cy;
     this.flies = true;
     this.coins = 2;
   }
@@ -1166,15 +1251,21 @@ export class Wisp extends Enemy {
   override update(p: Play): void {
     if (!this.base(p)) return;
     const pl = p.player;
-    const d = this.distToPlayer(p) || 1;
-    const lit = p.lighting && d < p.lightRadius();
-    const s = lit ? -0.12 : d < 200 ? 0.06 : 0;
-    this.vx += ((pl.cx - this.cx) / d) * s + Math.sin(this.t * 0.1) * 0.03;
-    this.vy += ((pl.cy - this.cy) / d) * s + Math.cos(this.t * 0.13) * 0.03;
+    const home=this.homeX+this.w/2,reach=8*TILE;
+    const hunts=!this.grottoRoost||Math.abs(pl.cx-home)<reach&&pl.cy<11*TILE;
+    const tx=hunts?pl.cx:home,ty=hunts?pl.cy:this.homeY;
+    const playerDistance=this.distToPlayer(p)||1;
+    const d=Math.hypot(tx-this.cx,ty-this.cy)||1;
+    const lit=p.lighting&&playerDistance<p.lightRadius();
+    const s=lit && hunts ? -0.12 : (!hunts || d < 200) ? 0.06 : 0;
+    this.vx += ((tx - this.cx) / d) * s + Math.sin(this.t * 0.1) * 0.03;
+    this.vy += ((ty - this.cy) / d) * s + Math.cos(this.t * 0.13) * 0.03;
     this.vx *= 0.96;
     this.vy *= 0.96;
     this.facing = this.vx > 0 ? 1 : -1;
-    this.move(p, this.vx, this.vy);
+    const vx=this.grottoRoost?Math.max(home-reach-this.cx,Math.min(home+reach-this.cx,this.vx)):this.vx;
+    const vy=this.grottoRoost?Math.max(this.homeY-2*TILE-this.cy,Math.min(11*TILE-this.h/2-this.cy,this.vy)):this.vy;
+    this.move(p,vx,vy);
     if (lit && this.t % 30 === 0) this.onHit(p, 1, 0, 'light');
   }
   override lights(p: Play): void {
@@ -1206,12 +1297,21 @@ export class Wolf extends Enemy {
     if (!this.base(p)) return;
     const pl = p.player;
     const ground = this.onGround(p);
+    const [left,right,ty]=WATCH_SADDLE_LAYOUT.wolfLane;
+    const lane=this.challengeOnly&&isAuthoredWatchSaddle(p.def)?{left,right,ty}:iceWolfLane(p.def,this.homeX+this.w/2,this.homeY+this.h);
+    const clampLane=(dx:number)=>!lane?dx:dx<0
+      ?Math.max(dx,Math.min(0,lane.left*TILE-this.cx))
+      :Math.min(dx,Math.max(0,lane.right*TILE-this.cx));
+    // The belt and snow catch are for practice. Each pack member watches its
+    // own shelf, and a committed lunge still plays out beneath the beams.
+    const bay=!lane||(pl.cx>=lane.left*TILE&&pl.cx<=lane.right*TILE&&
+      pl.bottom>(lane.ty-1)*TILE&&pl.bottom<=(lane.ty+1.5)*TILE);
     if (this.state === 0) {
       this.anim = 'wolf';
       const dx = pl.cx - this.cx;
-      if (Math.abs(dx) < 220 && Math.abs(pl.cy - this.cy) < 80) {
+      if (bay && Math.abs(dx) < 220 && Math.abs(pl.cy - this.cy) < 80) {
         this.facing = dx > 0 ? 1 : -1;
-        if (!this.edgeAhead(p, this.facing) && !this.wallAhead(p, this.facing)) this.move(p, this.facing * 1.5 * this.ngMul, 0);
+        if (!this.edgeAhead(p, this.facing) && !this.wallAhead(p, this.facing)) this.move(p, clampLane(this.facing * 1.5 * this.ngMul), 0);
         if (Math.abs(dx) < 80 && ground && this.stateT > 40) {
           this.setState(1);
           this.windup = 18;
@@ -1226,7 +1326,9 @@ export class Wolf extends Enemy {
         this.setState(2);
       }
     } else {
-      const [hx] = this.move(p, this.vx, 0);
+      const stride=clampLane(this.vx);
+      const [hx] = this.move(p,stride,0);
+      if(lane&&stride===0)this.vx=0;
       if (hx) this.vx = 0;
       if (ground && this.stateT > 6) {
         this.vx = 0;
@@ -1260,10 +1362,25 @@ export class Eagle extends Enemy {
   override update(p: Play): void {
     if (!this.base(p)) return;
     const pl = p.player;
+    // In Expedition the upper lip and the inlet are marked safe retreats.
+    // Do not reacquire through that rock; a committed dive still plays out.
+    const perched = isAuthoredWindLedge(p.def);
+    const [l,r,floor]=EAGLE_NEST_LAYOUT.hunt;
+    const localGlacier=isAuthoredGlacier(p.def)&&this.homeX+this.w/2===49.5*TILE&&this.homeY+this.h===7*TILE;
+    const saddle=this.challengeOnly&&isAuthoredWatchSaddle(p.def);
+    const [saddleLeft,saddleRight]=WATCH_SADDLE_LAYOUT.eagleLane;
+    const canHunt = saddle?pl.cx>=saddleLeft*TILE&&pl.cx<=saddleRight*TILE
+      : isAuthoredEagleNest(p.def)?pl.cx>l*TILE&&pl.cx<r*TILE&&pl.cy>floor*TILE
+      : localGlacier?pl.cx>43*TILE&&pl.cx<56*TILE&&pl.cy>7.5*TILE&&pl.bottom<=11.25*TILE
+      : !perched || (pl.cx > 54*TILE && pl.cx < 66*TILE && pl.cy > 37*TILE);
+    if (!canHunt && this.state === 1) {
+      this.windup = 0;
+      this.setState(0);
+    }
     if (this.state === 0) {
       this.move(p, this.facing * 1.1, (this.homeY - this.y) * 0.05);
       if (Math.abs(this.x - this.homeX) > 100) this.facing = this.x > this.homeX ? -1 : 1;
-      if (Math.abs(pl.cx - this.cx) < 120 && pl.cy > this.cy && this.stateT > 80) {
+      if (canHunt && Math.abs(pl.cx - this.cx) < 120 && pl.cy > this.cy && this.stateT > 80) {
         this.setState(1);
         this.windup = 26;
         sound.sfx('screech', 0.9, 0.6);
@@ -1277,8 +1394,9 @@ export class Eagle extends Enemy {
         this.setState(2);
       }
     } else {
-      const [hx, hy] = this.move(p, this.vx, this.vy);
-      if (hx || hy || this.stateT > 50) {
+      const vx=saddle?(this.vx<0?Math.max(this.vx,Math.min(0,saddleLeft*TILE-this.cx)):Math.min(this.vx,Math.max(0,saddleRight*TILE-this.cx))):this.vx;
+      const [hx,hy]=this.move(p,vx,this.vy);
+      if(hx||hy||saddle&&vx===0||this.stateT>50){
         this.vy = -2;
         this.vx *= 0.5;
         this.setState(0);

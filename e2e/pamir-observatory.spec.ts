@@ -1,3 +1,4 @@
+import { beginArchiveSlot, expectArchiveIsolation } from './fixtures/archive-slot';
 import { expect, test } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
@@ -5,13 +6,12 @@ import type { Loop } from '../src/engine/loop';
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
 test('Обсерватория: два крюка, затишье, сигнальный огонь и безопасный возврат', async ({ page }) => {
-  await page.goto('/?room=p_star&tx=22&ty=8&ab=dash,pogo,wall,swim,light,double,hook&hd=1');
+  await beginArchiveSlot(page, '/?world=archive169&room=p_star&tx=22&ty=8&ab=dash,pogo,wall,swim,light,double,hook&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(async () => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
     const p = d.play()!;
-    p.slot = 0;
     const coins = p.save.coins;
     const flag = (key: string) => p.save.flags[key] ?? 0;
     const quest = 'q:observatory', shutter = 'p_observatory_shutter', beacon = 'p_observatory_beacon';
@@ -100,14 +100,14 @@ test('Обсерватория: два крюка, затишье, сигнал�
     await talk();
     const done = flag(quest);
     const reward = p.save.coins - coins;
-    const saved = JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}').flags;
+    const saved = JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0') ?? '{}').flags;
     return { accepted, near, far, high, denied, closed, interrupted, safe: p.hp === hp, done, reward,
       saved: [saved?.[quest], saved?.[shutter], saved?.[beacon]], room: p.def.id };
   });
   expect(result).toEqual({ accepted: 1, near: 200, far: 296, high: true, denied: true, closed: true, interrupted: true, safe: true, done: 2, reward: 60, saved: [2, 1, 1], room: 'p_star' });
 
-  await page.evaluate(() => localStorage.setItem('pamir_shadow_last', '0'));
-  await page.goto('/?hd=1');
+  await page.evaluate(() => localStorage.setItem('archive169:pamir_shadow_last', '0'));
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const restored = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -121,18 +121,19 @@ test('Обсерватория: два крюка, затишье, сигнал�
       open: !p.map.solidRect(28 * 16, 10 * 16, 6, 6) };
   });
   expect(restored).toEqual({ room: 'p_star_shutter', coins: 60, quest: 2, lamp: 1, open: true });
+  await expectArchiveIsolation(page);
 });
 
 
 test('Старый слот открывает обсерваторию без сброса фресок и прогресса Памира', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'p_star', abilities: ['dash', 'pogo', 'wall', 'swim', 'light', 'double', 'hook'],
       coins: 31, bosses: ['leopard'], frescoes: ['pamir_star'], flags: { 'boss:leopard': 1, pamir_relief_done: 1 },
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;

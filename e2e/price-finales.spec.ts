@@ -1,3 +1,4 @@
+import { beginArchiveSlot, expectArchiveIsolation } from './fixtures/archive-slot';
 import { expect, test } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import type { DevApi } from '../src/dev';
@@ -15,7 +16,7 @@ const titles = { duty: 'Выполненный долг', defer: 'Ещё одн�
 
 for (const [index, outcome] of (['duty', 'defer', 'dawn'] as const).entries()) {
   test('Развязка: ' + titles[outcome], async ({ page }, info) => {
-    await page.goto('/?room=h_throne&ab=dash,light,double,hook&hd=1');
+    await beginArchiveSlot(page, '/?world=archive169&room=h_throne&ab=dash,light,double,hook&hd=1');
     await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
     const before = await page.evaluate(({ index, ready, songs, capture }) => {
       const { __dev: d, __loop: loop, __game: game } = window as unknown as GameWindow;
@@ -80,25 +81,26 @@ for (const [index, outcome] of (['duty', 'defer', 'dawn'] as const).entries()) {
     await page.waitForFunction(() => (window as unknown as GameWindow).__game.scene.id === 'Ending');
     const reading = await page.evaluate(() => {
       const { __game: { scene } } = window as unknown as GameWindow;
-      const s = JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}');
+      const s = JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0') ?? '{}');
       return { current: scene.variant, title: scene.text?.[0]?.join(' '), stored: s.ending, earned: s.flags['ending:' + s.ending], cleared: s.flags.cleared };
     });
     expect(reading).toEqual({ current: outcome, title: titles[outcome], stored: outcome, earned: 1, cleared: 1 });
+    await expectArchiveIsolation(page);
   });
 }
 
 test('Ожидающий выбор переживает загрузку, но старый завершённый финал не переписывается', async ({ page }) => {
   await page.addInitScript(() => {
-    if (!localStorage.getItem('pamir_shadow_slot_0')) {
-      localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    if (!localStorage.getItem('archive169:pamir_shadow_slot_0')) {
+      localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
         version: 3, room: 'h_gate', abilities: ['dash', 'pogo', 'wall', 'swim', 'light', 'double', 'hook'],
         flags: { 'boss:shadow': 1, hisor_watch_kept: 1, hisor_finale_ready: 1, h_hatch: 1 }, bosses: ['shadow'], ending: null,
       }));
     }
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
   const resume = async () => {
-    await page.goto('/?hd=1');
+    await page.goto('/?world=archive169&hd=1');
     await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
     return page.evaluate(() => {
       const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -112,10 +114,10 @@ test('Ожидающий выбор переживает загрузку, но 
   };
   expect(await resume()).toEqual({ decision: true, ending: null });
   await page.evaluate(() => {
-    const s = JSON.parse(localStorage.getItem('pamir_shadow_slot_0')!);
+    const s = JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0')!);
     s.ending = 'true';
     s.flags = { 'boss:shadow': 1, h_hatch: 1, 'ending:true': 1, cleared: 1 };
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify(s));
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify(s));
   });
   expect(await resume()).toEqual({ decision: false, ending: 'true' });
 });
@@ -123,7 +125,7 @@ test('Ожидающий выбор переживает загрузку, но 
 test.describe('тач меню развязки', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } });
   test('пальцем можно выбрать другой вариант и подтвердить отдельным касанием', async ({ page }) => {
-    await page.goto('/?room=h_throne&ab=light&hd=1');
+    await page.goto('/?world=archive169&room=h_throne&ab=light&hd=1');
     await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
     await page.evaluate(() => {
       const { __dev: d, __loop: loop } = window as unknown as GameWindow;

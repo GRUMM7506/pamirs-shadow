@@ -1,3 +1,12 @@
+import {ropeMarksLinked,TRAIL_ROPE_COPY} from '../../story/expedition-trail-rope';
+import {isAuthoredTrailRope,ROPE_CLEAT} from '../../world/trail-rope-fixture';
+import {TRAIL_MIRROR_COPY} from '../../story/expedition-trail-mirror';
+import {isAuthoredTrailMirror,MIRROR_EMITTER,MIRROR_RECEIVERS} from '../../world/trail-mirror-ray';
+import {RIM_COPY} from '../../story/expedition-trail-fault';
+import {FAULT_RIM_SURVEY_TICKS,isAuthoredTrailFault} from '../../world/trail-fault-rim';
+import {CHALK_COPY} from '../../story/expedition-trail-marks';
+import {isAuthoredTrailMarks,MARKS_CHALK} from '../../world/marks-chalk';
+import {routeGuidanceMode} from '../route-guidance';
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
 import { actionLabel } from '../../engine/input';
@@ -20,8 +29,8 @@ const CHALK = '#c6d2bd';
 const MARK_FRAMES = 20;
 const SURVEY_FRAMES = 8;
 // Центры вырубленных углублений, относительно основания зеркала.
-const MIRROR_X = [-41, 12, 63];
-const MIRROR_Y = [-56, -70, -43];
+const MIRROR_X = MIRROR_RECEIVERS.map(receiver=>receiver.x);
+const MIRROR_Y = MIRROR_RECEIVERS.map(receiver=>receiver.y);
 
 /** Обломок выходит из пола: рваные грани, тёмная щель и светлая кромка породы. */
 function rock(ctx: CanvasRenderingContext2D, x: number, y: number, wide = false): void {
@@ -89,6 +98,7 @@ function mirrorNiche(ctx: CanvasRenderingContext2D, x: number, y: number, n: num
 
 export class FannTrail extends Entity {
   private warm = 0;
+  private chalkFrame=-1;
   /** Разведка обвала живёт только в комнате; в слот пишется уже проверенная опора. */
   private surveyed = false;
   private wetNotice = false;
@@ -96,7 +106,7 @@ export class FannTrail extends Entity {
   private angle = 0;
   private reflectionT = 0;
 
-  constructor(tx: number, ty: number, readonly part: FannTrailPart) {
+  constructor(tx: number, ty: number, readonly part: FannTrailPart,private readonly authoredChalk=false,private readonly authoredRim=false,private readonly authoredMirror=false,private readonly authoredRope=false) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
@@ -130,7 +140,184 @@ export class FannTrail extends Entity {
     return true;
   }
 
+  private clearSight(p:Play,tx:number,ty:number):boolean {
+    return this.clearRay(p,p.player.cx,p.player.cy,tx,ty);
+  }
+
+  private clearRay(p:Play,fromX:number,fromY:number,toX:number,toY:number):boolean {
+    const dx=toX-fromX,dy=toY-fromY,steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)));
+    for(let i=1;i<=steps;i++)if(p.map.solidRect(fromX+dx*i/steps,fromY+dy*i/steps,1,1))return false;
+    return true;
+  }
+
+  private seesChalk(p:Play):boolean {
+    const hero=p.player;
+    const tx=this.x+8,ty=this.y-3;
+    if(Math.abs(hero.cx-tx)>=38||Math.abs(hero.bottom-(this.y+TILE))>2||!hero.onGround||
+      hero.inWater||hero.state!=='normal'||!isAuthoredTrailMarks(p.def)||p.rush)return false;
+    return this.clearSight(p,tx,ty);
+  }
+
+  private realTrailLight(p:Play):boolean {
+    return p.lighting&&(p.perk('starjump')||(p.has('light')&&p.light>0&&p.input.down('light')));
+  }
+
+  private updateChalk(p:Play):void {
+    const f=p.save.flags,frame=p.input.frame;
+    if((f[F.chalk]??0)>0)return;
+    if(p.modal||(f[F.quest]??0)<=0||!this.seesChalk(p)||!this.realTrailLight(p)){
+      this.warm=0;this.chalkFrame=-1;return;
+    }
+    if(frame===this.chalkFrame)return; // one exposure per actual input update
+    if(frame!==this.chalkFrame+1)this.warm=0; // a pause, release or lost input breaks the read
+    this.chalkFrame=frame;
+    if(++this.warm>=MARKS_CHALK.ticks)this.set(p,F.chalk,CHALK_COPY[p.game.settings.lang].read);
+  }
+
+  private rimSurveyVisible(p:Play):boolean {
+    const px=this.x+16,py=this.y-8,hero=p.player;
+    return isAuthoredTrailFault(p.def)&&!p.rush&&Math.abs(hero.cx-px)<42&&
+      Math.abs(hero.cy-py)<30&&this.clearSight(p,px,py);
+  }
+
+  private rimDryEdgeVisible(p:Play):boolean {
+    const x=this.x+(FANN_RIM_DRY_DX+FANN_RIM_DRY_W/2)*TILE,y=this.y+10;
+    return Math.hypot(p.player.cx-x,p.player.cy-y)<150&&this.clearSight(p,x,y);
+  }
+
+  private rimCanRead(p:Play):boolean {
+    const hero=p.player;
+    return hero.onGround&&!hero.inWater&&hero.state==='normal'&&Math.abs(hero.bottom-(this.y+TILE))<=2&&
+      this.rimSurveyVisible(p);
+  }
+
+  private updateAuthoredRim(p:Play):void {
+    const f=p.save.flags,frame=p.input.frame,copy=RIM_COPY[p.game.settings.lang],hero=p.player;
+    if((f[F.rim]??0)>0)return;
+    if(!isAuthoredTrailFault(p.def)||p.rush||(f[F.quest]??0)<=0||(f[F.chalk]??0)<=0){
+      this.surveyed=false;this.warm=0;this.chalkFrame=-1;return;
+    }
+    if(p.modal){
+      this.warm=0;this.chalkFrame=-1;return;
+    }
+    if(!this.surveyed){
+      if(!this.rimCanRead(p)||!this.realTrailLight(p)){
+        this.warm=0;this.chalkFrame=-1;return;
+      }
+      if(frame===this.chalkFrame)return;
+      if(frame!==this.chalkFrame+1)this.warm=0;
+      this.chalkFrame=frame;
+      if(++this.warm<FAULT_RIM_SURVEY_TICKS)return;
+      this.surveyed=true;
+      sound.sfx('blip',.8,.6);
+      p.toastMsg(copy.glimpse,AMBER);
+    }
+    // Light discloses the survey, but does not certify a footing. Both
+    // stone tiles support the full body, and no trapped water touches it.
+    if(hero.state==='normal'&&this.onDryRim(p)&&
+      !p.map.touches(hero.x,hero.y,hero.body.w,hero.body.h,T.WATER)){
+      this.set(p,F.rim,copy.read);
+    }
+  }
+
+  private mirrorCanUse(p:Play):boolean {
+    const hero=p.player;
+    return !p.modal&&isAuthoredTrailMirror(p.def)&&!p.rush&&hero.state==='normal'&&hero.onGround&&!hero.inWater&&
+      Math.abs(hero.cx-this.cx)<34&&Math.abs(hero.bottom-(this.y+TILE))<=2&&
+      this.clearSight(p,this.x+MIRROR_EMITTER.x,this.y+MIRROR_EMITTER.y);
+  }
+
+  private mirrorHasBeam(p:Play):boolean {
+    // Unlike reading a mark, the reflected shot must be deliberately aimed even with Star.
+    return p.has('light')&&p.input.down('light')&&p.lighting&&p.light>0;
+  }
+
+  private receiverClear(p:Play,angle:number):boolean {
+    const receiver=MIRROR_RECEIVERS[angle]!;
+    return this.clearRay(p,this.x+MIRROR_EMITTER.x,this.y+MIRROR_EMITTER.y,this.x+receiver.x,this.y+receiver.y);
+  }
+
+  private updateAuthoredMirror(p:Play):void {
+    if(this.reflectionT>0)this.reflectionT--;
+    const f=p.save.flags;
+    if((f[F.aligned]??0)>0||!this.mirrorCanUse(p)||!p.input.pressed('up'))return;
+    const held=p.input.down('light'),lit=this.mirrorHasBeam(p);
+    p.input.consume();
+    const copy=TRAIL_MIRROR_COPY[p.game.settings.lang];
+    if((f[F.chalk]??0)<=0||(f[F.rim]??0)<=0){
+      p.toastMsg(copy.missing,AMBER);return;
+    }
+    if(!held){
+      this.angle=(this.angle+1)%MIRROR_RECEIVERS.length;
+      this.reflectionT=0;
+      sound.sfx('blip');
+      p.toastMsg(copy.turned,AMBER);
+      return;
+    }
+    if(!lit){p.toastMsg(p.has('light')?copy.empty:copy.needLight,AMBER);return;}
+    if(!this.receiverClear(p,this.angle)){p.toastMsg(copy.blocked,AMBER);return;}
+    this.reflectionT=54;
+    if(this.angle===2){
+      this.set(p,F.aligned,copy.aligned);
+    }else p.toastMsg(this.angle===1?copy.single:copy.wet,AMBER);
+  }
+
+  private ropeCanUse(p:Play):boolean {
+    const hero=p.player;
+    return !p.modal&&isAuthoredTrailRope(p.def)&&!p.rush&&hero.state==='normal'&&hero.onGround&&!hero.inWater&&
+      Math.abs(hero.cx-this.cx)<=30&&Math.abs(hero.bottom-(this.y+TILE))<=2&&
+      !p.map.touches(hero.x,hero.y,hero.body.w,hero.body.h,T.WATER)&&
+      this.clearSight(p,this.x+8,this.y-5);
+  }
+
+  private updateAuthoredRope(p:Play):void {
+    const f=p.save.flags;
+    if((f[F.rope]??0)>0||!this.ropeCanUse(p)||!p.input.pressed('up'))return;
+    const copy=TRAIL_ROPE_COPY[p.game.settings.lang];
+    p.input.consume();
+    if((f[F.aligned]??0)<=0){
+      p.toastMsg(copy.waiting,AMBER);
+      return;
+    }
+    // The tied rope is the old proof. Its associated gate animates separately.
+    this.set(p,F.rope,ropeMarksLinked()?copy.opening:copy.fixed);
+  }
+
+  private drawAuthoredRope(ctx:CanvasRenderingContext2D,p:Play,x:number,y:number):void {
+    const fixed=(p.save.flags[F.rope]??0)>0;
+    const hookX=x+ROPE_CLEAT.x*TILE-this.x,hookY=y+ROPE_CLEAT.y*TILE-this.y;
+    // Iron eye planted in the workdeck and a second shoe attached to the roof collar.
+    ctx.fillStyle='#332f39';ctx.fillRect(x-4,y+11,25,5);ctx.fillRect(x+2,y-8,12,20);
+    ctx.fillStyle='#8b7663';ctx.fillRect(x-3,y+11,23,1);ctx.fillRect(x+4,y-8,7,18);
+    ctx.fillStyle='#d4ba98';ring(ctx,x+8,y-5,4);
+    cuts(ctx,x+17,y-4,2,CHALK);
+    ctx.fillStyle='#3b3338';ctx.fillRect(Math.round(hookX-12),Math.round(hookY-6),17,8);
+    ctx.fillStyle='#9f896e';ctx.fillRect(Math.round(hookX-12),Math.round(hookY-6),16,2);
+    if(fixed){
+      for(const [color,width] of [[INK,3],['#c3aa82',1]] as const){
+        ctx.fillStyle=color;
+        line(ctx,x+8,y-5,hookX-6,y-15,width);
+        line(ctx,hookX-6,y-15,hookX,hookY,width);
+      }
+      ctx.fillStyle=BLUE;
+      ctx.fillRect(x+6,y-6,5,2);ctx.fillRect(Math.round(hookX-2),Math.round(hookY-2),4,2);
+    }else{
+      ctx.fillStyle=INK;disc(ctx,x+17,y+6,8);
+      ctx.fillStyle='#bc9b73';ring(ctx,x+17,y+6,7);ring(ctx,x+17,y+6,4);
+      line(ctx,x+8,y-5,x+13,y+2);line(ctx,x+19,y+10,x+24,y+13);
+      if(this.ropeCanUse(p)){
+        const copy=TRAIL_ROPE_COPY[p.game.settings.lang];
+        prompt(p,x+8,y-24,p.game.input.device==='touch'?copy.touchTie:copy.tie);
+      }
+    }
+  }
+
   override update(p: Play): void {
+    if(this.authoredRope){this.updateAuthoredRope(p);return;}
+    if(this.authoredMirror){this.updateAuthoredMirror(p);return;}
+    if(this.authoredRim){this.updateAuthoredRim(p);return;}
+    if(this.authoredChalk){this.updateChalk(p);return;}
+
     if (this.part === 'ledger') return;
     if (this.reflectionT > 0) this.reflectionT--;
     const f = p.save.flags;
@@ -204,6 +391,7 @@ export class FannTrail extends Entity {
       return;
     }
     if (this.part === 'rope') {
+      if(this.authoredRope){this.drawAuthoredRope(ctx,p,x,y);return;}
       const fixed = !!f[F.rope];
       // Скоба забита в старую крепь, бухта лежит на полке; ни один конец не висит сам по себе.
       ctx.fillStyle = INK;
@@ -242,10 +430,16 @@ export class FannTrail extends Entity {
       return;
     }
     if (this.part === 'mirror') {
-      const solved = !!f[F.aligned];
+      const solved = this.authoredMirror?(f[F.aligned]??0)>0:!!f[F.aligned];
       const angle = solved ? 2 : this.angle;
-      const beam = solved || this.reflectionT > 0 || (this.near(p) && this.directedLight(p));
-      for (let i = 0; i < 3; i++) mirrorNiche(ctx, x + MIRROR_X[i]!, y + MIRROR_Y[i]!, i, angle === i && beam);
+      const near=this.authoredMirror?this.mirrorCanUse(p):this.near(p);
+      const clear=this.authoredMirror&&near&&this.receiverClear(p,angle);
+      const beam=this.authoredMirror?clear&&this.mirrorHasBeam(p):solved||this.reflectionT>0||(near&&this.directedLight(p));
+      const highlight=this.authoredMirror?(beam||(clear&&(solved||this.reflectionT>0))):beam;
+      for (let i = 0; i < 3; i++) {
+        const visible=!this.authoredMirror||!p.map.solidRect(this.x+MIRROR_X[i]!,this.y+MIRROR_Y[i]!,1,1);
+        if(visible)mirrorNiche(ctx, x + MIRROR_X[i]!, y + MIRROR_Y[i]!, i, angle === i && highlight);
+      }
       if (beam) {
         ctx.save();
         ctx.globalAlpha = solved ? 0.75 : 0.6;
@@ -277,14 +471,23 @@ export class FannTrail extends Entity {
       ctx.fillStyle = '#a48e6b';
       ctx.fillRect(x - 4, y - 10, 3, 3);
       ctx.fillRect(x + 18, y - 10, 3, 3);
-      if (!solved && this.near(p)) prompt(p, x + 8, y - 27, this.directedLight(p) ? 'Проверить луч' : 'Повернуть зеркало');
+      if(!solved&&near){
+        if(this.authoredMirror){
+          const copy=TRAIL_MIRROR_COPY[p.game.settings.lang];
+          const held=p.input.down('light');
+          const words=p.game.input.device==='touch'?(held?copy.touchTest:copy.touchTurn):(held?copy.test:copy.turn);
+          prompt(p,x+8,y-27,words);
+        }else prompt(p,x+8,y-27,this.directedLight(p)?'Проверить луч':'Повернуть зеркало');
+      }
       return;
     }
 
     const rim = this.part === 'rim';
-    const seen = !!f[F[this.part]];
+    const sameFace=this.authoredChalk&&this.seesChalk(p);
+    const seen = this.authoredChalk||this.authoredRim?(f[F[this.part]]??0)>0:!!f[F[this.part]];
     const revealed = seen || (rim && this.surveyed);
-    const lighting = this.near(p) && p.lighting;
+    const lighting = this.authoredRim?this.rimSurveyVisible(p)&&this.realTrailLight(p)
+      :this.authoredChalk?sameFace&&this.realTrailLight(p):this.near(p)&&p.lighting;
     rock(ctx, x, y, rim);
     // Крупная старая стрелка видна и в темноте. Под ней — мелкая, до света почти стёртая запись.
     ctx.fillStyle = '#96876e';
@@ -292,25 +495,27 @@ export class FannTrail extends Entity {
     line(ctx, x - 6, y - 11, x - 1, y - 17);
     line(ctx, x - 6, y - 11, x, y - 6);
     if (rim) {
-      ctx.fillStyle = lighting || revealed ? '#8faab5' : '#414d65';
+      const showSurvey=!this.authoredRim||this.rimSurveyVisible(p);
+      const showDry=!this.authoredRim||this.rimDryEdgeVisible(p);
+      ctx.fillStyle = lighting || (revealed&&showSurvey) ? '#8faab5' : '#414d65';
       line(ctx, x + 19, y - 21, x + 14, y - 13);
       line(ctx, x + 14, y - 13, x + 20, y - 5);
       line(ctx, x + 20, y - 5, x + 14, y + 11);
       const drop = Math.floor(this.t / 5) % 13;
       ctx.fillRect(x + 16, y + 1 + drop, 1, 2);
-      cuts(ctx, x - 8, y + 2, 1, revealed ? '#a8b6bc' : '#5c596c');
+      if(showSurvey)cuts(ctx, x - 8, y + 2, 1, revealed ? '#a8b6bc' : '#5c596c');
       const dry = x + FANN_RIM_DRY_DX * TILE;
       const dryCenter = dry + FANN_RIM_DRY_W * TILE / 2;
-      ctx.fillStyle = seen ? '#a8c6b5' : '#5c596c';
+      ctx.fillStyle = seen&&showDry ? '#a8c6b5' : '#5c596c';
       ctx.fillRect(dry + 1, y + 15, FANN_RIM_DRY_W * TILE - 2, 1);
-      cuts(ctx, dryCenter - 3, y + 10, 2, revealed ? CHALK : '#656174');
-      if (revealed) {
+      if(showDry&&(!this.authoredRim||revealed))cuts(ctx, dryCenter - 3, y + 10, 2, revealed ? CHALK : '#656174');
+      if (revealed&&showDry) {
         // Две отметки на самом несущем камне, а не над люком. Свет только показывает выбор.
         ctx.fillStyle = seen ? BLUE : '#a2b4ad';
         ctx.fillRect(dryCenter - 5, y + 20, 3, 2);
         ctx.fillRect(dryCenter + 1, y + 22, 3, 2);
       }
-    } else {
+    } else if(!this.authoredChalk||(sameFace&&(seen||((f[F.quest]??0)>0&&lighting)))) {
       const alpha = revealed ? 1 : lighting ? 0.35 + 0.65 * this.warm / MARK_FRAMES : 0.15;
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -320,13 +525,29 @@ export class FannTrail extends Entity {
       ctx.fillRect(x + 11, y + 6, 1, 1);
       ctx.restore();
     }
-    if (!revealed && this.near(p) && !p.lighting)
+    if(this.authoredChalk){
+      if(!seen&&sameFace&&!p.modal&&!lighting&&(f[F.quest]??0)>0&&routeGuidanceMode(p.save.routeGuidance)!=='explore'){
+        const copy=CHALK_COPY[p.game.settings.lang];
+        promptLabel(p,x+8,y-40,p.has('light')&&p.light<=0?copy.empty:copy.pale,null);
+      }
+    }else if(this.authoredRim){
+      if(!revealed&&!p.modal&&!lighting&&this.rimCanRead(p)&&(f[F.quest]??0)>0&&(f[F.chalk]??0)>0&&
+        routeGuidanceMode(p.save.routeGuidance)!=='explore'){
+        const copy=RIM_COPY[p.game.settings.lang];
+        promptLabel(p,x+8,y-40,p.has('light')&&p.light<=0?copy.empty:copy.pale,null);
+      }
+    }else if (!revealed && this.near(p) && !p.lighting)
       promptLabel(p, x + 8, y - 40, `Держи ${actionLabel(p.input, 'light')}`, null);
   }
 
   override lights(p: Play): void {
-    if (this.part === 'mirror' && p.save.flags[F.aligned]) p.lightLayer.add(this.x + 63, this.y - 43, 73, BLUE, 0.4);
-    if (this.part === 'rim' && (this.surveyed || p.save.flags[F.rim]))
+    if(this.part==='mirror'&&p.save.flags[F.aligned]){
+      if(!this.authoredMirror)p.lightLayer.add(this.x+63,this.y-43,73,BLUE,0.4);
+      else if((p.save.flags[F.aligned]??0)>0&&this.mirrorCanUse(p)&&this.receiverClear(p,2)&&this.mirrorHasBeam(p))
+        p.lightLayer.add(this.x+63,this.y-43,33,BLUE,.25);
+    }
+    if (this.part === 'rim' && (this.surveyed || (this.authoredRim?(p.save.flags[F.rim]??0)>0:p.save.flags[F.rim]))&&
+      (!this.authoredRim||this.rimDryEdgeVisible(p)))
       p.lightLayer.add(this.x + (FANN_RIM_DRY_DX + FANN_RIM_DRY_W / 2) * TILE, this.y + 13, 27, BLUE, 0.18);
   }
 }

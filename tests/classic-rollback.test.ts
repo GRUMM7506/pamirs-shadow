@@ -5,11 +5,16 @@ import { QUESTS } from '../src/game/quests';
 import { deserialize, newSave, serialize } from '../src/game/save';
 import { readSaveFile } from '../src/game/transfer';
 import { whereNext } from '../src/ui/wherenext';
+import { worldProfile } from '../src/world/world-selection';
+import { isClassic95 } from '../src/world/classic-profile';
 import { parseRoom } from '../src/world/room';
 import { allRooms, getRoom } from '../src/world/world';
 
+const liveClassic = { classic95: isClassic95(), lookup: getRoom };
+
 describe('Классическая карта вместо тестовой карты 3.13', () => {
   it('95 игровых комнат, 92 на карте, 11 поручений и классические подсказки', () => {
+    expect(worldProfile).toBe('classic95');
     expect(allRooms()).toHaveLength(95);
     expect(roomsSeen(newSave())).toEqual([0, 92]);
     expect(QUESTS).toHaveLength(11);
@@ -45,12 +50,12 @@ describe('Классическая карта вместо тестовой ка
     s.dropped = { room: 'c_dispatch_room', x: 70, y: 100, amount: 13 };
     const before = serialize(s);
     const read = readSaveFile(before)!;
-    expect(restoreClassicCheckpoint(read)).toBe(true);
-    expect(retiredRoom(s.room)).toBeDefined();
+    expect(restoreClassicCheckpoint(read, liveClassic)).toBe(true);
+    expect(retiredRoom(s.room, liveClassic)).toBeDefined();
     expect(parseRoom(getRoom(read.room)!).ents.some((e) => e.type === 'save')).toBe(true);
     expect(read).toEqual({ ...s, room: read.room, saveId: read.saveId, archivedCheckpoint: { room: s.room, saveId: s.saveId } });
     const again = deserialize(serialize(read));
-    expect(restoreClassicCheckpoint(again)).toBe(false);
+    expect(restoreClassicCheckpoint(again, liveClassic)).toBe(false);
     expect(again).toEqual(read);
     expect(s.room).toBe('c_dispatch_room');
     expect(readSaveFile(before.replaceAll('c_dispatch_room', 'not_a_room'))).toBeNull();

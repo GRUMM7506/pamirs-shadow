@@ -1,2 +1,3 @@
-/** Где в браузере лежит черновик редактора (только у разработчика: опубликованная игра его не читает). */
-export const DRAFT_KEY = 'pamir_shadow_draft';
+import { storagePrefix } from '../world/classic-profile';
+
+export const DRAFT_KEY = storagePrefix() + 'pamir_shadow_draft';

@@ -19,8 +19,12 @@ try {
   const sample = await page.evaluate(async () => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
+    // This fresh benchmark browser owns its synthetic slot explicitly.
+    // A direct URL preview itself never initializes a persistent ghost.
+    d.newGame(0);
+    d.give('all');
+    d.tp('p_glacier', 16, 14);
     const p = d.play()!;
-    p.slot = 0;
     if (!p.trail) throw new Error('След призрака не инициализирован');
     const trail = p.trail;
     return [1, 30, 120, 360].map((mins) => {

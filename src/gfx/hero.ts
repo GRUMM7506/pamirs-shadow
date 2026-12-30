@@ -69,9 +69,9 @@ const C: Record<string, string> = {
   sole: '#ff3d8b',
   soleFar: '#a82a62',
   strapLine: '#1a1230',
-  scarf: '#ff3d8b',
-  scarfD: '#b0225e',
-  scarfL: '#ffd34d',
+  scarf: '#e43c73',
+  scarfD: '#92264e',
+  scarfL: '#f6c277',
   stripe: '#8ff8ff',
   logo: '#fff3c4',
   glow: '#fff3c4',
@@ -84,7 +84,7 @@ const C: Record<string, string> = {
   teaIn: '#b8642a',
 };
 
-/** Цвета шарфа — для ленты, которая рисуется поверх спрайта (gfx/cloth.ts). */
+/** Цвета шарфа — для ленты, которая рисуется за спрайтом (gfx/cloth.ts). */
 export const SCARF = { color: C.scarf!, shade: C.scarfD!, accent: C.scarfL!, outline: OUTLINE };
 
 // ── буфер материалов ──
@@ -584,12 +584,18 @@ function drawPose(pose: Pose): { pix: Pix; meta: HeroMeta } {
     if (tf > 0.5) r.dot(hx0 - 2, hy0 + 2, HEAD_PAL.H as string);
   }
   const kn = at(tl + 0.2, 0);
-  // Узел шарфа у шеи.
+  // Обёрнутый ворот и сложенный узел; единственный свободный конец рисуется за плечом.
+  // Все точки в системе торса: складки наклоняются вместе с позой.
   r.begin(FIXED);
-  r.stroke(kn[0] - 2, kn[1], kn[0] + 2, kn[1], 1, C.scarf);
-  r.dot(kn[0] - 2, kn[1] + 1, C.scarfD!);
-  r.dot(kn[0] - 1, kn[1] + 1, C.scarfD!);
-  r.dot(kn[0], kn[1] - 1, C.scarfL!);
+  const collarBack = at(tl + 0.7, -2);
+  const collarFront = at(tl - 0.3, 1.8);
+  r.stroke(collarBack[0], collarBack[1], collarFront[0], collarFront[1], 3, C.scarfD);
+  r.stroke(collarBack[0], collarBack[1] - 0.5, kn[0], kn[1], 2, C.scarf);
+  const fold = at(tl - 1.25, -0.55);
+  r.stroke(kn[0] - 1, kn[1], fold[0], fold[1], 2, C.scarfD);
+  r.dot(kn[0] - 1, kn[1] - 1, C.scarf!);
+  r.dot(kn[0], kn[1], C.scarf!);
+  r.dot(fold[0], fold[1], C.scarfL!);
 
   // 5. ближняя нога, ближняя рука
   if (pose.cross) crossLeg(false);

@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import type { DevApi } from '../src/dev';
+import { continueClassic } from './fixtures/classic-continue';
 
 /**
  * Каждая способность и базовые действия — на настоящем движке, синхронным вводом (`__dev.drive`).
@@ -466,8 +468,40 @@ test('сложность: на лёгком страж как раньше, вы
 });
 
 test('хардкор: гибель стирает сохранение и ведёт на экран «Свет погас», оттуда — в меню', async ({ page }) => {
-  await go(page, 'room=c_roof&diff=hardcore');
-  await page.evaluate("(() => { const p = __game.scene; p.autosave(); })()");
+  // Room links are disposable previews. Resume an actual unlocked Classic95 world:
+  // a loss must erase only this slot and trail, without touching any other save.
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(e.message));
+  (page as unknown as { errs: string[] }).errs = errors;
+  const protectedBytes = Object.fromEntries(
+    ['', 'expedition4:', 'atlas4:', 'archive169:'].flatMap((prefix, n) =>
+      (prefix ? [0, 1, 2] : [1, 2]).flatMap(i => [
+        [prefix + 'pamir_shadow_slot_' + i, JSON.stringify({ version: 3, room: 'c_market', coins: 100 + n * 3 + i })],
+        [prefix + 'pamir_shadow_trail_' + i, JSON.stringify({ v: 1, total: 100 + n * 3 + i, n: 0, rooms: [], anims: [], keys: [], d: '' })],
+      ]),
+    ),
+  ) as Record<string, string>;
+  await page.addInitScript(protectedBytes => {
+    if (!['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname) || sessionStorage.getItem('qa:classic-hardcore')) return;
+    if (localStorage.length !== 0) throw new Error('Expected a fresh test-only browser context');
+    for (const [k, v] of Object.entries(protectedBytes)) localStorage.setItem(k, v);
+    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({ version: 3, room: 'c_roof', coins: 37, difficulty: 'hardcore' }));
+    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('pamir_shadow_cleared', '1');
+    sessionStorage.setItem('qa:classic-hardcore', '1');
+  }, protectedBytes);
+  await continueClassic(page); // explicit ?world=classic, no room shortcut
+  const started = await page.evaluate(() => {
+    const d = (window as unknown as { __dev: DevApi }).__dev;
+    const p = d.play()!;
+    d.drive([['', 80]]);
+    p.autosave();
+    const saved = JSON.parse(localStorage.getItem('pamir_shadow_slot_0')!);
+    return { rooms: d.rooms().length, room: p.def.id, saved: saved.time, difficulty: saved.difficulty, coins: saved.coins };
+  });
+  expect(started).toMatchObject({ rooms: 95, room: 'c_roof', difficulty: 'hardcore', coins: 37 });
+  expect(started.saved).toBeGreaterThan(0);
+  expect(await page.evaluate("localStorage.getItem('pamir_shadow_trail_0')")).not.toBeNull();
   expect(await page.evaluate("localStorage.getItem('pamir_shadow_slot_0')")).not.toBeNull();
   expect(await page.evaluate('__game.scene.permadeath')).toBe(true);
   // обычная гибель: урон до нуля
@@ -480,6 +514,8 @@ test('хардкор: гибель стирает сохранение и вед
   await page.evaluate("(() => { for (let i = 0; i < 80; i++) __game.update(); })()");
   await expect.poll(() => page.evaluate("(() => { for (let i = 0; i < 10; i++) __game.update(); return __game.scene.id; })()")).toBe('Title');
   expect(await page.evaluate("localStorage.getItem('pamir_shadow_slot_0')")).toBeNull();
+  expect(await page.evaluate("localStorage.getItem('pamir_shadow_trail_0')")).toBeNull();
+  expect(await page.evaluate(keys => Object.fromEntries(keys.map(k => [k, localStorage.getItem(k)])), Object.keys(protectedBytes))).toEqual(protectedBytes);
   expect((page as unknown as { errs: string[] }).errs).toEqual([]);
 });
 

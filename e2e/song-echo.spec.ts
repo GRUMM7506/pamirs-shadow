@@ -6,7 +6,7 @@ import type { SongEcho } from '../src/game/entities/song-echo';
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
 test('Корни гор: после Сердца тьмы песня меняет имя, не меняя собранные строки', async ({ page }) => {
-  await page.goto('/?room=k_root&ab=light,double&hd=1');
+  await page.goto('/?world=archive169&room=k_root&ab=light,double&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: dev, __loop: loop } = window as unknown as GameWindow;

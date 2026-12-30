@@ -6,9 +6,11 @@
  * (стрелка, клинок, двойной шеврон, солнце, молния, сердце). Каждая кнопка печётся один раз
  * в разрешении экрана; нажатая — залита своим цветом, от неё расходится кольцо.
  */
+import { phoneUI } from './phone-menu';
 import { FRAME, SAFE_H as VIEW_H, SAFE_W as VIEW_W } from '../config';
 import { BIT, type Action } from '../engine/input';
 import type { Game } from '../game/game';
+import { touchLabels,touchLocale } from './touch-labels';
 import { drawText, textWidth } from '../gfx/font';
 import { makeCanvas } from '../gfx/canvas';
 import { HD } from '../gfx/hd';
@@ -100,7 +102,10 @@ const sprites = new Map<string, HTMLCanvasElement>();
 /** Испечь кнопку: диск, кромка, бусины, значок, ярлык. Размер — в настоящих пикселях экрана. */
 function bakeButton(b: Btn, pressed: boolean): HTMLCanvasElement {
   const s = HD.s;
-  const key = `${b.id}|${pressed ? 1 : 0}|${b.r.toFixed(2)}|${s}|${b.color}`;
+  const rows=ICONS[b.id],inner=INNER_LABEL.has(b.id)&&b.r>=15;
+  // Only captions painted into the baked sprite belong in this cache key.
+  // External labels are drawn from today’s button list each frame.
+  const key = `${b.id}|${pressed ? 1 : 0}|${b.r.toFixed(2)}|${s}|${b.color}|${inner||!rows?b.label:''}`;
   const hit = sprites.get(key);
   if (hit) return hit;
   if (sprites.size > 80) sprites.clear();
@@ -146,9 +151,7 @@ function bakeButton(b: Btn, pressed: boolean): HTMLCanvasElement {
   }
   c.globalAlpha = 1;
   // значок
-  const rows = ICONS[b.id];
   const ink = pressed ? '#0d0716' : b.color;
-  const inner = INNER_LABEL.has(b.id) && b.r >= 15;
   if (rows) {
     const q = Math.max(1, Math.round((b.r / (inner ? 17 : 13)) * s) / s);
     const iw = rows[0]!.length * q;
@@ -256,7 +259,7 @@ export function touchShown(): boolean {
 }
 
 /** Занять под тач-кнопки место на экране: подписи и карточки HUD их обходят. */
-export function reserveTouch(): void {
+export function reserveTouch(detailed = false): void {
   if (!live) return;
   const bs = live.buttons();
   let x0 = VIEW_W;
@@ -268,15 +271,14 @@ export function reserveTouch(): void {
       continue;
     }
     any = true;
-    x0 = Math.min(x0, b.x - b.r - (INNER_LABEL.has(b.id) ? 3 : 4 + textWidth(b.label)));
-    y0 = Math.min(y0, b.y - b.r - 3);
+    const left = b.x - b.r - (INNER_LABEL.has(b.id) ? 3 : 4 + textWidth(b.label));
+    const top = b.y - b.r - 3;
+    if (detailed) reserve(left, top, b.x + b.r + 3 - left, b.r * 2 + 6);
+    x0 = Math.min(x0, left);
+    y0 = Math.min(y0, top);
   }
-  if (any) reserve(x0, y0, VIEW_W - x0, VIEW_H - y0);
-  // стик: там, где лежит в покое
-  if (live.menuMode() || live.advanceMode()) return;
-  const { touchSize, touchOffsetX, touchOffsetY } = live.game.settings;
-  const { x, y, r } = stickHome(touchSize, touchOffsetX, touchOffsetY);
-  reserve(x - r - 4, y - r - 4, r * 2 + 8, r * 2 + 8);
+  if (any && !detailed) reserve(x0, y0, VIEW_W - x0, VIEW_H - y0);
+  live.reserveStick();
 }
 
 /** То, что видно сквозь кнопки: враги, страж, жители. Только чтение — на симуляцию не влияет. */
@@ -291,7 +293,7 @@ interface SeenEnt {
 }
 interface SeenScene {
   ents?: readonly SeenEnt[];
-  cam?: { x: number; y: number };
+  cam?: { x: number; y: number; zoom?: number };
 }
 /** Насколько гаснет кнопка, под которой враг или житель (доля от обычной яркости). */
 const VEIL_MIN = 0.35;
@@ -322,10 +324,11 @@ export class TouchControls {
     for (let i = 0; i < ents.length; i++) {
       const e = ents[i]!;
       if (e.dead || !(e.enemy || e.talking !== undefined)) continue;
-      const x = e.x - cam.x - FRAME.il;
-      const y = e.y - cam.y - FRAME.it;
-      const nx = cx < x ? x : cx > x + e.w ? x + e.w : cx;
-      const ny = cy < y ? y : cy > y + e.h ? y + e.h : cy;
+      const zoom = cam.zoom ?? 1;
+      const x = (e.x - cam.x) * zoom - FRAME.il;
+      const y = (e.y - cam.y) * zoom - FRAME.it;
+      const nx = cx < x ? x : cx > x + e.w * zoom ? x + e.w * zoom : cx;
+      const ny = cy < y ? y : cy > y + e.h * zoom ? y + e.h * zoom : cy;
       if ((nx - cx) * (nx - cx) + (ny - cy) * (ny - cy) < r * r) return true;
     }
     return false;
@@ -351,7 +354,10 @@ export class TouchControls {
 
   buttons(): Btn[] {
     const s = this.game.settings;
+    // Older test fixtures/imported preferences can omit or contain an invalid lang.
+    const lang=touchLocale(s.lang),labels=touchLabels(lang);
     const k = touchScale(s.touchSize);
+    const edge = phoneUI() ? 18 : 14, edgeR = phoneUI() ? 14 : 10;
     const ox = s.touchOffsetX;
     const oy = s.touchOffsetY;
     const menu = this.menuMode();
@@ -361,7 +367,7 @@ export class TouchControls {
     const has = (a: string): boolean => !sc.has || sc.has(a);
     const dash = !menu && (has('dash') || has('hook'));
     const light = !menu && (has('light') || !!sc.perk?.('starjump'));
-    const key = `${VIEW_W}|${VIEW_H}|${k}|${ox}|${oy}|${menu ? 1 : 0}|${adv ? 1 : 0}|${dash ? 1 : 0}|${light ? 1 : 0}`;
+    const key = `${VIEW_W}|${VIEW_H}|${edge}|${k}|${ox}|${oy}|${menu ? 1 : 0}|${adv ? 1 : 0}|${dash ? 1 : 0}|${light ? 1 : 0}|${lang}`;
     if (key === this.cacheKey) return this.cache;
     this.cacheKey = key;
     // Keep the whole cluster inside the safe frame, including at maximum user offsets.
@@ -377,18 +383,18 @@ export class TouchControls {
       color,
     });
     // в меню — только «назад»: пункты нажимаются прямо пальцем
-    if (menu) this.cache = [b('back', '‹', ['back'], VIEW_W - 14, 14, 10, '#8a7aa8')];
+    if (menu) this.cache = [b('back', '‹', ['back'], VIEW_W - edge, edge, edgeR, '#8a7aa8')];
     else if (adv) this.cache = [];
     else
       this.cache = [
-        b('jump', 'Прыжок', ['jump', 'confirm'], bx, by, 24 * k, '#3fe0d0'),
-        b('attack', 'Удар', ['attack'], bx - 54 * k, by + 4 * k, 22 * k, '#ff7a5a'),
-        ...(dash ? [b('dash', 'Рывок', ['dash'], bx - 35 * k, by - 48 * k, 22 * k, '#c8a0ff')] : []),
-        ...(light ? [b('light', 'Свет', ['light'], bx + 6 * k, by - 52 * k, 18 * k, '#ffd46b')] : []),
-        b('cast', 'Луч', ['cast'], bx - 82 * k, by - 34 * k, 16 * k, '#9ae8ff'),
-        b('heal', 'Вдох', ['heal'], bx - 99 * k, by + 8 * k, 16 * k, '#ffb0c8'),
-        b('pause', 'II', ['pause', 'back'], VIEW_W - 14, 14, 10, '#a898c8'),
-        b('map', '◆', ['map'], VIEW_W - 14, 40, 10, '#a898c8'),
+        b('jump', labels.jump, ['jump', 'confirm'], bx, by, 24 * k, '#3fe0d0'),
+        b('attack', labels.attack, ['attack'], bx - 54 * k, by + 4 * k, 22 * k, '#ff7a5a'),
+        ...(dash ? [b('dash', labels.dash, ['dash'], bx - 35 * k, by - 48 * k, 22 * k, '#c8a0ff')] : []),
+        ...(light ? [b('light', labels.light, ['light'], bx + 6 * k, by - 52 * k, 18 * k, '#ffd46b')] : []),
+        b('cast', labels.cast, ['cast'], bx - 82 * k, by - 34 * k, 16 * k, '#9ae8ff'),
+        b('heal', labels.heal, ['heal'], bx - 99 * k, by + 8 * k, 16 * k, '#ffb0c8'),
+        b('pause', 'II', ['pause', 'back'], VIEW_W - edge, edge, edgeR, '#a898c8'),
+        b('map', '◆', ['map'], VIEW_W - edge, 2 * edge + 12, edgeR, '#a898c8'),
       ];
     return this.cache;
   }
@@ -405,6 +411,7 @@ export class TouchControls {
     // ── мышь: в игре кнопки — действия (удар, рывок…), в меню и диалогах — указатель ──
     /** Кнопки мыши, что сейчас зажаты (как `PointerEvent.buttons`). */
     let mouseMask = 0;
+    const cancelledLightPointers=new Set<number>();
     /** Бит `buttons` → номер кнопки (`MouseN`): левая, правая, колесо, боковые. */
     const BTN = [0, 2, 1, 3, 4];
     const mouse = (e: PointerEvent): void => {
@@ -413,7 +420,7 @@ export class TouchControls {
       const went = now & ~mouseMask;
       const gone = mouseMask & ~now;
       mouseMask = now;
-      for (let i = 0; i < 5; i++) if (gone & (1 << i)) inp.mouseUp(BTN[i]!);
+      for (let i = 0; i < 5; i++) if (gone & (1 << i)) inp.mouseUp(BTN[i]!,e.type==='pointerup');
       if (!went) return;
       e.preventDefault();
       c.setPointerCapture?.(e.pointerId);
@@ -448,6 +455,7 @@ export class TouchControls {
     };
     const down = (e: PointerEvent): void => {
       if (e.pointerType === 'mouse') return mouse(e);
+      cancelledLightPointers.delete(e.pointerId);
       const p = pos(e);
       // меню: касание по пункту — перейти к нему и выбрать
       const item = this.menuMode() ? hitTap(p.x + FRAME.il, p.y + FRAME.it) : undefined;
@@ -500,6 +508,10 @@ export class TouchControls {
         // скольжение пальца между кнопками
         const hit = hitButton(this.buttons(), p.x, p.y, 4);
         const cur = this.held.get(e.pointerId)!;
+        if(cur.id==='light'&&hit?.id!=='light'){
+          cancelledLightPointers.add(e.pointerId);
+          this.game.input.cancelLightGesture();
+        }
         if (hit && hit.id !== cur.id && cur.id !== 'tap') {
           this.held.set(e.pointerId, hit);
           this.pressAt.set(hit.id, performance.now());
@@ -510,13 +522,27 @@ export class TouchControls {
     const up = (e: PointerEvent): void => {
       if (e.pointerType === 'mouse') return mouse(e);
       if (this.stick?.id === e.pointerId) this.stick = null;
+      const light=this.held.get(e.pointerId)?.id==='light';
+      const cancelled=cancelledLightPointers.delete(e.pointerId);
       this.held.delete(e.pointerId);
+      if(light){
+        const p=pos(e),under=hitButton(this.buttons(),p.x,p.y,4);
+        if(!cancelled&&e.type==='pointerup'&&under?.id==='light'){
+          if(!this.isHeld('light'))this.game.input.noteLightRelease();
+        }else this.game.input.cancelLightGesture();
+      }
       this.sync();
     };
     c.addEventListener('pointerdown', down, { passive: false });
     c.addEventListener('pointermove', move);
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
+    c.addEventListener('lostpointercapture', e => {
+      if(this.held.get(e.pointerId)?.id==='light'){
+        cancelledLightPointers.add(e.pointerId);
+        this.game.input.cancelLightGesture();
+      }
+    });
     c.addEventListener('wheel', wheel, { passive: false });
     // правая кнопка — рывок, а не меню браузера; боковые — не «назад по истории»
     c.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -554,6 +580,22 @@ export class TouchControls {
     const inp = this.game.input;
     inp.latchBits(m & ~inp.touchMask);
     inp.touchMask = m;
+  }
+
+  /** The floating stick may move far from home while the player is reading.
+   * Reserve its actual base and thumb knob, not an invisible home position. */
+  reserveStick(): void {
+    if (this.menuMode() || this.advanceMode()) return;
+    const { touchSize, touchOffsetX, touchOffsetY } = this.game.settings;
+    const home = stickHome(touchSize, touchOffsetX, touchOffsetY);
+    const s = this.stick;
+    const x = s?.ox ?? home.x, y = s?.oy ?? home.y, r = home.r;
+    reserve(x - r - 4, y - r - 4, r * 2 + 8, r * 2 + 8);
+    if (s) {
+      const kr = 11 * touchScale(touchSize) + 4;
+      const kx = clamp(s.x, x - r, x + r), ky = clamp(s.y, y - r, y + r);
+      reserve(kx - kr, ky - kr, kr * 2, kr * 2);
+    }
   }
 
   private isHeld(id: string): boolean {

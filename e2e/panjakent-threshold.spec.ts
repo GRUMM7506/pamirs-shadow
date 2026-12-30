@@ -1,3 +1,4 @@
+import { beginArchiveSlot, expectArchiveIsolation } from './fixtures/archive-slot';
 import { expect, test } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
@@ -5,13 +6,12 @@ import type { Loop } from '../src/engine/loop';
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
 test('Панджакент: педаль отпускается, защёлкивается и сохраняет проход', async ({ page }) => {
-  await page.goto('/?room=r_stair&ab=dash,pogo,wall,swim&hd=1');
+  await beginArchiveSlot(page, '/?world=archive169&room=r_stair&ab=dash,pogo,wall,swim&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
     const p = d.play()!;
-    p.slot = 0;
     p.save.flags['boss:nahang'] = 1;
     d.tp('r_stair', 8, 14);
     const step = (keys: string, n = 1) => d.drive([[keys, n]]);
@@ -54,21 +54,22 @@ test('Панджакент: педаль отпускается, защёлки�
     enter('right', 'r_stair');
     aim(239);
     enter('', 'r_hall1');
-    const s = JSON.parse(localStorage.getItem('pamir_shadow_slot_0')!);
+    const s = JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0')!);
     return { closed, early, leftTooSoon, lifted, beforeEnd, room: p.def.id, saved: s.flags.r_threshold_witnessed };
   });
   expect(result).toEqual({ closed: true, early: false, leftTooSoon: true, lifted: 1, beforeEnd: true, room: 'r_hall1', saved: 1 });
+  await expectArchiveIsolation(page);
 });
 
 test('Панджакент: старое посещение Колонного зала сохраняет прежний спуск без чароға', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'r_stair', abilities: ['dash', 'pogo', 'wall', 'swim'], visited: ['r_stair', 'r_hall1'],
       flags: { 'boss:nahang': 1 }, bosses: ['nahang'], coins: 16,
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const old = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;

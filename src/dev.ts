@@ -731,6 +731,11 @@ export function applyQuery(api: DevApi): void {
   const sv = (api.play() as { save: SaveData } | null)?.save;
   if (sv && (diff === 'easy' || diff === 'normal' || diff === 'hard' || diff === 'hardcore'))
     sv.difficulty = diff;
+  if (import.meta.env.DEV && sv && q.get('pack') === 'draft') {
+    for (const flag of q.get('flags')?.split(',') ?? []) {
+      if (/^[a-zA-Z0-9:_-]{1,100}$/.test(flag) && !Object.hasOwn(Object.prototype, flag)) sv.flags[flag] = 1;
+    }
+  }
   const ab = q.get('ab');
   if (ab) api.give(...ab.split(','));
   // ?skin=hoodie — облик без проверки, открыт ли он (для снимков и тестов)

@@ -3,10 +3,11 @@
  * (сложение, одежда, вещь в руках). Кадры: дыхание × моргание × поворот головы × поза (покой,
  * своё дело, приветствие рукой у сердца) — запекаются один раз на персонажа и дальше только рисуются.
  */
-import { mix } from './canvas';
-import { lookOf, type Look } from './looks';
+import { makeCanvas, mix } from './canvas';
+import { HD } from './hd';
+import { LOOKS, lookOf, type Look } from './looks';
 import { Pix } from './pixels';
-import type { FaceDef } from './portraits';
+import { SEDA_STYLE, type FaceDef } from './portraits';
 
 /** Холст кадра и точка опоры (середина ступней). */
 export const NPC_W = 44;
@@ -63,7 +64,9 @@ export function npcSprite(id: string, f: FaceDef): NpcSprite {
       for (let blink = 0; blink < 2; blink++)
         for (let turn = 0; turn < 2; turn++) {
           const r = drawNpc(f, L, pose, breath, !!blink, !!turn);
-          frames[frameIndex(a, breath, blink, turn)] = r.c;
+          frames[frameIndex(a, breath, blink, turn)] = id === 'seda'
+            ? operatorFrame(f, frameIndex(a, breath, blink, turn))
+            : r.c;
           if (breath === 0 && blink === 0 && turn === 0) {
             fx[a] = r.fx;
             if (a === 0) headUp = r.headUp;
@@ -77,6 +80,214 @@ export function npcSprite(id: string, f: FaceDef): NpcSprite {
 
 export function frameIndex(act: number, breath: number, blink: number, turn: number): number {
   return ((act * 2 + breath) * 2 + blink) * 2 + turn;
+}
+
+// World-scale character artwork is unchanged. Registered costumes receive
+// individually placed details on a 4x transparent canvas, not a filtered upscale.
+// Only requested frames are cached; editor/legacy consumers retain 44x40 frames.
+export function hasNpcDetail(id: string): boolean {
+  return id === 'hisor_bobo' || Object.hasOwn(LOOKS, id);
+}
+const detailFrames = new Map<HTMLCanvasElement, HTMLCanvasElement>();
+const DETAIL_LIMIT = 48;
+
+export function npcDetailFrame(id: string, f: FaceDef, spr: NpcSprite, index: number): HTMLCanvasElement {
+  const base = spr.frames[index]!;
+  // Seda shares the hero's native pixel grid at every display scale.
+  if (id === 'seda' || HD.s < 2 || !hasNpcDetail(id)) return base;
+  const hit = detailFrames.get(base);
+  if (hit) {
+    detailFrames.delete(base);
+    detailFrames.set(base, hit);
+    return hit;
+  }
+  const pose = posesFor(spr.look)[Math.floor(index / 8)]!;
+  const breath = Math.floor(index / 4) % 2;
+  const blink = Math.floor(index / 2) % 2;
+  const turn = index % 2;
+  const R = rigFor(spr.look, breath, pose.hop ?? 0);
+  const hx = NPC_CX - 3 + R.stoop + (pose.nod ? 1 : 0);
+  const hy = R.top + (pose.nod ? 1 : 0);
+  const X = (u: number) => hx + (turn ? 7 - u : u);
+  const left = NPC_CX - R.half, right = NPC_CX + R.half;
+  const c = makeCanvas(NPC_W * 4, NPC_H * 4);
+  const g = c.getContext('2d')!;
+  g.imageSmoothingEnabled = false;
+  g.drawImage(base, 0, 0, c.width, c.height);
+  g.scale(4, 4);
+  // Keep transparent pixels and the original animated silhouette intact.
+  g.globalCompositeOperation = 'source-atop';
+  const data = base.getContext('2d')!.getImageData(0, 0, NPC_W, NPC_H).data;
+  // Restrict embroidery and folds to original fabric/skin pixels, so a
+  // raised hand, loaf, phone or other animated prop is never painted over.
+  const mask = (colors: (string | undefined)[], x0: number, y0: number, x1: number, y1: number, draw: () => void) => {
+    const rgb = colors.filter((s): s is string => !!s).map(s => {
+      const n = parseInt(s.slice(1), 16);
+      return [n >> 16 & 255, n >> 8 & 255, n & 255];
+    });
+    g.save();
+    g.beginPath();
+    for (let y = Math.max(0, Math.floor(y0)); y < Math.min(NPC_H, Math.ceil(y1)); y++)
+      for (let x = Math.max(0, Math.floor(x0)); x < Math.min(NPC_W, Math.ceil(x1)); x++) {
+        const k = (y * NPC_W + x) * 4;
+        if (data[k + 3] && rgb.some(p => {
+          const dr = data[k]! - p[0]!, dg = data[k + 1]! - p[1]!, db = data[k + 2]! - p[2]!;
+          return dr * dr + dg * dg + db * db < 43 * 43;
+        })) g.rect(x, y, 1, 1);
+      }
+    g.clip();
+    draw();
+    g.restore();
+  };
+  const stroke = (color: string, points: number[], width = 0.4) => {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(points[0]!, points[1]!);
+    for (let i = 2; i < points.length; i += 2) g.lineTo(points[i]!, points[i + 1]!);
+    g.stroke();
+  };
+  const dot = (color: string, x: number, y: number, r = 0.35) => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  };
+  const diamond = (color: string, x: number, y: number, w = 0.7, h = 0.6) => {
+    stroke(color, [x-w,y,x,y-h,x+w,y,x,y+h,x-w,y], 0.32);
+  };
+  const fabric = f.cloth;
+  const pale = lit(fabric, 0.46);
+  const dark = shade(fabric, 0.60);
+  const trim = f.hatColor2 ?? f.cloth2 ?? '#e8c89a';
+  mask([fabric, shade(fabric,0.78), f.cloth2, spr.look.stripe, '#e8e0d0', '#c8c0b0'], left-2, R.shY, right+3, R.hem+1, () => {
+    // Common tailoring: seam, shoulder and reflected fold.
+    stroke(pale, [left+.7,R.shY+1,left+1.5,R.shY+2.6,left+1.1,R.waist-.3], .55);
+    stroke(dark, [right-1.6,R.shY+1.7,right-2.3,R.waist-1,right-1.1,R.hem], .55);
+    switch (id) {
+      case 'gulchehra':
+      case 'zarrina':
+        for(let y=R.waist+1.8;y<R.hem;y+=2.5)
+          for(let u=left+.9;u<right;u+=2.6) diamond(lit(fabric,.46),u,y,.6,.75);
+        stroke(spr.look.sash ?? trim,[left+.6,R.waist+.3,right-.6,R.waist+.3],.6);
+        break;
+      case 'arzu':
+      case 'sitora':
+        stroke(trim,[left+1,R.shY+1,NPC_CX,R.shY+3.2,NPC_CX+.2,R.waist],.55);
+        stroke(dark,[left+.7,R.waist-1.8,left+2.8,R.waist-1.8],.55);
+        for(let y=R.shY+4;y<R.waist;y+=2.2) dot(trim,NPC_CX+.8,y,.32);
+        break;
+      case 'halim':
+        stroke('#c4ab82',[left+.8,R.shY+1,left+2,R.shY+4,left+2,R.waist],.65);
+        stroke('#c4ab82',[right-1,R.shY+1,right-2,R.shY+4,right-2,R.waist],.65);
+        stroke('#4b5052',[NPC_CX-1.8,R.waist-3,NPC_CX+1.8,R.waist-3,NPC_CX+1.4,R.waist-1],.48);
+        break;
+      case 'nasiba':
+        // A practical plum driving jacket, lapels, zipper and welt pocket.
+        stroke('#d8b385', [left+1,R.shY+.9,NPC_CX-.4,R.shY+3,NPC_CX+2,R.shY+.9], .65);
+        stroke('#b58b99', [NPC_CX-.4,R.shY+3,NPC_CX-.4,R.waist+.5], .52);
+        stroke('#3a283b', [left+.9,R.waist-1.5,left+3,R.waist-1.2], .65);
+        stroke('#d8b385', [left+1,R.waist-1.8,left+3,R.waist-1.5], .3);
+        dot('#e6c49b',NPC_CX-.4,R.shY+4.1,.42);
+        break;
+      case 'bobo':
+        for (let u = left+1; u < right; u += 2.6)
+          stroke(lit(fabric,.34), [u,R.shY+2,u-.2,R.waist-.5,u-.9,R.hem-.5], .4);
+        for (let u = left; u < right+1; u += 1.7)
+          diamond(trim,u,R.hem-.55,.55,.55);
+        break;
+      case 'kampir':
+        for (let y = R.waist+1.2; y < R.hem; y+=2.1)
+          for (let u = left+.6; u<right; u+=2.8) diamond('#e4ba83',u,y,.65,.75);
+        stroke('#a37a62',[right-3,R.waist+.8,right-3,R.hem-1,right+.2,R.hem-1],.5);
+        break;
+      case 'rafik':
+        stroke('#f6cd7d',[left+.4,R.shY+3.7,right-.2,R.shY+3.7],.55);
+        stroke('#25304e',[NPC_CX-.1,R.shY+1,NPC_CX-.1,R.waist],.55);
+        dot('#f9d58b',NPC_CX+.1,R.shY+2.2,.45);
+        stroke('#f49a61',[left+1,R.waist-2,left+3,R.waist-2],.65);
+        break;
+      case 'zebo':
+        stroke('#dab079',[left+1,R.shY+.7,left+2.2,R.shY+3.2,right-1,R.waist-.2],.8);
+        stroke('#76513d',[left+1.2,R.shY+.7,left+2.4,R.shY+3.2,right-.8,R.waist-.2],.35);
+        for (let u=left+1;u<right;u+=2.3) dot('#e2c29b',u,R.waist-.4,.4);
+        break;
+      case 'alpinist':
+        for (let y=R.shY+2.2;y<R.waist;y+=2.6) {
+          stroke('#982d52',[left+.3,y,NPC_CX,y+.45,right-.3,y],.6);
+          stroke('#ff9bac',[left+.5,y+.75,NPC_CX,y+1.1,right-.7,y+.7],.36);
+        }
+        stroke('#ffd4df',[NPC_CX,R.shY+1,NPC_CX+.1,R.waist+.1],.55);
+        dot('#fce0b5',NPC_CX+.3,R.shY+2,.45);
+        break;
+    }
+  });
+  // Native subpixel textile ornament on the moving headwear.
+  const hat = f.hatColor ?? f.hair;
+  mask([hat,shade(hat,.78),trim],hx-2,hy-4,hx+9,hy+2,() => {
+    const band = id==='bobo' ? hy-.55 : hy+.2;
+    stroke(lit(hat,.5),[X(.9),band-.5,X(3),band-.8,X(6.2),band-.45],.48);
+    if (id==='bobo' || id==='kampir' || id==='zebo') {
+      for(let u=1.5;u<6;u+=1.6) diamond(trim,X(u),band,.5,.55);
+    } else if (id==='rafik' || id==='nasiba') {
+      stroke(id==='nasiba' ? '#e5d3a6' : '#f9c46c',[X(2.3),hy-.55,X(4.5),hy-.55],.6);
+    } else if (id==='alpinist') {
+      stroke('#ffe4ed',[X(2),hy+.3,X(4.5),hy+.45,X(6.4),hy+.25],.7);
+    } else {
+      stroke(lit(hat,.42),[X(2),hy+.3,X(4.5),hy+.45,X(6.4),hy+.25],.45);
+    }
+  });
+  // Cheek light and eye glint are small independent details, not pixel smoothing.
+  mask([f.skin, shade(f.skin,.78), lit(f.skin,.15)],hx+1,hy+1,hx+8,hy+6.8,() => {
+    stroke(lit(f.skin,.42),[X(3.2),hy+2.15,X(5.2),hy+2.15],.45);
+    stroke(shade(f.skin,.76),[X(6.5),hy+3.7,X(7.05),hy+4.45,X(5.8),hy+4.6],.43);
+    if (f.old) {
+      stroke(shade(f.skin,.70),[X(3.25),hy+4.1,X(3.75),hy+4.55],.35);
+      stroke(shade(f.skin,.74),[X(5.15),hy+4.5,X(5.65),hy+4.95],.35);
+    }
+  });
+  if (id==='nasiba') {
+    // The long hair is drawn in the original low-res silhouette too.
+    mask([f.hair,shade(f.hair,.8),lit(f.hair,.3)],hx-2,hy+1,hx+9,hy+12,() => {
+      stroke('#795766',[X(.35),hy+2.1,X(.05),hy+5.4,X(-.35),hy+8.7,X(.1),hy+10.5],.42);
+      stroke('#b08491',[X(.6),hy+3.5,X(.3),hy+5.6],.28);
+    });
+    mask([f.skin,shade(f.skin,.78),lit(f.skin,.15)],hx-1,hy+1,hx+9,hy+7,() => {
+      stroke('#774c50',[X(4.75),hy+5.65,X(5.55),hy+5.85,X(6.35),hy+5.45],.32);
+      stroke('#edbd92',[X(3.2),hy+4.4,X(4.2),hy+4.6],.34);
+    });
+    dot('#e6b982',X(2.1),hy+4.75,.38);
+  }
+  if (spr.look.build === 'woman' || spr.look.build === 'oldwoman') {
+    mask([f.skin,shade(f.skin,.78),lit(f.skin,.15)],hx-1,hy+1,hx+9,hy+7,() => {
+      stroke(shade(f.skin,.69),[X(4.9),hy+5.55,X(5.55),hy+5.76,X(6.15),hy+5.5],.32);
+      if(!blink && !f.glasses) stroke(f.hair,[X(5.8),hy+3.04,X(6.65),hy+3.08],.32);
+    });
+    if(spr.look.earrings && f.hat !== 'scarf' && f.hat !== 'hood')
+      dot(spr.look.earrings,X(2.1),hy+4.75,.37);
+  }
+  if (!blink && !f.glasses) {
+    dot('#f8e4bb',X(4.28),hy+3.26,.22);
+    dot('#f8e4bb',X(6.26),hy+3.25,.22);
+  }
+  if (id==='bobo') mask([f.beardColor, f.hair],hx+1,hy+5,hx+8,hy+12,() => {
+    for(let u=3.5;u<=6.5;u+=1.2)
+      stroke('#a69cae',[X(u),hy+6,X(5+(u-5)*.45),hy+10.3],.42);
+    stroke('#fff2d9',[X(5),hy+6.7,X(5.2),hy+10.2],.4);
+  });
+  g.globalCompositeOperation = 'source-over';
+  return cacheDetail(base,c);
+}
+
+function cacheDetail(base: HTMLCanvasElement, c: HTMLCanvasElement) {
+  if (detailFrames.size >= DETAIL_LIMIT) {
+    const oldest = detailFrames.keys().next().value;
+    if (oldest) detailFrames.delete(oldest);
+  }
+  detailFrames.set(base,c);
+  return c;
 }
 
 /** Покой, кадры своего дела, приветствие. */
@@ -454,8 +665,12 @@ function drawNpc(
   const belly = L.build === 'stout' ? 1 : 0;
   for (let y = sx; y <= R.hem; y++) {
     const flare = y > R.waist ? Math.min(2, Math.floor((y - R.waist) / 3)) : 0;
-    const l = x0 - flare - (y > R.waist - 4 && y <= R.waist + 1 ? 0 : 0);
-    const r = x1 + flare + (belly && y > sx + 2 && y < R.waist + 1 ? 1 : 0);
+    // Distinguish the adult woman's cut from the straight male rig.
+    // Shoulders and arm anchors stay unchanged; only the waist is tailored.
+    const fitted = L.build === 'woman' && L.garment !== 'puffer' &&
+      y >= R.waist - 3 && y <= R.waist + 1 ? 1 : 0;
+    const l = x0 - flare + fitted;
+    const r = x1 + flare - fitted + (belly && y > sx + 2 && y < R.waist + 1 ? 1 : 0);
     for (let x = l; x <= r; x++) {
       if (y === sx && (x === l || x === r)) continue;
       let c = c1;
@@ -549,7 +764,7 @@ function drawNpc(
     for (let x = x0 - 1; x <= x1 + 1; x++) p.set(x, R.waist, L.sash ?? '#8a2a2a');
   }
   // фартук у Бибигул
-  if (L.build === 'oldwoman')
+  if (L.apron)
     for (let y = R.waist; y < FY - 2; y++)
       for (let x = x1 - 3; x <= x1 + 1; x++)
         p.set(x, y, x === x1 + 1 ? '#c8c0b0' : y === R.waist ? '#c8a040' : '#e8e0d0');
@@ -615,7 +830,7 @@ function head(
       S(dx, dy, dx <= 2 ? skD : dy === 2 && dx > 3 ? skL : skin);
     }
   S(7, 4, skin); // нос
-  S(7, 3, skD);
+  if (L.build !== 'woman' && L.build !== 'oldwoman' && L.build !== 'spirit') S(7, 3, skD);
   // ухо
   S(2, 3, shade(skin, 0.68));
   S(2, 4, skD);
@@ -1046,4 +1261,124 @@ function prop(
   }
   void f;
   return fx;
+}
+
+// Authored on the same 44x40 integer grid as the world sprites. The panel
+// stays to her left while her face, headset and microphone turn together.
+function operatorFrame(f: FaceDef, index: number): HTMLCanvasElement {
+  const p = new Pix(NPC_W, NPC_H);
+  const act = index >> 3;
+  const reach = act === 1, online = act === 2, greet = act === 4;
+  const dy = index & 4 ? -1 : 0;
+  const blink = !!(index & 2), turn = !!(index & 1);
+  const trim = SEDA_STYLE.hatColor2, scarf = SEDA_STYLE.hatColor;
+  const pal = {
+    o: OUT, h: f.hair, H: lit(f.hair, .3), s: f.skin,
+    d: shade(f.skin, .76), l: lit(f.skin, .17),
+    c: f.cloth, C: lit(f.cloth, .27), D: shade(f.cloth, .65),
+    r: scarf, R: lit(scarf, .24), t: trim, b: '#373044', B: '#65516b',
+  };
+  // Stable feet, split trousers and a scalloped kurta hem.
+  p.blit([
+    '.bbb.bbb.',
+    '.bBb.bBb.',
+    '.bBb.bBb.',
+    '.bbb.bbb.',
+    'oooo.oooo',
+    'oBbo.oBbo',
+    'oooo.oooo',
+  ], pal, NPC_CX - 4, NPC_FY - 6);
+  p.blit([
+    '...ooooo...',
+    '..oCCcCco..',
+    '.oCCctcDco.',
+    '.oCctrcDco.',
+    '.oCctrcDco.',
+    '..oCtrcDo..',
+    '..oCctcDo..',
+    '..oCcccDo..',
+    '.oCCcccDDo.',
+    '.oCctttcDo.',
+    '.octctctco.',
+    '..ooooooo..',
+  ], pal, NPC_CX - 5, 22 + dy);
+  // Each hand stays on its own side, with a short upper arm and bent elbow.
+  p.line(14, 24 + dy, 12, 27 + dy, OUT, 4);
+  p.line(12, 27 + dy, reach ? 10 : 13, (reach ? 25 : 28) + dy, OUT, 3);
+  p.line(14, 24 + dy, 12, 27 + dy, pal.C, 2);
+  p.line(12, 27 + dy, reach ? 10 : 13, (reach ? 25 : 28) + dy, pal.c, 2);
+  p.rect(reach ? 9 : 12, (reach ? 24 : 27) + dy, 3, 2, pal.s);
+  // Gathered bun and the loose embroidered scarf tail.
+  p.blit([
+    '.ohho.',
+    'ohHhho',
+    'ohhhho',
+    '.orro.',
+    '..rto.',
+    '..rto.',
+    '..rRo.',
+    '...rto',
+    '...rto',
+    '...oo.',
+  ], pal, NPC_CX + 2, 12 + dy);
+  p.blit([
+    '...oooooo...',
+    '..orRttRro..',
+    '.orRrrrRrro.',
+    '.orttttttro.',
+    '.ohhsssshho.',
+    '.ohdsllssho.',
+    '.ohdsssssso.',
+    '..odssssso..',
+    '...odssso...',
+    '....orro....',
+    '...orRtro...',
+    '....orrro...',
+  ], pal, NPC_CX - 6, 11 + dy, turn);
+  const X = (x: number) => turn ? NPC_CX - 1 - x : NPC_CX + x;
+  const S = (x: number, y: number, c: string) => p.set(X(x), y + dy, c);
+  // Two dark eyes, warm cheek and a quiet smile remain legible at 1x.
+  S(-2, 17, blink ? pal.d : OUT);
+  S(1, 17, blink ? pal.d : OUT);
+  S(-2, 16, pal.h);
+  S(1, 16, pal.h);
+  S(2, 18, pal.l);
+  S(-2, 19, '#d88d7e');
+  S(0, 20, '#914958');
+  if (online) S(1, 20, '#914958');
+  // Compact square spectacles share the portrait's dark frames and pale glints.
+  for (const x of [-3, 0]) {
+    for (let u = 0; u < 3; u++) { S(x + u, 16, '#2a2a3a'); S(x + u, 18, '#2a2a3a'); }
+    S(x, 17, '#2a2a3a'); S(x + 2, 17, '#2a2a3a');
+    if (!blink) S(x + 1, 17, '#c8f0ff');
+  }
+  S(-1, 17, '#2a2a3a');
+  // Steel headband, ear cup, brass hinge and stepped microphone boom.
+  for (const [x, y] of [[-2,11],[-1,11],[0,12],[1,12],[2,13],[3,14]]) S(x!,y!,'#9b9bad');
+  for (let y = 15; y <= 18; y++) {
+    S(3,y,OUT); S(4,y,OUT);
+  }
+  S(3,16,online ? '#73c8b3' : '#a47d7c');
+  S(3,17,'#63586f');
+  S(3,19,trim);
+  S(2,19,OUT); S(2,20,OUT); S(1,21,OUT); S(0,21,OUT);
+  // A square-pixel cable follows the shoulder to the panel.
+  p.line(X(4), 19 + dy, 23, 25 + dy, '#241b31');
+  p.line(23, 25 + dy, 23, 30 + dy, '#241b31');
+  p.line(23, 30 + dy, 18, 31 + dy, '#241b31');
+  p.line(18, 31 + dy, 15, 31 + dy, '#241b31');
+  const handX = online ? 23 : greet ? 21 : 24;
+  const handY = (online ? 19 : greet ? 24 : 28) + dy;
+  p.line(22, 24 + dy, 25, (online ? 23 : 27) + dy, OUT, 4);
+  p.line(25, (online ? 23 : 27) + dy, handX, handY, OUT, 3);
+  p.line(22, 24 + dy, 25, (online ? 23 : 27) + dy, pal.C, 2);
+  p.line(25, (online ? 23 : 27) + dy, handX, handY, pal.C, 2);
+  p.rect(handX - 1, handY - 1, 3, 3, pal.d);
+  p.rect(handX - 1, handY - 1, 2, 2, pal.s);
+  p.set(handX, handY - 1, pal.l);
+  if (reach) {
+    p.rect(handX - 2, handY - 1, 1, 3, trim);
+    p.set(handX - 2, handY - 2, '#d8e6dc');
+  }
+  return p.toCanvas();
 }

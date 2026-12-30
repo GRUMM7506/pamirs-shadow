@@ -98,6 +98,14 @@ interface BossLike {
 
 /** Бот для боя: держит дистанцию удара, бьёт, перепрыгивает телеграфы и снаряды. */
 export class BossBot {
+  // An authored arena may have internal shutters before the whole room edges.
+  constructor(private readonly floorBounds?: readonly [number,number]) {}
+
+  private nearWall(p: Play, direction: number, margin: number): boolean {
+    const [left,right]=this.floorBounds ?? [0,p.map.pw];
+    return direction===BIT.left ? p.player.cx-left<margin : right-p.player.cx<margin;
+  }
+
   /** Где герой стоял в последний раз (низ тела): по этому уровню бот судит, какой луч «по коленям». */
   private groundY = 0;
 
@@ -115,7 +123,7 @@ export class BossBot {
       const reach = boss.reach(pl.cx, pl.cy);
       if (reach < RETORT_REACH + 14) {
         let away = pl.cx < boss.cx ? BIT.left : BIT.right;
-        const wall = (away === BIT.left && pl.cx < 54) || (away === BIT.right && pl.cx > p.map.pw - 54);
+        const wall = this.nearWall(p,away,54);
         if (wall) away = away === BIT.left ? BIT.right : BIT.left;
         m = (m & ~(LR | BIT.attack | BIT.heal | BIT.dash)) | away;
         if (canDash && boss.retortT <= 8 && reach < RETORT_REACH + 6) {
@@ -248,7 +256,7 @@ export class BossBot {
     const away = dx > 0 ? BIT.left : BIT.right;
     const canDash = this.dashCd === 0 && p.has('dash');
     const gap = boss.reach(pl.cx, pl.cy);
-    const walled = (away === BIT.left && pl.cx < 50) || (away === BIT.right && pl.cx > p.map.pw - 50);
+    const walled = this.nearWall(p,away,50);
     /** Держаться не ближе keep; у стены — проскочить сквозь стража. */
     const back = (keep: number): void => {
       m &= ~(LR | BIT.attack | BIT.up);
@@ -420,7 +428,7 @@ export class BossBot {
         // падает сверху: не прыгать навстречу, а выйти из-под него
         if (ey > -120 && Math.abs(ex) < 16) {
           const side = ex > 0 ? BIT.left : BIT.right;
-          const wall = (side === BIT.left && pl.cx < 30) || (side === BIT.right && pl.cx > p.map.pw - 30);
+          const wall = this.nearWall(p,side,30);
           m = (m & ~(BIT.left | BIT.right)) | (wall ? (side === BIT.left ? BIT.right : BIT.left) : side);
         }
         continue;
@@ -430,7 +438,10 @@ export class BossBot {
     if ((danger || (boss.windup > 0 && !calmWindup)) && pl.onGround && this.jumpHold === 0) this.jumpHold = 14;
     if (danger && !pl.onGround && this.dashCd === 0 && p.has('dash') && !(m & BIT.dash)) {
       // рядом со стражем — только прочь от него: рывок кончится, а он всё ещё жжётся
-      if (dist < 90) m = (m & ~(BIT.left | BIT.right)) | (dx > 0 ? BIT.left : BIT.right);
+      if (dist < 90) {
+        const away=dx>0?BIT.left:BIT.right;
+        m=(m&~(BIT.left|BIT.right))|(this.floorBounds&&this.nearWall(p,away,65)?(dx>0?BIT.right:BIT.left):away);
+      }
       m |= BIT.dash;
       this.dashCd = 40;
     }
@@ -456,7 +467,8 @@ export class BossBot {
     }
     // над наземным стражем не висеть: приземлишься ему на рога
     if ((boss.bossId === 'dev' || boss.bossId === 'leopard') && !pl.onGround && dist < hw + 26) {
-      m = (m & ~(BIT.left | BIT.right)) | (dx > 0 ? BIT.left : BIT.right);
+      const away=dx>0?BIT.left:BIT.right;
+      m=(m&~(BIT.left|BIT.right))|(this.floorBounds&&this.nearWall(p,away,45)?(dx>0?BIT.right:BIT.left):away);
     }
     m = this.dodge(p, boss, m);
     if (this.jumpHold > 0) {

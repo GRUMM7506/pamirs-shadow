@@ -8,7 +8,7 @@ interface GameWindow {
 }
 
 test('Кессоны: вдохнуть в нише, забрать награду и вернуться по обратному течению', async ({ page }) => {
-  await page.goto('/?room=l_wreck&ab=swim&hd=1');
+  await page.goto('/?world=archive169&room=l_wreck&ab=swim&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: dev, __loop: loop } = window as unknown as GameWindow;

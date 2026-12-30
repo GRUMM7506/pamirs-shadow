@@ -4,15 +4,18 @@
  * в черноту, по кромкам растёт трава и лежит снег, под карнизами висят корни и сосульки.
  * Столкновения остаются на сетке тайлов; рисунок отходит от неё не больше чем на 1–2 пикселя.
  */
+import { isSubmergedFloorSpike } from './liquid-textures';
 import { TILE } from '../config';
 import { hash2, noise2 } from '../engine/rng';
 import { T, type Tilemap } from '../engine/tilemap';
 import { ZONES, type ZoneDef, type ZoneId } from '../world/zones';
-import { hexRgb, makeCanvas, mix } from './canvas';
+import { makeCanvas, mix } from './canvas';
 import { Pix } from './pixels';
 import { paintScenery, type ScenePlan } from './scenery';
-import { accentColors, accentFn, lattice, materialTone } from './wallart';
-import { fannBackAlpha } from './fann-visual';
+import { platformVariant, platformEdge, platformTile } from './platform-art';
+import { PAD, solidish, type PixelJob } from './room-pixels';
+import { roomPixels } from './room-forecast';
+import { fractureTile, FRACTURE_VARIANTS } from './fracture-art';
 
 /** Светящаяся деталь комнаты (окно, кристалл, неоновая кромка): идёт в слой света. */
 export interface RoomGlow {
@@ -33,29 +36,6 @@ export interface RoomLayers {
   /** Кромки настилов (x, y, ширина подряд): в тёмных залах светятся сами — см. drawEdges. */
   edges: number[];
   edgeColor: string;
-}
-
-/** Цвет светлой кромки настила зоны (верхний ряд platformTile). */
-function platformEdge(zid: ZoneId): string {
-  const z = ZONES[zid];
-  switch (zid) {
-    case 'city':
-      return mix(z.top[0], '#ffffff', 0.35);
-    case 'hisor':
-      return '#e0a070';
-    case 'ruins':
-      return '#fff0c0';
-    case 'tugai':
-      return '#e8d088';
-    case 'pamir':
-      return '#ffffff';
-    case 'caves':
-      return '#e0c094';
-    case 'asht':
-      return '#f0c888';
-    default:
-      return '#e8b070';
-  }
 }
 
 /**
@@ -81,230 +61,72 @@ export function drawEdges(ctx: CanvasRenderingContext2D, L: RoomLayers, camX: nu
   ctx.globalCompositeOperation = 'source-over';
 }
 
-const PAD = TILE;
 /** Согдийские резные пояса 8×4 (H — выпуклое, h — полутон, d — желобок, b — фон углубления). */
 const FRIEZE = [
   ['bbHHHbbb', 'bH.d.Hbh', 'bH.d.Hbd', 'bbdddbbb'],
   ['Hbbbbbbh', 'bHbbbbhb', 'bbHbbhbb', 'bbbHhbbb'],
   ['bbbHHbbb', 'bbHHHHbb', 'bHHddHHb', 'HHddddHH'],
 ];
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-/** Яркость по глубине: от поверхности к толще. */
-const DK = [1, 0.86, 0.72, 0.58, 0.45, 0.34, 0.25, 0.17];
-
-/** Расстояние до ближайшей нулевой клетки (chamfer 3–4, единицы — трети пикселя). */
-function chamfer(d: Uint16Array, w: number, h: number): void {
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x;
-      let v = d[i]!;
-      if (v === 0) continue;
-      if (x > 0) v = Math.min(v, d[i - 1]! + 3);
-      if (y > 0) {
-        v = Math.min(v, d[i - w]! + 3);
-        if (x > 0) v = Math.min(v, d[i - w - 1]! + 4);
-        if (x < w - 1) v = Math.min(v, d[i - w + 1]! + 4);
-      }
-      d[i] = v;
-    }
-  for (let y = h - 1; y >= 0; y--)
-    for (let x = w - 1; x >= 0; x--) {
-      const i = y * w + x;
-      let v = d[i]!;
-      if (v === 0) continue;
-      if (x < w - 1) v = Math.min(v, d[i + 1]! + 3);
-      if (y < h - 1) {
-        v = Math.min(v, d[i + w]! + 3);
-        if (x < w - 1) v = Math.min(v, d[i + w + 1]! + 4);
-        if (x > 0) v = Math.min(v, d[i + w - 1]! + 4);
-      }
-      d[i] = v;
-    }
-}
 
 const tileCache = new Map<string, HTMLCanvasElement>();
 
-function platformTile(zid: ZoneId, left: boolean, right: boolean, v: number): HTMLCanvasElement {
-  const key = `${zid}|plat|${left ? 1 : 0}${right ? 1 : 0}|${v}`;
-  let c = tileCache.get(key);
-  if (c) return c;
-  const z = ZONES[zid];
-  const p = new Pix(TILE, TILE);
-  if (zid === 'city') {
-    // стальная балка: светлая кромка, заклёпки, неоновая полоса снизу и раскосы
-    p.rect(0, 0, TILE, 1, mix(z.top[0], '#ffffff', 0.35));
-    p.rect(0, 1, TILE, 1, z.top[0]);
-    p.rect(0, 2, TILE, 2, '#4a4268');
-    for (let x = 1; x < TILE; x += 4) p.set(x + (v & 1), 2, '#8a82b0');
-    p.rect(0, 4, TILE, 1, '#2a2444');
-    p.rect(0, 5, TILE, 1, mix(z.top[2], '#000000', 0.35));
-    if (left) {
-      p.line(1, 6, 6, 11, '#4a4268', 1);
-      p.line(1, 7, 5, 11, '#1a1430', 1);
-    }
-    if (right) {
-      p.line(14, 6, 9, 11, '#4a4268', 1);
-      p.line(14, 7, 10, 11, '#1a1430', 1);
-    }
-  } else if (zid === 'hisor') {
-    // дубовый брус, окованный железом
-    p.rect(0, 0, TILE, 1, '#e0a070');
-    p.rect(0, 1, TILE, 3, '#9a5a32');
-    p.rect(0, 2, TILE, 1, '#7a4426');
-    p.rect(0, 4, TILE, 1, '#4a2414');
-    p.rect(0, 5, TILE, 1, '#1e0c08');
-    const band = 3 + (v % 3) * 4;
-    p.rect(band, 0, 2, 6, '#3a3440');
-    p.rect(band, 0, 1, 6, '#8a8494');
-    p.set(band, 3, '#c8c0d0');
-    if (left) {
-      p.rect(2, 6, 2, 6, '#5a3018');
-      p.rect(2, 6, 1, 6, '#8a5028');
-      p.rect(1, 11, 4, 1, '#3a3440');
-    }
-    if (right) {
-      p.rect(12, 6, 2, 6, '#5a3018');
-      p.rect(12, 6, 1, 6, '#8a5028');
-      p.rect(11, 11, 4, 1, '#3a3440');
-    }
-  } else if (zid === 'ruins') {
-    // каменная плита-консоль с бронзовой кромкой
-    // кромка в два светлых ряда: в тёмных залах (склеп, глубина) плита читается и вдали от фонаря
-    p.rect(0, 0, TILE, 1, '#fff0c0');
-    p.rect(0, 1, TILE, 1, '#f0c070');
-    p.rect(0, 2, TILE, 3, z.rock[4]);
-    p.rect(0, 3, TILE, 1, z.rock[3]);
-    p.rect(0, 5, TILE, 1, z.rock[1]);
-    for (let x = (v & 3) + 1; x < TILE; x += 5) p.set(x, 3, z.rock[2]);
-    if (left) {
-      for (let k = 0; k < 6; k++) p.rect(0, 6 + k, Math.max(1, 6 - k), 1, k === 0 ? z.rock[3] : z.rock[2]);
-      p.rect(0, 6, 1, 6, z.rock[1]);
-    }
-    if (right) {
-      for (let k = 0; k < 6; k++) p.rect(TILE - Math.max(1, 6 - k), 6 + k, Math.max(1, 6 - k), 1, k === 0 ? z.rock[3] : z.rock[1]);
-    }
-  } else if (zid === 'tugai') {
-    // настил из жердей, перевязанных лыком
-    p.rect(0, 0, TILE, 1, '#e8d088');
-    p.rect(0, 1, TILE, 2, '#b8944a');
-    p.rect(0, 3, TILE, 1, '#6a4a22');
-    p.rect(0, 4, TILE, 1, '#a07a3a');
-    p.rect(0, 5, TILE, 1, '#3a2410');
-    p.rect(5 + (v % 3) * 3, 0, 1, 6, '#5a3a18');
-    p.rect(6 + (v % 3) * 3, 1, 1, 4, '#d8b870');
-    if (left) {
-      p.rect(2, 6, 2, 6, '#7a5a2a');
-      p.set(2, 6, '#b8944a');
-    }
-    if (right) {
-      p.rect(12, 6, 2, 6, '#7a5a2a');
-      p.set(12, 6, '#b8944a');
-    }
-  } else {
-    // настил из досок: светлая кромка, щели, торцы, подпорки
-    const wood =
-      zid === 'pamir'
-        ? ['#c8b8a8', '#94806c', '#5a4838', '#33261c']
-        : zid === 'caves'
-          ? ['#e0c094', '#8a6a52', '#4a3830', '#22181a']
-          : zid === 'asht'
-            ? ['#f0c888', '#c08a4a', '#7a4a24', '#3a2010']
-            : ['#e8b070', '#a86e3a', '#6a4220', '#3a2010'];
-    p.rect(0, 0, TILE, 1, wood[0]!);
-    p.rect(0, 1, TILE, 3, wood[1]!);
-    p.rect(0, 4, TILE, 1, wood[2]!);
-    p.rect(0, 5, TILE, 1, wood[3]!);
-    const seam = 5 + (v % 3);
-    for (let x = seam; x < TILE; x += 8) p.rect(x, 1, 1, 3, wood[2]!);
-    p.set(2 + (v & 3), 2, wood[2]!);
-    p.set(10 - (v & 1), 3, wood[0]!);
-    // шляпки гвоздей у стыков
-    p.set(seam - 1, 2, mix(wood[0]!, '#ffffff', 0.4));
-    if (left) {
-      p.rect(0, 0, 1, 5, wood[2]!);
-      p.rect(2, 6, 2, 5, wood[2]!);
-      p.rect(2, 6, 1, 5, wood[1]!);
-      p.line(4, 9, 7, 6, wood[2]!, 1);
-    }
-    if (right) {
-      p.rect(15, 0, 1, 5, wood[2]!);
-      p.rect(12, 6, 2, 5, wood[2]!);
-      p.rect(12, 6, 1, 5, wood[1]!);
-      p.line(11, 9, 8, 6, wood[2]!, 1);
-    }
-    if (zid === 'caves') {
-      // верёвочная обвязка
-      p.rect(7, 0, 2, 6, '#c8b088');
-      p.set(7, 2, '#8a7050');
-      p.set(8, 4, '#8a7050');
-    }
-  }
-  if (zid === 'pamir') {
-    // снег на настиле и наледь снизу
-    for (let x = 0; x < TILE; x++) {
-      const hh = hash2(x, v, 91) > 0.6 ? 2 : 1;
-      p.set(x, 0, '#ffffff');
-      if (hh > 1) p.set(x, 1, '#e0ecff');
-      if (hash2(x, v, 92) > 0.82) p.set(x, 6, '#b8dcff');
-    }
-  }
-  c = p.toCanvas();
-  tileCache.set(key, c);
-  return c;
-}
-
-/** Шипы: три клыка на тайл, свет слева, тень справа, яркие острия, тёмное основание — опасность видна сразу. */
-function spikeTile(zid: ZoneId, dir: 'up' | 'down' | 'left' | 'right', v: number): HTMLCanvasElement {
-  const key = `${zid}|spike|${dir}|${v}`;
+/** Forged steel traps: a fixed silhouette makes the existing central hitbox readable. */
+function spikeTile(zid: ZoneId, dir: 'up' | 'down' | 'left' | 'right', v: number, submerged = false): HTMLCanvasElement {
+  const key = `${zid}|spike|${dir}|${v}|${submerged ? 1 : 0}`;
   let c = tileCache.get(key);
   if (c) return c;
   const p = new Pix(TILE, TILE);
-  // материал по зоне: кристалл, лёд, бронза, сталь, кость; [тень, тело, свет, остриё, основание]
-  const pal =
-    zid === 'caves'
-      ? ['#1a6a78', '#4ad8d0', '#c8fff8', '#ffffff', '#0a1a28']
-      : zid === 'pamir'
-        ? ['#3a6aa8', '#8ac0f0', '#e0f4ff', '#ffffff', '#1a2a48']
-        : zid === 'ruins'
-          ? ['#6a3a10', '#c88a3a', '#f0c870', '#fff4c8', '#2a1608']
-          : zid === 'hisor'
-            ? ['#4a2a2a', '#9a8a8a', '#d8d0d0', '#ffffff', '#2a0a0a']
-            : zid === 'city'
-              ? ['#3a3458', '#9a94c0', '#e0dcf4', '#ffffff', '#120c22']
-              : zid === 'tugai' || zid === 'asht'
-                ? ['#5a4a3a', '#c8b8a0', '#f4ead8', '#ffffff', '#2a1a10']
-                : ['#3a3a40', '#a8a8b0', '#e8e8f0', '#ffffff', '#16141a'];
+  const edge = '#090e18';
+  // Steel stays steel in every zone; only its reflected ambient light changes.
+  const cold = zid === 'pamir' || zid === 'caves';
+  const warm = zid === 'ruins' || zid === 'asht' || zid === 'tugai';
+  const shadow = submerged ? '#314d59' : cold ? '#354e68' : warm ? '#514951' : '#3b4558';
+  const steel = submerged ? '#91b7bb' : cold ? '#8caabd' : warm ? '#a49b93' : '#97a3b3';
+  const light = submerged ? '#d5efdf' : cold ? '#d2ecf1' : warm ? '#e4d9c5' : '#dbe4ed';
   const put = (x: number, y: number, col: string): void => {
-    // рисуем как «вверх», поворачиваем по направлению
     if (dir === 'up') p.set(x, y, col);
-    else if (dir === 'down') p.set(x, 15 - y, col);
-    else if (dir === 'right') p.set(15 - y, x, col);
+    else if (dir === 'down') p.set(x, TILE - 1 - y, col);
+    else if (dir === 'right') p.set(TILE - 1 - y, x, col);
     else p.set(y, x, col);
   };
-  const crystal = zid === 'caves' || zid === 'pamir';
-  for (let i = 0; i < 3; i++) {
-    const cx = 2.5 + i * 5.5;
-    const len = 9 + Math.floor(hash2(i, v, 31) * 3) + (i === 1 ? 1 : 0);
-    const half = crystal ? 2.4 : 2.6;
-    for (let hh = 0; hh < len; hh++) {
-      const w = half * (1 - hh / len);
-      const y = 13 - hh;
-      for (let x = Math.floor(cx - w); x <= Math.ceil(cx + w - 1); x++) {
-        const t = (x + 0.5 - cx) / Math.max(0.5, w);
-        if (Math.abs(t) > 1.05) continue;
-        let col = t < -0.2 ? pal[2]! : t > 0.35 ? pal[0]! : pal[1]!;
-        if (hh >= len - 2) col = pal[3]!;
+  // Pixel stair steps, not antialiased triangles. All tips begin at y >= 4:
+  // the trap's lethal rectangle is x=3..12, y=4..12 in tile coordinates.
+  // Rotations retain the same central silhouette and never extend outside the tile.
+  const tips = [5, 4, 6];
+  const centers = [3, 8, 12];
+  for (let i = 0; i < centers.length; i++) {
+    const cx = centers[i]!;
+    const tip = tips[i]!;
+    for (let y = tip; y <= 12; y++) {
+      const d = y - tip;
+      const half = d < 3 ? 0 : d < 6 ? 1 : 2;
+      for (let x = cx - half; x <= cx + half; x++) {
+        const boundary = x === cx - half || x === cx + half;
+        let col = boundary ? edge : x < cx ? light : x === cx ? steel : shadow;
+        if (half === 0) col = d === 0 ? light : steel;
+        // A short white glint on the cutting edge, a dark right bevel below.
+        if (half > 0 && x === cx - half && d <= 5) col = light;
+        if (half > 0 && x === cx && y === tip + 4) col = '#f2f5ed';
+        if (y === 12 && !boundary) col = shadow;
         put(x, y, col);
       }
     }
+    // Small collar anchors each tooth into the mounting rail.
+    for (let x = cx - 1; x <= cx + 1; x++) put(x, 12, x === cx - 1 ? steel : shadow);
+    // Controlled variation affects wear alone, never the lethal silhouette.
+    if ((i + v) % 3 === 0) put(cx, 10, shadow);
   }
-  // основание: тёмная полоса с бликами заклёпок
+  // Continuous iron rail: amber/red enamel warns even against snow and bright stone.
   for (let x = 0; x < TILE; x++) {
-    put(x, 14, pal[4]!);
-    put(x, 15, pal[4]!);
-    if (x % 5 === 2) put(x, 14, pal[0]!);
+    put(x, 13, edge);
+    put(x, 14, '#40343a');
+    put(x, 15, edge);
+    if (x > 1 && x < TILE - 2) put(x, 14, (x + v * 2) % 6 < 3 ? (submerged ? '#d28a58' : '#bd653e') : '#704034');
   }
-  p.outline('#07040c');
+  for (const x of [1, TILE - 2]) {
+    put(x, 13, '#a0a8b1');
+    put(x, 14, '#515e70');
+  }
   c = p.toCanvas();
   tileCache.set(key, c);
   return c;
@@ -316,269 +138,151 @@ const px = (c: C2, x: number, y: number, col: string, w = 1, h = 1): void => {
   c.fillRect(x, y, w, h);
 };
 
+/** Ступени, прикрытые камнем: по ним можно ходить, но видны они только после раскрытия стены. */
+type Treads = readonly (readonly [left:number,right:number,y:number])[];
+function veiledIndices(map: Tilemap, treads: Treads | undefined): Set<number> | undefined {
+  if (!treads?.length) return undefined;
+  const veiled = new Set<number>();
+  for (const [l, r, y] of treads) {
+    if (y < 0 || y >= map.h) continue;
+    for (let x = Math.max(0, l); x <= Math.min(r, map.w - 1); x++) if (map.raw(x, y) === T.ONEWAY) veiled.add(y * map.w + x);
+  }
+  return veiled;
+}
+
+/** Задание на пиксели стен. Карту физики не трогает: прикрытые ступени подменяются в копии. */
+function pixelJob(map: Tilemap, zid: ZoneId, back: Uint8Array | null, seed: number, soften: boolean, veiled?: Set<number>): PixelJob {
+  let rock = map.data;
+  if (veiled?.size) {
+    rock = rock.slice();
+    for (const i of veiled) rock[i] = T.FAKE;
+  }
+  return { w: map.w, h: map.h, rock, back, zid, seed, soften };
+}
+/** То же задание, что соберёт bakeRoom с этими аргументами: для расчёта заранее. */
+export const roomPixelJob = (map: Tilemap, zid: ZoneId, back: Uint8Array | null, seed: number, soften = false, treads?: Treads): PixelJob =>
+  pixelJob(map, zid, back, seed, soften, veiledIndices(map, treads));
+
 /** Запечь слои комнаты: задний (стены-фон) и передний (твёрдая масса, платформы, шипы, декор). */
-export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null, seed: number, scenery: ScenePlan | null = null, softenBack = false): RoomLayers {
+export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null, seed: number, scenery: ScenePlan | null = null, softenBack = false, bareFakeSurface?: readonly [left:number,right:number,y:number], wetSpikeVisuals = false, veiledTreads?: readonly (readonly [left:number,right:number,y:number])[]): RoomLayers {
   const z = ZONES[zid];
   const W = map.pw;
   const H = map.ph;
   const PW = W + PAD * 2;
-  const PH = H + PAD * 2;
   const back = makeCanvas(W, H);
   const front = makeCanvas(W, H);
   const bc = back.getContext('2d')!;
   const fc = front.getContext('2d')!;
   const glows: RoomGlow[] = [];
   const edges: number[] = [];
-  const solidish = (t: number): boolean => t === T.SOLID || t === T.BREAK || t === T.ICE || t === T.FAKE;
-  const tileAt = (x: number, y: number): number => map.data[Math.max(0, Math.min(map.h - 1, y)) * map.w + Math.max(0, Math.min(map.w - 1, x))]!;
+  // Hidden treads still collide and draw as planks in the front layer, but
+  // receive genuine procedural rock in the existing fading fake layer.
+  // Store only the few specified tile indices; never clone the physics map
+  // or allocate another full-room canvas. This also works on cropped previews.
+  const veiled = veiledIndices(map, veiledTreads);
+  const job = pixelJob(map, zid, backMask, seed, softenBack, veiled);
+  const rock = job.rock;
+  const rockAt = (i: number): number => rock[i]!;
+  const tileAt = (x: number, y: number): number => rockAt(Math.max(0, Math.min(map.h - 1, y)) * map.w + Math.max(0, Math.min(map.w - 1, x)));
   // за краем комнаты тайлы продолжаются — края не обводятся
   const solidAt = (x: number, y: number): boolean => solidish(tileAt(x, y));
-  const mseed = zid.length * 101 + 7;
 
-  // ── маска твёрдого в пикселях (с полем в один тайл) и два поля расстояний ──
-  const din = new Uint16Array(PW * PH); // для твёрдого: до воздуха
-  const dout = new Uint16Array(PW * PH); // для воздуха: до твёрдого
-  for (let ty = -1; ty <= map.h; ty++)
-    for (let tx = -1; tx <= map.w; tx++) {
-      const s = solidAt(tx, ty);
-      const x0 = (tx + 1) * TILE;
-      const y0 = (ty + 1) * TILE;
-      for (let y = 0; y < TILE; y++) {
-        const row = (y0 + y) * PW + x0;
-        din.fill(s ? 60000 : 0, row, row + TILE);
-        dout.fill(s ? 0 : 60000, row, row + TILE);
-      }
-    }
-  chamfer(din, PW, PH);
-  chamfer(dout, PW, PH);
-
-  // ── палитры: тон × глубина ──
-  const pal = z.rock.map(hexRgb);
-  const lut = new Uint8Array(9 * 8 * 3);
-  for (let t = 0; t < 9; t++) {
-    const f = t / 2;
-    const i0 = Math.min(3, Math.floor(f));
-    const k = f - i0;
-    for (let dpt = 0; dpt < 8; dpt++)
-      for (let ch = 0; ch < 3; ch++) lut[(t * 8 + dpt) * 3 + ch] = (pal[i0]![ch]! * (1 - k) + pal[i0 + 1]![ch]! * k) * DK[dpt]!;
-  }
-  const tintRgb = hexRgb(z.darkTint);
-  const blut = new Uint8Array(9 * 8 * 3);
-  for (let t = 0; t < 9; t++) {
-    const f = 0.6 + (t / 2) * 0.55;
-    const i0 = Math.min(3, Math.floor(f));
-    const k = f - i0;
-    for (let ao = 0; ao < 8; ao++) {
-      const br = (zid === 'caves' ? 0.34 : 0.2) + (zid === 'caves' ? 0.36 : 0.26) * (ao / 7);
-      for (let ch = 0; ch < 3; ch++) blut[(t * 8 + ao) * 3 + ch] = (pal[i0]![ch]! * (1 - k) + pal[i0 + 1]![ch]! * k) * br + tintRgb[ch]! * 0.25;
-    }
-  }
-
-  // вкрапления зоны: мох, наледь, жилы, штукатурка — своя таблица цвет × глубина
-  const accent = accentFn(zid, W, H, mseed + 7);
-  const ac = accentColors(zid, z);
-  const alut = new Uint8Array(Math.max(1, ac.cols.length) * 8 * 3);
-  ac.cols.forEach((col, i) => {
-    const rgb = hexRgb(col);
-    for (let dpt = 0; dpt < 8; dpt++) {
-      const k = ac.glow[i] ? Math.max(DK[dpt]!, 0.62) : DK[dpt]!;
-      for (let ch = 0; ch < 3; ch++) alut[(i * 8 + dpt) * 3 + ch] = rgb[ch]! * k;
-    }
-  });
-  const tone = materialTone(z, W, H, mseed);
-  const backTone = materialTone(z, W, H, mseed + 50);
-  /** Глубина каймы задней породы вокруг твёрдого (px); 0 — зона без каймы. */
-  const fringe = zid === 'caves' ? 46 : zid === 'varzob' || zid === 'lake' || zid === 'tugai' || zid === 'asht' ? 20 : zid === 'pamir' ? 22 : 0;
-  // низ ближайшего твёрдого над клеткой (px). Кайма тает с высотой открытого воздуха над пикселем: у свода она
-  // есть, а под открытым небом не рисуется — на светлом фоне зоны она ложилась тёмными зубчатыми «крыльями»
-  // у столбов и читалась как шипы. В пещерах кайма остаётся везде — там она и даёт глубину.
-  const ceilY = new Int32Array(map.w * map.h);
-  for (let tx = 0; tx < map.w; tx++) {
-    let last = -100000;
-    for (let ty = 0; ty < map.h; ty++) {
-      const i = ty * map.w + tx;
-      if (solidish(map.data[i]!) || (backMask !== null && backMask[i] === 1)) last = (ty + 1) * TILE;
-      ceilY[i] = last;
-    }
-  }
-  // Only the eight mine rooms: extend the authored background mask in pixel space.
-  // A tile-sized hole is covered, larger openings merge smoothly into the grotto.
-  const backDistance = softenBack && backMask ? new Uint16Array(W * H) : null;
-  if (backDistance && backMask) {
-    backDistance.fill(60000);
-    for (let ty = 0; ty < map.h; ty++)
-      for (let tx = 0; tx < map.w; tx++) {
-        if (backMask[ty * map.w + tx] !== 1) continue;
-        for (let yy = 0; yy < TILE; yy++) {
-          const start = (ty * TILE + yy) * W + tx * TILE;
-          backDistance.fill(0, start, start + TILE);
-        }
-      }
-    chamfer(backDistance, W, H);
-  }
-  const fringeN = lattice(seed + 40, W, H, 23, 23);
-  const rough = z.material === 'rock' || z.material === 'pebble' || z.material === 'granite' || z.material === 'crystal';
-  const fImg = fc.createImageData(W, H);
-  const fd = fImg.data;
-  const hasFake = map.data.includes(T.FAKE);
-  const kImg = hasFake ? fc.createImageData(W, H) : null;
-  const kd = kImg?.data;
-  const bImg = bc.createImageData(W, H);
-  const bd = bImg.data;
-
-  for (let ty = 0; ty < map.h; ty++)
-    for (let tx = 0; tx < map.w; tx++) {
-      const t = map.data[ty * map.w + tx]!;
-      const sol = solidish(t);
-      const isBack = !sol && backMask !== null && backMask[ty * map.w + tx] === 1;
-      if (!sol && !isBack && fringe === 0) continue;
-      const out = sol ? (t === T.FAKE && kd ? kd : fd) : bd;
-      for (let yy = 0; yy < TILE; yy++) {
-        const y = ty * TILE + yy;
-        for (let xx = 0; xx < TILE; xx++) {
-          const x = tx * TILE + xx;
-          const pi = (y + PAD) * PW + x + PAD;
-          const o = (y * W + x) * 4;
-          if (!sol) {
-            // задняя стена: тот же материал, но приглушённый; у твёрдого — тень
-            const d = dout[pi]! / 3;
-            let alpha = 255;
-            if (!isBack && backDistance) {
-              const n = fringeN(x / 23, y / 23);
-              const fgy = dout[pi + PW]! - dout[pi - PW]!;
-              const rim = fringe * (0.45 + 0.95 * n) * (fgy < -2 ? 0.3 : 1);
-              alpha = fannBackAlpha(backDistance[y * W + x]! / 3, d, rim, n);
-              if (alpha === 0) continue;
-            } else if (!isBack) {
-              // кайма породы за стенами и под сводами: неровная, тает в фон
-              if (d > fringe * 1.4) continue;
-              let air = 1;
-              if (zid !== 'caves') {
-                const k = ty * map.w + tx;
-                air = Math.min(1, (88 - (y - ceilY[k]!)) / 40);
-                // рядом столбец под открытым небом — кайма сходит на нет к нему, без резкого среза по клетке
-                const xx = x - tx * TILE;
-                if (tx + 1 < map.w && y - ceilY[k + 1]! > 88) air = Math.min(air, (TILE - xx) / 12);
-                if (tx > 0 && y - ceilY[k - 1]! > 88) air = Math.min(air, (xx + 1) / 12);
-              }
-              if (air <= 0) continue;
-              const fgy = dout[pi + PW]! - dout[pi - PW]!;
-              const thr = fringe * air * (0.45 + 0.95 * fringeN(x / 23, y / 23)) * (fgy < -2 ? 0.3 : 1);
-              if (d > thr || (d > thr - 4 && BAYER[(y & 3) * 4 + (x & 3)]! / 16 > (thr - d) / 4)) continue;
-            }
-            let tn = backTone(x, y);
-            tn = Math.max(0, Math.min(8, Math.round(tn * 2)));
-            const aoF = Math.min(7, (d / 22) * 7 + BAYER[(y & 3) * 4 + (x & 3)]! / 16);
-            const li = (tn * 8 + Math.floor(aoF)) * 3;
-            out[o] = blut[li]!;
-            out[o + 1] = blut[li + 1]!;
-            out[o + 2] = blut[li + 2]!;
-            out[o + 3] = alpha;
-            continue;
-          }
-          const d = din[pi]! / 3;
-          const gx = din[pi + 1]! - din[pi - 1]!;
-          const gy = din[pi + PW]! - din[pi - PW]!;
-          // природный камень: кромка сбоку и снизу чуть выщерблена
-          if (rough && d < 1.6 && gy <= 0 && hash2(x >> 1, y >> 1, seed + 3) > 0.62) continue;
-          const dl = Math.min(7, Math.max(0, (d - 5) / 8) + BAYER[(y & 3) * 4 + (x & 3)]! / 16);
-          const di = Math.floor(dl);
-          if (accent && di < 7) {
-            const a = accent(x, y, d, gx, gy);
-            if (a > 0) {
-              // свет граней ложится и на вкрапление
-              const ai = ((a - 1) * 8 + Math.min(7, d < 1.4 && gy + gx < 0 ? di + 1 : di)) * 3;
-              out[o] = alut[ai]!;
-              out[o + 1] = alut[ai + 1]!;
-              out[o + 2] = alut[ai + 2]!;
-              out[o + 3] = 255;
-              continue;
-            }
-          }
-          let tn: number;
-          if (di >= 7) tn = 1.5;
-          else {
-            tn = tone(x, y);
-            if (d < 4.5) {
-              // свет сверху-слева: верхние и левые грани светлее, нижние и правые — в тени
-              const bev = Math.max(-1, Math.min(1, (0.6 * gx + 0.8 * gy) / 5));
-              tn += bev * (1 - d / 4.5) * 1.5;
-              if (d < 1.4) tn = bev > 0.25 ? tn + 0.7 : 0.2;
-            }
-          }
-          const ti = Math.max(0, Math.min(8, Math.round(tn * 2)));
-          const li = (ti * 8 + di) * 3;
-          out[o] = lut[li]!;
-          out[o + 1] = lut[li + 1]!;
-          out[o + 2] = lut[li + 2]!;
-          out[o + 3] = 255;
-        }
-      }
-    }
-  bc.putImageData(bImg, 0, 0);
-  fc.putImageData(fImg, 0, 0);
+  // Пиксели породы: готовая заготовка из фонового потока или расчёт на месте — разницы в картинке нет.
+  const { front: fd, back: bd, fake: kd, din } = roomPixels(job);
+  const put = (c: C2, data: Uint8ClampedArray<ArrayBuffer>): void => {
+    if (typeof ImageData === 'function') return c.putImageData(new ImageData(data, W, H), 0, 0);
+    const img = c.createImageData(W, H);
+    img.data.set(data);
+    c.putImageData(img, 0, 0);
+  };
+  if (bd) put(bc, bd);
+  put(fc, fd);
   let fake: HTMLCanvasElement | null = null;
-  if (kImg) {
+  if (kd) {
     fake = makeCanvas(W, H);
-    fake.getContext('2d')!.putImageData(kImg, 0, 0);
+    put(fake.getContext('2d')!, kd);
   }
 
   // глубина в пикселях в точке (для окон и декора)
   const depthAt = (x: number, y: number): number => din[(Math.max(-PAD, Math.min(H + PAD - 1, y)) + PAD) * PW + Math.max(-PAD, Math.min(W + PAD - 1, x)) + PAD]! / 3;
-  const openAt = (x: number, y: number): number => dout[(Math.max(-PAD, Math.min(H + PAD - 1, y)) + PAD) * PW + Math.max(-PAD, Math.min(W + PAD - 1, x)) + PAD]! / 3;
 
-  // ── окна домов в толще стен (город) ──
+  // Fit three-storey proportions to the foreground. Check the complete opening:
+  // four corners alone could span a notch or paint across a secret pocket.
   if (z.material === 'brick') {
-    const lit = ['#ffd27a', '#ffb060', '#7ad8ff', '#ff7ac0', '#c8a0ff'];
-    for (let gy = 0; gy * 14 < H; gy++)
-      for (let gx = 0; gx * 12 < W; gx++) {
-        const x = gx * 12 + 3;
-        const y = gy * 14 + 4;
-        const h1 = hash2(gx, gy, seed + 21);
-        const dmin = Math.min(depthAt(x - 1, y - 1), depthAt(x + 6, y - 1), depthAt(x - 1, y + 8), depthAt(x + 6, y + 8));
-        const dmax = Math.max(depthAt(x + 2, y + 3), dmin);
-        if (dmin < 5 || dmax > 46) continue;
-        const k = Math.max(0.25, 1 - dmax / 60);
-        if (h1 > 0.62) {
-          // между окнами: кондиционер с потёком, решётка вентиляции, кашпо с геранью
-          const sh = (col: string, a = 1): string => mix('#000000', col, a * k);
-          if (h1 < 0.665) {
-            px(fc, x - 1, y + 2, sh('#0a0814'), 9, 7);
-            px(fc, x, y + 3, sh('#3e3c58', 0.9), 7, 5);
-            px(fc, x, y + 3, sh('#6a6888', 0.9), 7, 1);
-            px(fc, x + 1, y + 4, sh('#1a1a2a'), 3, 3);
-            px(fc, x + 1, y + 5, sh('#34344a'), 3, 1);
-            px(fc, x + 5, y + 5, sh('#3fe0d0', 0.6), 1, 1);
-            px(fc, x + 6, y + 8, sh('#1a1430'), 1, 2 + Math.floor(hash2(gx, gy, seed + 24) * 6));
-          } else if (h1 < 0.7) {
-            px(fc, x, y + 1, sh('#0a0814'), 5, 5);
-            for (let i = 0; i < 3; i++) px(fc, x + 1, y + 2 + i, sh(z.rock[4], 0.8), 3, 1);
-          } else if (h1 < 0.73 && dmin < 24) {
-            px(fc, x - 1, y + 6, sh('#3a2418'), 7, 2);
-            px(fc, x - 1, y + 6, sh('#6a4428'), 7, 1);
-            for (let i = 0; i < 3; i++) px(fc, x + i * 2, y + 4 + (i & 1), sh(i === 1 ? '#ff5a7a' : '#3a9a4a'), 1, 2);
+    for (let y = 7; y + 30 < H; y += 40) {
+      nextWindow: for (let x = 7; x + 26 < W; x += 32) {
+        const mode = Math.floor(hash2(x, y, seed + 21) * 10);
+        if (mode === 9) continue;
+        const width = mode === 1 || mode === 3 ? 22 : 16;
+        const height = mode === 3 ? 28 : 20;
+        const top = y + 28 - height;
+        const d = depthAt(x+8, top+10);
+        if (d > 53) continue;
+        for(let v = top-2; v <= y+30; v+=4)
+          for(let u = x-2; u <= x+width+2; u+=4)
+            if (depthAt(u,v) < 5) continue nextWindow;
+        const warm = hash2(x,y,seed+22);
+        const lit = mode !== 4 && warm < .32;
+        const frame = '#21182b', trim = '#74516a';
+        const glass = lit ? (warm < .21 ? '#e99359' : '#d16d62') : '#18213a';
+        fc.save();
+        fc.globalAlpha = Math.max(.38,1-d/78);
+        for(let i=0;i<width;i++) {
+          const inset = mode===2 ? Math.round(8-Math.sqrt(64-(i-8)**2)) : 0;
+          px(fc,x+i,top+inset-2,trim,1,height-inset+2);
+          px(fc,x+i,top+inset-1,frame,1,height-inset+1);
+          if(i>0 && i<width-1) {
+            px(fc,x+i,top+inset,glass,1,height-inset);
+            px(fc,x+i,top+inset,lit?'#ffd18c':'#35405a',1,2);
           }
-          continue;
         }
-        const isLit = h1 < 0.13;
-        px(fc, x - 1, y - 1, mix('#000000', z.rock[4], 0.75 * k), 7, 9);
-        if (isLit) {
-          const col = lit[Math.floor(hash2(gx, gy, seed + 22) * lit.length)]!;
-          px(fc, x, y, mix('#000000', col, 0.85 * k), 5, 7);
-          px(fc, x, y, mix('#000000', mix(col, '#ffffff', 0.5), 0.9 * k), 5, 1);
-          px(fc, x + 2, y, mix('#000000', z.rock[1], k), 1, 7);
-          if (hash2(gx, gy, seed + 23) > 0.5) px(fc, x, y + 4, mix('#000000', z.rock[1], k), 5, 1);
-          glows.push({ x: x + 2.5, y: y + 3.5, r: 20, color: col, a: 0.26 * k, flicker: hash2(gx, gy, 5) > 0.85 ? 0.4 : 0 });
-        } else {
-          px(fc, x, y, mix('#000000', z.rock[0], 0.8), 5, 7);
-          px(fc, x, y, mix('#000000', z.rock[3], 0.5 * k), 2, 1);
-          px(fc, x + 2, y, mix('#000000', z.rock[2], 0.6 * k), 1, 7);
+        if (lit && warm<.05) {
+          px(fc,x+4,top+8,frame,3,4);
+          px(fc,x+3,top+12,frame,5,height-12);
         }
-        px(fc, x - 1, y + 8, mix('#000000', z.rock[4], k), 7, 1);
+        px(fc,x+width/2,top,frame,1,height);
+        px(fc,x,top+6,frame,width,1);
+        if(mode===4) for(let i=0;i<height;i+=3) px(fc,x+1,top+i,'#69425b',width-2,2);
+        if(mode===3||mode===5) {
+          for(let i=1;i<width;i+=4) px(fc,x+i,y+20,frame,1,9);
+          px(fc,x-1,y+19,trim,width+2,1);
+          px(fc,x-1,y+20,frame,width+2,1);
+        }
+        if(mode===0||mode===1) for(let i=0;i<height;i++) {
+          const n=1+Math.round(Math.abs(i-13)/3);
+          px(fc,x+1,top+i,'#843c57',n,1);
+          px(fc,x+width-n-1,top+i,'#a6535b',n,1);
+        }
+        if(mode===6) {
+          px(fc,x+4,y+23,'#86505a',10,5);
+          for(let i=4;i<14;i+=3) {
+            px(fc,x+i,y+20,'#43776b',2,4);
+            px(fc,x+i,y+19+(i%2),'#e55d78',2,2);
+          }
+        }
+        if(mode===7) {
+          px(fc,x+11,y+21,'#746780',10,7);
+          for(let i=0;i<3;i++) px(fc,x+12,y+22+i*2,frame,6,1);
+          px(fc,x+19,y+26,'#67b4a1');
+        }
+        px(fc,x-2,y+28,trim,width+4,1);
+        px(fc,x-1,y+29,frame,width+2,2);
+        if(lit) glows.push({x:x+width/2,y:top+10,r:23,color:glass,a:.15*fc.globalAlpha,flicker:0});
+        fc.restore();
       }
+    }
   }
 
   facadePass(fc, map, zid, z, seed, depthAt, solidAt, glows);
+  // Move any facade strokes over false masonry onto its own fading layer.
+  if (fake) {
+    const wall = fake.getContext('2d')!;
+    // Сначала все копии, потом все стирания: чередование заставляло браузер копировать весь холст на каждую клетку.
+    const cells: [number, number][] = [];
+    for(let i=0;i<map.data.length;i++) if(rockAt(i)===T.FAKE) cells.push([(i % map.w)*TILE, Math.floor(i/map.w)*TILE]);
+    for (const [x, y] of cells) wall.drawImage(front,x,y,TILE,TILE,x,y,TILE,TILE);
+    for (const [x, y] of cells) fc.clearRect(x,y,TILE,TILE);
+  }
 
   // ── у кромки воды: мокрая полоса на берегу и бахрома водорослей ──
   if (z.material !== 'brick') {
@@ -605,7 +309,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
 
   // ── окна и ниши на задней стене ──
   if (backMask && (z.material === 'brick' || z.material === 'sandstone' || z.material === 'adobe')) {
-    const isB = (tx: number, ty: number): boolean => tx >= 0 && ty >= 0 && tx < map.w && ty < map.h && backMask[ty * map.w + tx] === 1 && !solidish(map.data[ty * map.w + tx]!);
+    const isB = (tx: number, ty: number): boolean => tx >= 0 && ty >= 0 && tx < map.w && ty < map.h && backMask[ty * map.w + tx] === 1 && !solidish(rockAt(ty * map.w + tx));
     for (let ty = 1; ty < map.h - 2; ty += 3)
       for (let tx = 1 + ((ty / 3) & 1); tx < map.w - 1; tx += 4) {
         if (!(isB(tx, ty) && isB(tx, ty + 1) && isB(tx, ty - 1) && isB(tx - 1, ty) && isB(tx + 1, ty) && isB(tx, ty + 2))) continue;
@@ -665,6 +369,7 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
   const top0 = z.top[0];
   const top1 = z.top[1];
   const top2 = z.top[2];
+  let boardStart=0;
   for (let ty = 0; ty < map.h; ty++)
     for (let tx = 0; tx < map.w; tx++) {
       const t = map.data[ty * map.w + tx]!;
@@ -674,24 +379,29 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         if (t === T.ONEWAY) {
           const l = map.raw(tx - 1, ty, T.EMPTY) !== T.ONEWAY;
           const r = map.raw(tx + 1, ty, T.EMPTY) !== T.ONEWAY;
-          if (l) edges.push(X, Y, TILE);
-          else edges[edges.length - 1]! += TILE;
-          fc.drawImage(platformTile(zid, l, r, Math.floor(hash2(tx, ty, seed + 3) * 6)), X, Y);
+          if (l) boardStart=tx;
+          // A later self-lit edge pass is rendered AFTER the fake-wall
+          // layer. Covered treads must not betray the secret with it.
+          if (!veiled?.has(ty*map.w+tx)) {
+            if (l || veiled?.has(ty*map.w+tx-1)) edges.push(X, Y, TILE);
+            else edges[edges.length - 1]! += TILE;
+          }
+          fc.drawImage(platformTile(zid, l, r, platformVariant(boardStart, ty, tx-boardStart, seed+3)), X, Y);
         } else if (t === T.SPIKE) {
           let dir: 'up' | 'down' | 'left' | 'right' = 'up';
           if (solidAt(tx, ty + 1)) dir = 'up';
           else if (solidAt(tx, ty - 1)) dir = 'down';
           else if (solidAt(tx - 1, ty)) dir = 'right';
           else if (solidAt(tx + 1, ty)) dir = 'left';
-          fc.drawImage(spikeTile(zid, dir, Math.floor(hash2(tx, ty, seed) * 3)), X, Y);
-          // в тёмных пещерах кристаллические шипы чуть светятся — их видно и без чароға
-          if (zid === 'caves' && (tx + ty) % 4 === 0) glows.push({ x: X + 8, y: Y + 8, r: 30, color: '#4ad8d0', a: 0.22, flicker: 0 });
+          fc.drawImage(spikeTile(zid, dir, Math.floor(hash2(tx, ty, seed) * 3), wetSpikeVisuals && isSubmergedFloorSpike(map,tx,ty)), X, Y);
+          // A restrained warning reflection keeps the steel readable in dark caves.
+          if (zid === 'caves' && (tx + ty) % 4 === 0) glows.push({ x: X + 8, y: Y + 8, r: 18, color: '#d88b57', a: 0.16, flicker: 0 });
         }
         continue;
       }
       const dc = t === T.FAKE && fake ? fake.getContext('2d')! : fc;
-      const above = ty > 0 ? map.data[(ty - 1) * map.w + tx]! : t;
-      const below = ty < map.h - 1 ? map.data[(ty + 1) * map.w + tx]! : t;
+      const above = ty > 0 ? rockAt((ty - 1) * map.w + tx) : t;
+      const below = ty < map.h - 1 ? rockAt((ty + 1) * map.w + tx) : t;
       const openTop = ty > 0 && !solidish(above);
       const openBot = ty < map.h - 1 && !solidish(below);
       const openL = tx > 0 && !solidAt(tx - 1, ty);
@@ -706,26 +416,13 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         if (openTop) px(fc, X, Y, '#f4fcff', TILE, 1);
       }
       if (t === T.BREAK) {
-        // волосяная трещина: стену можно разбить, но в глаза она не бросается — заметит тот, кто смотрит
-        // два рисунка на зону, печём один раз: холст на каждую клетку стоил больше всей остальной запечки
-        const v = hash2(tx, ty, seed + 77) < 0.5;
-        const key = `${zid}|crack|${v ? 1 : 0}`;
-        let crack = tileCache.get(key);
-        if (!crack) {
-          const P = new Pix(TILE, TILE);
-          if (v) {
-            P.line(6, 3, 8, 7, z.rock[0]);
-            P.line(8, 7, 7, 11, z.rock[0]);
-          } else {
-            P.line(9, 4, 7, 8, z.rock[0]);
-            P.line(7, 8, 9, 12, z.rock[0]);
-          }
-          crack = P.toCanvas();
-          tileCache.set(key, crack);
-        }
-        fc.globalAlpha = 0.55;
-        fc.drawImage(crack, X, Y);
-        fc.globalAlpha = 1;
+        const v = Math.floor(hash2(tx, ty, seed + 77) * FRACTURE_VARIANTS);
+        const horizontal = tileAt(tx-1,ty) === T.BREAK || tileAt(tx+1,ty) === T.BREAK;
+        fc.save();
+        fc.translate(X + 8, Y + 8);
+        if (horizontal) fc.rotate(Math.PI / 2);
+        fc.drawImage(fractureTile(zid, v), -8, -8);
+        fc.restore();
       }
       if (openTop && t !== T.ICE) {
         for (let c = 0; c < TILE; c++) {
@@ -875,7 +572,8 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         }
         // предметы на поверхности
         // предметы стоят позади героя — в заднем слое
-        if (above === T.EMPTY) topDecor(bc, z, zid, tx, ty, X, Y, seed, glows, solidAt, salty(tx, ty), z.material === 'adobe' && openSky(tx, ty));
+        const undecoratedVeil=t===T.FAKE&&bareFakeSurface&&ty===bareFakeSurface[2]&&tx>=bareFakeSurface[0]&&tx<=bareFakeSurface[1];
+        if(above===T.EMPTY&&!undecoratedVeil)topDecor(bc,z,zid,tx,ty,X,Y,seed,glows,solidAt,salty(tx,ty),z.material==='adobe'&&openSky(tx,ty));
         if (z.material === 'brick' && tx % 5 === 2) glows.push({ x: X + 8, y: Y + 1, r: 34, color: top0, a: 0.17, flicker: 0 });
       }
       if (openBot && below === T.EMPTY) {
@@ -978,7 +676,6 @@ export function bakeRoom(map: Tilemap, zid: ZoneId, backMask: Uint8Array | null,
         }
       }
     }
-  void openAt;
   return { back, front, fake, glows, edges, edgeColor: platformEdge(zid) };
 }
 

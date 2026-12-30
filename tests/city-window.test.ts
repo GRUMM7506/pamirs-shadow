@@ -1,3 +1,4 @@
+import './helpers/archive169';
 import { expect, test } from 'vitest';
 import { validateWorld } from '../src/world/validator';
 import { getRoom } from '../src/world/world';

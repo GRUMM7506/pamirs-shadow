@@ -1,3 +1,4 @@
+import { beginArchiveSlot, expectArchiveIsolation } from './fixtures/archive-slot';
 import { expect, test, type Page } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
@@ -30,7 +31,7 @@ async function speak(page: Page, phase: string): Promise<void> {
 }
 
 test('Последний помол: привод, сушильня, короткий спуск и доставка Халиму', async ({ page }) => {
-  await page.goto('/?room=v_mill_store&ab=dash,pogo,wall&hd=1');
+  await beginArchiveSlot(page, '/?world=archive169&room=v_mill_store&ab=dash,pogo,wall&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   await page.evaluate(() => {
     const { __dev: dev, __loop: loop } = window as unknown as GameWindow;
@@ -108,17 +109,18 @@ test('Последний помол: привод, сушильня, корот�
   await speak(page, 'доставка мешка после обратного маршрута');
   const done = await page.evaluate(() => {
     const p = (window as unknown as GameWindow).__dev.play()!;
-    return { coins: p.save.coins, flags: p.save.flags, stored: JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}') };
+    return { coins: p.save.coins, flags: p.save.flags, stored: JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0') ?? '{}') };
   });
   expect(done.flags['q:mill_flour']).toBe(2);
   expect(done.coins - before).toBe(70);
   expect(done.stored.flags['q:mill_flour']).toBe(2);
   await speak(page, 'повторный разговор после награды');
   expect(await page.evaluate(() => (window as unknown as GameWindow).__dev.play()!.save.coins)).toBe(done.coins);
+  await expectArchiveIsolation(page);
 });
 
 test('Стопор требует удар сверху, решётка — обе части привода; прогресс переживает загрузку', async ({ page }) => {
-  await page.goto('/?room=v_mill_drive&ab=pogo&hd=1');
+  await beginArchiveSlot(page, '/?world=archive169&room=v_mill_drive&ab=pogo&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: dev, __loop: loop } = window as unknown as GameWindow;
@@ -137,7 +139,7 @@ test('Стопор требует удар сверху, решётка — об
     dev.drive([['', 40]]);
     const both = closed();
     p.autosave();
-    return { initial, wrong, brake, one, both, stored: JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}') };
+    return { initial, wrong, brake, one, both, stored: JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0') ?? '{}') };
   });
   expect(result.initial).toBe(true);
   expect(result.wrong).toBe(false);
@@ -146,8 +148,8 @@ test('Стопор требует удар сверху, решётка — об
   expect(result.both).toBe(false);
   expect(result.stored.flags.mill_brake).toBe(1);
   expect(result.stored.flags.mill_clutch).toBe(1);
-  await page.evaluate(() => localStorage.setItem('pamir_shadow_last', '0'));
-  await page.goto('/?hd=1');
+  await page.evaluate(() => localStorage.setItem('archive169:pamir_shadow_last', '0'));
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const reopened = await page.evaluate(() => {
     const { __dev: dev, __loop: loop } = window as unknown as GameWindow;
@@ -160,13 +162,14 @@ test('Стопор требует удар сверху, решётка — об
     return p.map.solidRect(28 * 16, 12 * 16, 8, 8);
   });
   expect(reopened).toBe(false);
+  await expectArchiveIsolation(page);
 });
 
 test('Тач: удар вниз снимает стопор, но не заменяет муфту', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   try {
     const page = await context.newPage();
-    const url = new URL('/?room=v_mill_drive&tx=10&ty=14&ab=pogo&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`);
+    const url = new URL('/?world=archive169&room=v_mill_drive&tx=10&ty=14&ab=pogo&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`);
     await page.goto(url.href);
     await page.waitForFunction(() => {
       const p = (window as unknown as GameWindow).__dev?.play();

@@ -1,20 +1,26 @@
 import { expect, test } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
+import {continueClassic} from './fixtures/classic-continue';
 
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
 test('Хисор: две книги, достижение верхней полки и возвращение в Тёмный зал', async ({ page }) => {
-  await page.goto('/?room=h_hall&ab=dash,pogo,wall,swim,light,double,hook&hd=1');
-  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('archive169:pamir_shadow_slot_0')) {
+      localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
+        version:3,room:'h_hall',saveId:'h_hall',abilities:['dash','pogo','wall','swim','light','double','hook'],visited:['h_hall'],
+        flags:{p_return_report_sent:1,'hall:open':1},
+      }));
+      localStorage.setItem('archive169:pamir_shadow_last','0');
+    }
+  });
+  await continueClassic(page, 'archive169');
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
     const p = d.play()!;
-    p.slot = 0;
     const f = p.save.flags;
-    f.p_return_report_sent = 1;
-    f['hall:open'] = 1;
     d.tp('h_hall', 24, 14);
     const step = (k: string, n = 1) => d.drive([[k, n]]);
     const go = (k: string, target: () => boolean, label: string, max = 275) => {
@@ -68,19 +74,19 @@ test('Хисор: две книги, достижение верхней пол�
     const done = f.h_ledger_witnessed;
     enter('right', 'h_hall');
     enter('right', 'h_dungeon');
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
     return { closed, missingBoth, pamir, first, deed, withoutShift, beforeEnd, done, ending: p.save.ending };
   });
   expect(result).toEqual({
     closed: true, missingBoth: expect.stringContaining('обе книги'), pamir: expect.stringContaining('Мадины'),
     first: 248, deed: 1, withoutShift: expect.stringContaining('Сафар ещё не принял'), beforeEnd: true, done: 1, ending: null,
   });
-  await page.goto('/?hd=1');
-  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  const raw = await page.evaluate(()=>JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0')!));
+  expect(raw.flags).toMatchObject({h_ledger_witnessed:1,h_ledger_order_read:1,h_ledger_receipt_read:1});
+  await continueClassic(page, 'archive169');
   const loaded = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
-    d.drive([['', 70], ['confirm', 1], ['', 30], ['confirm', 1], ['', 60]]);
     const p = d.play()!;
     return [p.save.flags.h_ledger_witnessed, p.save.flags.h_ledger_order_read, p.save.flags.h_ledger_receipt_read];
   });
@@ -90,14 +96,14 @@ test('Хисор: две книги, достижение верхней пол�
 for (const alreadyPassed of [false, true]) {
   test(alreadyPassed ? 'Хисор: прежний переход в подземелье не блокируется даже с донесением' : 'Хисор: старый слот без донесения не отправляется в архив', async ({ page }) => {
     await page.addInitScript((passed) => {
-      localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+      localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
         version: 3, room: 'h_hall', abilities: ['dash', 'pogo', 'wall', 'swim', 'light', 'double', 'hook'],
         flags: { 'hall:open': 1, hisor_watch_kept: 1, ...(passed ? { p_return_report_sent: 1 } : {}) },
         visited: passed ? ['h_hall', 'h_dungeon'] : ['h_hall'], coins: 47,
       }));
-      localStorage.setItem('pamir_shadow_last', '0');
+      localStorage.setItem('archive169:pamir_shadow_last', '0');
     }, alreadyPassed);
-    await page.goto('/?hd=1');
+    await page.goto('/?world=archive169&hd=1');
     await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
     const result = await page.evaluate(() => {
       const { __dev: d, __loop: loop } = window as unknown as GameWindow;

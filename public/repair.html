@@ -20,9 +20,31 @@ body{margin:20px;background:#10091c;color:#f0e1ff;font:16px/1.5 system-ui,sans-s
   'use strict';
   var button = document.getElementById('check');
   var status = document.getElementById('status');
-  if (location.search || location.hash) history.replaceState(null, '', location.pathname);
-  var sw = navigator.serviceWorker;
+  // Strip all user data from this page. The allowlisted edition alone can survive a repair.
+  var world = /^#world=(classic|expedition|atlas)$/.exec(location.hash);
+  var state = history.state;
+  var edition = world ? world[1] : state && state.pamirEdition;
+  function supported(value) { return value === 'classic' || value === 'expedition' || value === 'atlas'; }
+  if (!supported(edition)) edition = '';
   var root = new URL('./', location.href);
+  // The old public loader linked to plain ./repair.html. Recover only its explicit
+  // edition, only from THIS installation’s exact entry point. Never copy the referrer.
+  if (!edition && !location.search && !location.hash && document.referrer && (root.protocol === 'https:' || root.protocol === 'http:')) {
+    try {
+      var from = new URL(document.referrer);
+      if (from.origin === root.origin && (from.pathname === root.pathname || from.pathname === root.pathname + 'index.html')) {
+        var previousEdition = from.searchParams.get('world');
+        if (supported(previousEdition)) edition = previousEdition;
+      }
+    } catch (_) { /* A missing or unusable referrer leaves the normal default untouched. */ }
+  }
+  if (location.search || location.hash || (edition && (!state || state.pamirEdition !== edition))) {
+    history.replaceState(edition ? {pamirEdition: edition} : null, '', location.pathname);
+  }
+  var sw = navigator.serviceWorker;
+  var destination = new URL(root.href);
+  if (edition) destination.searchParams.set('world', edition);
+  document.querySelector('a').href = destination.href;
   var worker = new URL('./sw.js', root).href;
   button.addEventListener('click', function () {
     if (!sw) {
@@ -44,7 +66,7 @@ body{margin:20px;background:#10091c;color:#f0e1ff;font:16px/1.5 system-ui,sans-s
       if (done) return;
       done = true;
       clearTimeout(timer);
-      location.replace(root.href);
+      location.replace(destination.href);
     }
     timer = setTimeout(function () {
       stop('Не удалось проверить за минуту. Проверь интернет и повтори.');

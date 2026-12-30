@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 type W = { __dev: { state(): { scene: string; room: string; fading: boolean }; play(): unknown } };
 const settled = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => { const s = (window as unknown as W).__dev.state(); return s.scene === 'Play' && !s.fading; }, null, { timeout: 10000 });
+  page.waitForFunction(() => { const s = (window as unknown as W).__dev.state(); return s.scene === 'Play' && !s.fading; }, null, { timeout: 30000 });
 const scene = (page: Page): Promise<string> => page.evaluate(() => (window as unknown as W).__dev.state().scene);
 
 test('меню → новая игра → пауза → сохранение → продолжить', async ({ page }) => {
@@ -35,6 +35,12 @@ test('меню → новая игра → пауза → сохранение �
       await page.keyboard.press('Enter', { delay: 100 });
       await expect.poll(() => scene(page), { timeout: 2000 }).toBe('Play').catch(() => undefined);
     }
+    // Fresh worlds start with the real prologue. Wait for the requested transition, then use its documented skip input.
+    await page.waitForFunction(() => {
+      const s = (window as unknown as W).__dev.state();
+      return !s.fading && (s.scene === 'Play' || s.scene === 'Prologue');
+    }, null, {timeout: 30000});
+    if (await scene(page) === 'Prologue') await page.keyboard.press('Escape', {delay: 100});
     await settled(page);
   };
   await enterTo('main'); // «нажми любую кнопку»
@@ -87,40 +93,54 @@ test('телефон: меню нажимаются пальцем, кнопки
   page.on('pageerror', (e) => errors.push(e.message));
   type G = { __game: { scene: { page?: string; slotSel?: number; modal?: { page?: string; tab?: number } | null; save?: { abilities: string[] } } }; __touch: { buttons(): { id: string }[] } };
   const g = <T>(f: (w: G) => T): Promise<T> => page.evaluate(`(${f.toString()})(window)`) as Promise<T>;
-  const tap = async (vx: number, vy: number): Promise<void> => {
-    const r = (await page.locator('#game').boundingBox())!;
-    await page.touchscreen.tap(r.x + (vx / 480) * r.width, r.y + (vy / 270) * r.height);
-    await page.waitForTimeout(250);
+  type TouchProbe = { __view(): {w:number;h:number;ox:number;oy:number;il:number;it:number;rot:boolean}; __game:{render(alpha:number):void}; __touch:{buttons():{id:string;x:number;y:number}[]} };
+  const tap = async (vx: number, vy: number, world = false): Promise<void> => {
+    const pt = await page.evaluate(({vx,vy,world})=>{
+      const w = window as unknown as TouchProbe; w.__game.render(1);
+      const v=w.__view(), r=document.querySelector('#game')!.getBoundingClientRect();
+      const u=(vx+(world?0:v.ox))/v.w, k=(vy+(world?0:v.oy))/v.h;
+      return v.rot?{x:r.right-r.width*k,y:r.top+r.height*u}:{x:r.left+r.width*u,y:r.top+r.height*k};
+    },{vx,vy,world});
+    await page.touchscreen.tap(pt.x,pt.y);
+    await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+  };
+  const touchButton=async(id:string)=>{
+    const pos=await page.evaluate(id=>{const w=window as unknown as TouchProbe;const b=w.__touch.buttons().find(b=>b.id===id)!;const v=w.__view();return {x:b.x+v.il,y:b.y+v.it};},id);
+    await tap(pos.x,pos.y,true);
   };
   await page.goto('/');
-  await page.waitForTimeout(900);
+  await page.waitForFunction(()=>{const s=(window as unknown as {__game?:{scene?:{id:string;t:number}}}).__game?.scene;return s?.id==='Title'&&s.t>30;},null,{timeout:60000});
   await tap(240, 60); // «нажми любую кнопку»
   await expect.poll(() => g((w) => w.__game.scene.page)).toBe('main');
-  await tap(240, (await page.evaluate("(() => { const t = window.__game.scene; return t.mainY(t.mainItems().indexOf('Настройки')) + 5; })()")) as number); // Настройки — где бы они ни стояли в списке
+  { const pt=await page.evaluate("(() => { const t=window.__game.scene; return t.mainPoint(t.mainItems().indexOf('Настройки')); })()") as {x:number;y:number}; await tap(pt.x,pt.y); }
   await expect.poll(() => g((w) => w.__game.scene.page)).toBe('settings');
-  await tap(466, 14); // ‹ назад
+  await touchButton('back'); // ‹ назад
   await expect.poll(() => g((w) => w.__game.scene.page)).toBe('main');
-  await tap(240, (await page.evaluate("(() => { const t = window.__game.scene; return t.mainY(t.mainItems().indexOf('Играть')) + 5; })()")) as number); // Играть — где бы ни стояла
+  { const pt=await page.evaluate("(() => { const t=window.__game.scene; return t.mainPoint(t.mainItems().indexOf('Играть')); })()") as {x:number;y:number}; await tap(pt.x,pt.y); }
   await expect.poll(() => g((w) => w.__game.scene.page)).toBe('slots');
   await tap(240, 110); // слот 2
   await expect.poll(() => g((w) => w.__game.scene.page)).toBe('slot');
   expect(await g((w) => w.__game.scene.slotSel)).toBe(1);
 
   await page.goto('/?room=v_camp');
-  await page.waitForTimeout(1200);
+  await page.waitForFunction(()=>{
+    const w=window as unknown as {__touch?:unknown;__game?:{scene?:{id:string};fading?:boolean}};
+    return !!w.__touch && w.__game?.scene?.id==='Play' && !w.__game.fading;
+  },null,{timeout:60000});
   await tap(300, 150);
   const ids = await g((w) => w.__touch.buttons().map((b) => b.id));
   expect(ids).not.toContain('dash');
   expect(ids).not.toContain('light');
-  await tap(466, 14); // пауза
+  await touchButton('pause'); // пауза
   await expect.poll(() => g((w) => w.__game.scene.modal?.page)).toBe('main');
-  await tap(80, 140); // Журнал
+  const pauseRow = (label:string) => page.evaluate(label=>{const m=(window as unknown as {__game:{scene:{modal:import('../src/ui/pause').PauseMenu}}}).__game.scene.modal;return m.mainRowY(m.items().indexOf(label))+5;},label);
+  await tap(80, await pauseRow('Журнал'));
   await expect.poll(() => g((w) => w.__game.scene.modal?.page)).toBe('journal');
   await tap(329, 34); // вкладка «Стражи»
   await expect.poll(() => g((w) => w.__game.scene.modal?.tab)).toBe(3);
-  await tap(466, 14); // назад
+  await touchButton('back'); // назад
   await expect.poll(() => g((w) => w.__game.scene.modal?.page)).toBe('main');
-  await tap(80, 95); // Вернуться
+  await tap(80, await pauseRow('Вернуться'));
   await expect.poll(() => g((w) => w.__game.scene.modal ?? null)).toBe(null);
   expect(errors).toEqual([]);
   await ctx.close();

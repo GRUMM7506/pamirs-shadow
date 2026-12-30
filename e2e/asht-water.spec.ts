@@ -7,15 +7,15 @@ interface W { __dev: DevApi; __loop: Loop }
 
 test('Ашт: от старого сейва у загона через озеро обратно к Умеду', async ({ page }, info) => {
   await page.addInitScript(() => {
-    if (localStorage.getItem('pamir_shadow_slot_0')) return;
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    if (localStorage.getItem('archive169:pamir_shadow_slot_0')) return;
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'a_camp', coins: 72, maxHp: 10, hp: 10,
       abilities: ['dash', 'pogo', 'wall', 'swim'], visited: ['a_camp', 'a_salt'],
       flags: { 'talk:u1': 1, 'talk:u2': 1, 'lamb:trail': 1, 'lamb:pasture': 1 },
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => (window as unknown as Partial<W>).__dev);
   const result = await page.evaluate(async (A) => {
     const { __dev: d, __loop: loop } = window as unknown as W;
@@ -86,7 +86,7 @@ test('Ашт: от старого сейва у загона через озер
   expect(result).toMatchObject({ camp: 'a_camp', started: 1, early: 0, pin: 1, flowing: 1, done: 2, earned: ASHT_WATER_REWARD, firstTalk: 1 });
   expect(result.blocked).toContain('без круглой чеки');
 
-  const slot = await page.evaluate(() => JSON.parse(localStorage.getItem('pamir_shadow_slot_0')!));
+  const slot = await page.evaluate(() => JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0')!));
   expect(slot.flags).toMatchObject({ [ASHT_WATER.quest]: 2, [ASHT_WATER.pin]: 1, [ASHT_WATER.flowing]: 1 });
   await page.reload();
   await page.waitForFunction(() => (window as unknown as Partial<W>).__dev);
@@ -110,13 +110,13 @@ test('Ашт: от старого сейва у загона через озер
 
 test('Ответ Давлата не вытесняет старые реплики и строку песни', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'a_fold', abilities: ['dash', 'pogo', 'swim', 'wall', 'light', 'double'],
       visited: ['a_fold', 'p_kishlak'], flags: { 'boss:khurshed': 1, 'q:asht_water': 2, 'talk:kh1': 1, 'talk:kh2': 1 },
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => (window as unknown as Partial<W>).__dev);
   const result = await page.evaluate(async () => {
     const w = window as unknown as W;
@@ -149,7 +149,7 @@ test('Тач: на настиле можно открыть кран найде�
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   try {
     const page = await context.newPage();
-    const url = new URL('/?room=a_salt&tx=46&ty=12&ab=swim&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`);
+    const url = new URL('/?world=archive169&room=a_salt&tx=46&ty=12&ab=swim&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`);
     await page.goto(url.href);
     await page.waitForFunction(() => (window as unknown as W).__dev?.play()?.player.onGround);
     await page.evaluate((A) => {
@@ -175,14 +175,14 @@ test('Тач: Умед у поилки подсказывает, где прод
   try {
     const page = await context.newPage();
     await page.addInitScript(() => {
-      localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+      localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
         version: 3, room: 'a_camp', coins: 72, maxHp: 10, hp: 10,
         abilities: ['dash', 'pogo', 'wall', 'swim'], visited: ['a_camp', 'a_salt'],
         flags: { 'talk:u1': 1, 'talk:u2': 1, 'q:asht_water': 1, a_water_pin: 1, a_water_flowing: 1 },
       }));
-      localStorage.setItem('pamir_shadow_last', '0');
+      localStorage.setItem('archive169:pamir_shadow_last', '0');
     });
-    await page.goto(new URL('/?hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`).href);
+    await page.goto(new URL('/?world=archive169&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`).href);
     await page.waitForFunction(() => (window as unknown as Partial<W>).__dev);
     await page.evaluate(() => {
       const { __dev: d, __loop: loop } = window as unknown as W;

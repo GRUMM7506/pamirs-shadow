@@ -1,0 +1,40 @@
+name: build the release once
+'on':
+  workflow_call:
+    outputs:
+      artifact:
+        description: Exact build tested by the browser shards
+        value: ${{ jobs.bundle.outputs.artifact }}
+      digest:
+        description: All built files before upload
+        value: ${{ jobs.bundle.outputs.digest }}
+
+permissions: {contents: read}
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      artifact: ${{ steps.identity.outputs.artifact }}
+      digest: ${{ steps.identity.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v5
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - run: npm run build
+      - id: identity
+        env: {DIST_DIGEST: "${{ hashFiles('dist/**') }}"}
+        run: |
+          test -n "$DIST_DIGEST"
+          echo "digest=$DIST_DIGEST" >> "$GITHUB_OUTPUT"
+          node --import tsx tools/check-release-artifact.ts
+          echo "artifact=pamir-dist-$GITHUB_SHA-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.identity.outputs.artifact }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 7

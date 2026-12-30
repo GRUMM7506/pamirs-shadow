@@ -1,6 +1,7 @@
 /** Лор: персонажи, их реплики по прогрессу, фрески. Только данные и выбор реплик. */
 import type { FaceDef } from '../gfx/portraits';
 import { registerCounter } from '../story/cond';
+import { isClassic95 } from '../world/classic-profile';
 import { HISOR_GUARDIANS, type SaveData } from './save';
 
 export type Talk = [who: string, text: string][];
@@ -78,7 +79,7 @@ registerCounter('lambs', 'найдено ягнят', lambCount);
 export const NPCS: Record<string, NpcDef> = {
   nasiba: {
     name: 'Насиба', color: '#ffd6a0', pitch: 1.03,
-    face: { skin: '#cc9370', hair: '#453543', hat: 'cap', hatColor: '#798965', cloth: '#673e55', cloth2: '#d8b385' },
+    face: { skin: '#cc9370', hair: '#392936', eyes: '#52322b', hat: 'cap', hatColor: '#798965', hatColor2: '#d8b385', cloth: '#673e55', cloth2: '#d8b385', smile: true },
     talks: [],
     idle: ['Водитель отвечает не только за тех, кого повёз.'],
   },
@@ -740,8 +741,7 @@ export const NPCS: Record<string, NpcDef> = {
       },
       {
         id: 'kh_open_door',
-        // Классическая карта не содержит поручения; завершивший его старый слот всё ещё услышит ответ.
-        when: 'talk:kh2 & flag:q:asht_water=2',
+        when: isClassic95() ? 'talk:kh2 & flag:q:asht_water=2' : 'talk:kh2 & quest:asht_water=done',
         lines: [
           ['khurshed', 'Подпасок сам пришёл признаться про кран. Я-то думал, он до вечера будет делать вид, что овцы не пьют.'],
           ['khurshed', 'Я ведь тоже двадцать лет умел не спрашивать. Брат отдал моего лучшего барана в счёт дедова уговора. Я сказал: явишься без него, дверь не открою.'],

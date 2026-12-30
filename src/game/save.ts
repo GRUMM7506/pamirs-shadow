@@ -1,4 +1,6 @@
+import { storagePrefix } from '../world/classic-profile';
 /** Сохранения: сериализация, миграция версий, слоты в localStorage, экспорт/импорт. */
+import type { RouteGuidanceMode } from './route-guidance';
 import type { Ability } from './player';
 
 export const SAVE_VERSION = 3;
@@ -37,7 +39,7 @@ export interface SaveData {
   /** Комната и чайхана, где сохранились. */
   room: string;
   saveId: string;
-  /** Прежний адрес самовара в тестовом мире 3.13, если комнаты больше нет. */
+  /** Original interim-world address, preserved when Classic 95 resumes at a current samovar. */
   archivedCheckpoint?: { room: string; saveId: string };
   abilities: Ability[];
   maxHp: number;
@@ -64,6 +66,8 @@ export interface SaveData {
   ending: string | null;
   /** Сложность: выбирается при новой игре. Старые сохранения — «нормальный». */
   difficulty: 'easy' | 'normal' | 'hard' | 'hardcore';
+  /** Optional in saves made before Expedition route guidance. */
+  routeGuidance?: RouteGuidanceMode;
 }
 
 export function newSave(): SaveData {
@@ -165,7 +169,18 @@ export interface Storage {
 
 export function storage(): Storage | null {
   try {
-    return typeof localStorage !== 'undefined' ? localStorage : null;
+    if (typeof localStorage === 'undefined') return null;
+    // Playtests may autosave, even when started directly in a room.
+    const preview = import.meta.env?.DEV && typeof location !== 'undefined' &&
+      new URLSearchParams(location.search).get('pack') === 'draft';
+    const worldStoragePrefix = storagePrefix();
+    if (!worldStoragePrefix && !preview) return localStorage;
+    const prefix = worldStoragePrefix + (preview ? 'preview:' : '');
+    return {
+      getItem: k => localStorage.getItem(prefix + k),
+      setItem: (k, v) => localStorage.setItem(prefix + k, v),
+      removeItem: k => localStorage.removeItem(prefix + k),
+    };
   } catch {
     return null;
   }
@@ -207,6 +222,19 @@ export function maxHearts(s: Pick<SaveData, 'maxHp' | 'equipped'>): number {
   return s.maxHp + (s.equipped.includes('pomegranate') ? 1 : 0);
 }
 
+/** Exact local bytes seen by a title-menu operation. Never compare migrated
+ * objects: another tab may have saved a new version or a new ghost trail. */
+export interface SlotSnapshot {
+  readonly save: string | null;
+  readonly trail: string | null;
+}
+export function slotSnapshot(slot: number, st = storage()): SlotSnapshot {
+  return { save: storeGet(KEY(slot), st), trail: storeGet('pamir_shadow_trail_' + slot, st) };
+}
+export function sameSlotSnapshot(a: SlotSnapshot, b: SlotSnapshot): boolean {
+  return a.save === b.save && a.trail === b.trail;
+}
+
 export function loadSlot(slot: number, st = storage()): SaveData | null {
   const t = storeGet(KEY(slot), st);
   if (!t) return null;
@@ -222,9 +250,19 @@ export function writeSlot(slot: number, s: SaveData, st = storage()): boolean {
   return storeSet(KEY(slot), serialize(s), st);
 }
 
-export function deleteSlot(slot: number, st = storage()): void {
-  storeRemove(KEY(slot), st);
-  storeRemove('pamir_shadow_trail_' + slot, st);
+/** Remove only this slot and its ghost trail in the current world's storage. */
+export function deleteSlot(slot: number, st = storage()): boolean {
+  if (!st || !Number.isInteger(slot) || slot < 0 || slot >= SLOTS) return false;
+  const key = KEY(slot);
+  const trail = 'pamir_shadow_trail_' + slot;
+  try {
+    st.removeItem(key);
+    if (st.getItem(key) !== null) return false;
+    st.removeItem(trail);
+    return st.getItem(trail) === null;
+  } catch {
+    return false;
+  }
 }
 
 /** Экспорт сохранения в файл (браузер). */

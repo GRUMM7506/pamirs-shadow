@@ -8,7 +8,7 @@ interface GameWindow {
 }
 
 test('Мельничный склад: отскок выводит на полку с наградой, настил возвращает на Перевал', async ({ page }) => {
-  await page.goto('/?room=v_pass&ab=dash,pogo&hd=1');
+  await page.goto('/?world=archive169&room=v_pass&ab=dash,pogo&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: dev, __loop: loop } = window as unknown as GameWindow;

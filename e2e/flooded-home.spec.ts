@@ -6,14 +6,14 @@ interface GameWindow { __dev: DevApi; __loop: Loop }
 
 test('Затопленный дом: вдох, всплывающая створка, оттиск и возвращение со старым слотом', async ({ page }) => {
   await page.addInitScript(() => {
-    if (localStorage.getItem('pamir_shadow_slot_0')) return;
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    if (localStorage.getItem('archive169:pamir_shadow_slot_0')) return;
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'l_guide_bell', abilities: ['dash', 'pogo', 'wall', 'swim'], coins: 82,
       visited: ['l_guide_bell', 'l_deep'], flags: { 'boss:nahang': 1, 'q:flood_record': 2 },
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -133,7 +133,7 @@ test('Затопленный дом: вдох, всплывающая створ
 });
 
 test('Без плавания поручение не начинается и подводная калитка остаётся закрыта', async ({ page }) => {
-  await page.goto('/?room=l_guide_bell&ab=dash&hd=1');
+  await page.goto('/?world=archive169&room=l_guide_bell&ab=dash&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   expect(await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;

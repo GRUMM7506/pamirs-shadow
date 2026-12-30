@@ -15,7 +15,7 @@ interface GameWindow {
 for (const journal of [false, true]) {
   test(`Подводный ход: нижний поток, безопасный вдох и выход на Ступени (журнал: ${journal})`, async ({ page }, info) => {
     const entry = journal ? 'l_wreck' : 'l_deep';
-    await page.goto(`/?room=${entry}&tx=${journal ? 1 : 3}&ty=12&ab=dash,pogo,wall,swim&hd=1`);
+    await page.goto(`/?world=archive169&room=${entry}&tx=${journal ? 1 : 3}&ty=12&ab=dash,pogo,wall,swim&hd=1`);
     await page.waitForFunction((entry) => (window as unknown as GameWindow).__dev?.play()?.def.id === entry, entry);
     const result = await page.evaluate(({ journal, fullAir }) => {
       const { __dev: d, __loop: loop, __game: game } = window as unknown as GameWindow;
@@ -98,7 +98,7 @@ test('касание одним пальцем: вдох и движение в�
   try {
     const page = await context.newPage();
     await auditTouches(page);
-    await page.goto(new URL('/?room=l_tunnel&tx=23&ty=12&ab=dash,pogo,wall,swim&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`).href);
+    await page.goto(new URL('/?world=archive169&room=l_tunnel&tx=23&ty=12&ab=dash,pogo,wall,swim&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`).href);
     await page.waitForFunction(() => (window as unknown as GameWindow).__dev?.play()?.player.inWater);
     const start = await page.evaluate(() => {
       const d = (window as unknown as GameWindow).__dev;

@@ -8,14 +8,14 @@ interface GameWindow { __dev: DevApi; __loop: Loop }
 
 test('Дорога в Варзоб: Навесы, каретка под весом, возврат и открытие обоих подходов', async ({ page }) => {
   await page.addInitScript(() => {
-    if (localStorage.getItem('pamir_shadow_slot_0')) return;
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    if (localStorage.getItem('archive169:pamir_shadow_slot_0')) return;
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'v_foot', abilities: ['dash'], coins: 51,
       visited: ['c_boss', 'v_foot'], flags: { 'boss:serpent': 1, c_dispatch_done: 1 },
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -135,12 +135,12 @@ test('Дорога в Варзоб: Навесы, каретка под весо
 
 test('До Змея дорога закрыта, старый слот с посещённым Варзобом открывает оба подхода', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'v_foot', abilities: ['dash'], visited: ['v_foot', 'v_river'], flags: {},
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   expect(await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -169,7 +169,7 @@ test('Тач: с верхнего настила на каретку, затем
   try {
     const page = await context.newPage();
     await auditTouches(page);
-    await page.goto(new URL('/?room=v_road_transfer&tx=26&ty=10&ab=dash&hd=1', baseURL).href);
+    await page.goto(new URL('/?world=archive169&room=v_road_transfer&tx=26&ty=10&ab=dash&hd=1', baseURL).href);
     const state = () => page.evaluate(() => {
       const p = (window as unknown as FannWindow).__dev.play()!;
       return { cx: p.player.cx, feet: p.player.bottom, onGround: p.player.onGround, crossed: p.save.flags.v_road_crossed ?? 0, raised: p.save.flags.v_road_signal ?? 0 };

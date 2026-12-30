@@ -35,7 +35,7 @@ test('четыре небольшие комнаты повторно испол
 test('помещение не запекает дальний фон, а его атмосфера обновляется при смене качества', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/?room=c_roof&ab=all&perf=1&water=canvas&atmos=procedural');
+  await page.goto('/?world=archive169&room=c_roof&ab=all&perf=1&water=canvas&atmos=procedural');
   await page.waitForFunction(() => !!(window as unknown as Partial<Runtime>).__loop);
   const result = await page.evaluate(() => {
     const w = window as unknown as Runtime;

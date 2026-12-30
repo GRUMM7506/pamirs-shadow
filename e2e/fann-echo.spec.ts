@@ -5,7 +5,7 @@ import type { Loop } from '../src/engine/loop';
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
 test('Пещеры: два неверных адресата, путник, возврат и открытый путь к Стражу', async ({ page }) => {
-  await page.goto('/?room=k_root&ab=dash,pogo,wall,swim,light,double&hd=1');
+  await page.goto('/?world=archive169&room=k_root&ab=dash,pogo,wall,swim,light,double&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -62,7 +62,7 @@ test('Пещеры: два неверных адресата, путник, во
     const shortcut = p.def.id;
     enter('right', 'k_root');
     const rootOpen = !p.map.solidRect(56 * 16, 9 * 16, 8, 8);
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
     const optional = ['q:fann_trail', 'k_trail_chalk', 'k_trail_rim', 'k_trail_aligned', 'k_trail_rope'].map((key) => p.save.flags[key] ?? 0);
     return { fromRoot, lower, doubleLanding, wrongOwner, wrongKeeper, right, shortcut, rootOpen, songs, songsAfter: oldSong(), optional };
   });
@@ -77,7 +77,7 @@ test('Пещеры: два неверных адресата, путник, во
   expect(result.songsAfter).toEqual(result.songs);
   expect(result.optional).toEqual([0, 0, 0, 0, 0]);
 
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const loaded = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -95,13 +95,13 @@ test('Пещеры: два неверных адресата, путник, во
 
 test('Старый слот после Сердца тьмы сохраняет оба старых выхода', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'k_entry', abilities: ['dash', 'pogo', 'wall', 'swim', 'light', 'double'],
       coins: 73, flags: { 'boss:dark': 1, 'song:dark': 1 }, bosses: ['dark'], visited: ['k_entry', 'k_boss', 'k_root'],
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -118,7 +118,7 @@ test('Старый слот после Сердца тьмы сохраняет 
 });
 
 test('До второго прыжка эхо не открывает ворота, но боковой трап возвращает на основной путь', async ({ page }) => {
-  await page.goto('/?room=k_fann_echo&ab=light&hd=1');
+  await page.goto('/?world=archive169&room=k_fann_echo&ab=light&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -162,7 +162,7 @@ test('тач: стик выбирает адресата, удержание «�
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   try {
     const page = await context.newPage();
-    await page.goto(new URL('/?room=k_fann_echo&tx=15&ty=14&ab=dash,pogo,wall,swim,light,double&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`).href);
+    await page.goto(new URL('/?world=archive169&room=k_fann_echo&tx=15&ty=14&ab=dash,pogo,wall,swim,light,double&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`).href);
     await page.waitForFunction(() => (window as unknown as GameWindow).__dev?.play());
     const cdp = await context.newCDPSession(page);
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>

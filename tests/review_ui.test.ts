@@ -1,3 +1,4 @@
+import { Camera } from '../src/engine/camera';
 /** Правки по ревью интерфейса: отмена и выход в окнах, касания под окнами, длинные списки, достижения вне сюжета. */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { FRAME, setView, UI_H, UI_W } from '../src/config';
@@ -103,7 +104,7 @@ describe('фоторежим', () => {
     const { PhotoMode } = await import('../src/ui/photo');
     const input = new Input();
     const p = {
-      cam: { x: 0, y: 0, ox: 0, oy: 0, px: 0, py: 0 },
+      cam: new Camera(),
       input,
       map: { pw: UI_W, ph: UI_H },
       game: { hideOverlay: false },
@@ -227,7 +228,7 @@ describe('диалог на экране не 16:9', () => {
   const world = (heroX: number, heroY: number, ents: object[] = []): Play =>
     ({
       player: { x: heroX, y: heroY, body: { w: 12, h: 24 } },
-      cam: { x: 1000, y: 500 },
+      cam: { x: 1000, y: 500, zoom: 1 },
       ents,
       input: new Input(),
     }) as unknown as Play;
@@ -245,6 +246,11 @@ describe('диалог на экране не 16:9', () => {
       const tips = r.rects.filter(([, , w, h]) => w === 1 && h === 1).map(([x]) => x);
       expect(tips).toContain(220);
       expect(tips).not.toContain(300);
+      const zoomed = world(1000 + 225 - 6, 500 + 100);
+      zoomed.cam.zoom = 4 / 3;
+      const second = recorder();
+      m.render(second.ctx, zoomed);
+      expect(second.rects.filter(([, , w, h]) => w === 1 && h === 1).map(([x]) => x)).toContain(220);
     } finally {
       setView(UI_W, UI_H);
     }

@@ -1,3 +1,4 @@
+import { beginArchiveSlot, expectArchiveIsolation } from './fixtures/archive-slot';
 import { expect, test } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
@@ -10,7 +11,7 @@ interface GameWindow {
 }
 
 test('память озера появляется на пути в руины после Наҳанга и не останавливает игрока', async ({ page }) => {
-  await page.goto('/?room=l_tunnel&ab=swim&hd=1');
+  await page.goto('/?world=archive169&room=l_tunnel&ab=swim&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: dev, __loop: loop } = window as unknown as GameWindow;
@@ -48,7 +49,7 @@ test('память озера появляется на пути в руины �
 });
 
 test('Ситора решает, а ставня движется только пока курьер держит ворот', async ({ page }, info) => {
-  await page.goto('/?room=l_tunnel&tx=4&ty=3&ab=swim&hd=1');
+  await beginArchiveSlot(page, '/?world=archive169&room=l_tunnel&tx=4&ty=3&ab=swim&hd=1');
   await page.waitForFunction(() => (window as unknown as GameWindow).__dev?.play()?.player.onGround);
   const progress = await page.evaluate((W) => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -82,7 +83,7 @@ test('Ситора решает, а ставня движется только �
     step('up', 38);
     step('', 15);
     const open = p.save.flags[W.position];
-    const saved = JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}');
+    const saved = JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0') ?? '{}');
     return { consent, released, closed, onReturn, beforeNewConsent, open, journal: saved.flags?.lake_names_restored };
   }, LAKE_WINDOW);
   expect(progress).toEqual({ consent: 1, released: 0, closed: 1, onReturn: 1, beforeNewConsent: 1, open: 2, journal: 1 });
@@ -90,13 +91,14 @@ test('Ситора решает, а ставня движется только �
     await page.evaluate(() => (window as unknown as { __game: { render(alpha: number): void } }).__game.render(1));
     await page.locator('canvas').first().screenshot({ path: info.outputPath('lake-window-open.png') });
   }
+  await expectArchiveIsolation(page);
 });
 
 test('Тач удерживает ворот без повторных нажатий', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   try {
     const page = await context.newPage();
-    const url = new URL('/?room=l_tunnel&tx=4&ty=3&ab=swim&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`);
+    const url = new URL('/?world=archive169&room=l_tunnel&tx=4&ty=3&ab=swim&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`);
     await page.goto(url.href);
     await page.waitForFunction(() => (window as unknown as GameWindow).__dev?.play()?.player.onGround);
     await page.evaluate((W) => {
@@ -118,14 +120,14 @@ test('Тач удерживает ворот без повторных нажа�
 
 test('старое сохранение на Ступенях может вернуться к озеру и обратно без новой сцены', async ({ page }) => {
   await page.addInitScript(() => {
-    if (localStorage.getItem('pamir_shadow_slot_0')) return;
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    if (localStorage.getItem('archive169:pamir_shadow_slot_0')) return;
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'r_stair', coins: 87, abilities: ['dash', 'pogo', 'wall', 'swim'],
       visited: ['l_tunnel', 'r_stair'], flags: { 'boss:nahang': 1, 'talk:r1': 1 },
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => (window as unknown as GameWindow).__dev);
   const playback = await page.evaluate((W) => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;

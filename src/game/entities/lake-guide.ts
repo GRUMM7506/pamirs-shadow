@@ -1,6 +1,6 @@
 import { sound } from '../../audio/sound';
 import { TILE } from '../../config';
-import { frameIndex, NPC_CX, NPC_FY, npcSprite } from '../../gfx/npcsprites';
+import { frameIndex, NPC_CX, NPC_FY, NPC_W, NPC_H, npcDetailFrame, npcSprite } from '../../gfx/npcsprites';
 import { drawStoryProp } from '../../gfx/story-props';
 import { DialogModal } from '../../ui/dialog';
 import { LAKE_GUIDE as GUIDE } from '../../world/lake-guide';
@@ -102,7 +102,7 @@ export class LakeGuide extends Entity {
       ctx.save();
       ctx.translate(Math.round(x + 8), Math.round(y + 15));
       if (p.player.cx < this.cx) ctx.scale(-1, 1);
-      ctx.drawImage(sprite.frames[frame]!, -NPC_CX, -NPC_FY);
+      ctx.drawImage(npcDetailFrame('zebo', NPCS.zebo!.face, sprite, frame), -NPC_CX, -NPC_FY, NPC_W, NPC_H);
       ctx.restore();
     } else drawStoryProp(ctx, 'signalBell', x + 8, y + 16, Number(fixed));
     if (!this.near(p)) return;

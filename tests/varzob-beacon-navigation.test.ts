@@ -1,3 +1,4 @@
+import './helpers/archive169';
 import { describe, expect, it } from 'vitest';
 import { newSave } from '../src/game/save';
 import { whereNext } from '../src/ui/wherenext';

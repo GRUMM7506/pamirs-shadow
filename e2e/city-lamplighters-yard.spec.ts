@@ -11,7 +11,7 @@ interface GameWindow {
 }
 
 test('Двор фонарщиков: вывеска мигает перед падением, повтор доступен без потери здоровья', async ({ page }) => {
-  await page.goto('/?room=c_laundry_walkways&ab=dash&hd=1');
+  await page.goto('/?world=archive169&room=c_laundry_walkways&ab=dash&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: dev, __game: game, __loop: loop } = window as unknown as GameWindow;

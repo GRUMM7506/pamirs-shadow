@@ -1,5 +1,11 @@
+import { ROUTE_GUIDANCE_MODES,routeGuidanceEnabled,routeGuidanceMode } from '../game/route-guidance';
+import { drawRouteGuidance,routeGuidanceName,ROUTE_GUIDANCE_LABEL,routeGuidanceMenuSize } from './route-guidance';
+import { phoneTitleBox, phoneUI } from './phone-menu';
+import { otherWorld, WORLD_SWITCH_ITEM, worldSwitchAvailable, worldSwitchRow, worldSwitchUrl, worldSwitchWords } from './world-mode-switch';
+import { cityRoute } from '../game/city-route';
+import { expedition,atlas } from '../world/expedition-mode';
 /** Титульный экран: живой фон зон, логотип, меню, три слота, экспорт/импорт, настройки, титры. */
-import { addTap, beginTapFrame } from './taps';
+import { addTap, beginTapFrame, lastTap } from './taps';
 import { installHelp, installMode, promptInstall } from './install';
 import { applyUpdate, BUILD, checkUpdate, justUpdated, playedBefore, updateReady, updateSupported } from './update';
 import { takeUnseenNews, visibleNews, type News } from './news';
@@ -11,13 +17,15 @@ import { drawBackground, getBackground } from '../gfx/backgrounds';
 import { cancelAtmosPreparation, prepareAtmos } from '../gfx/atmos-prebaked';
 import { sound } from '../audio/sound';
 import type { Game, Scene } from '../game/game';
+import { Prologue } from './prologue';
 import { Play } from '../game/play';
-import { deleteSlot, exportSave, loadSlot, newSave, ngPlusSave, pickSaveFile, SLOTS, storage, STORE, storeSet, writeSlot, type SaveData } from '../game/save';
+import { deleteSlot, deserialize, exportSave, loadSlot, newSave, ngPlusSave, pickSaveFile, SLOTS, slotSnapshot, sameSlotSnapshot, storage, STORE, storeSet, writeSlot, type SaveData, type SlotSnapshot } from '../game/save';
 import { readSaveFile } from '../game/transfer';
 import { completion, formatTime } from '../game/completion';
 import { skinOwned } from '../game/skins';
 import { DIFFICULTIES, hardcoreUnlocked, RULES, type Difficulty } from '../game/difficulty';
 import { getRoom } from '../world/world';
+import { isClassic95 } from '../world/classic-profile';
 import { retiredRoom } from '../game/classic-checkpoint';
 import { ZONE_ORDER, ZONES } from '../world/zones';
 import { navigate, UI } from './frame';
@@ -72,25 +80,27 @@ export function lastSlot(): number {
   return Number.isFinite(v) ? v : -1;
 }
 
-export function startGame(game: Game, save: SaveData, slot: number): void {
+export function startGame(game: Game, save: SaveData, slot: number, fresh = false): void {
   storeSet(LAST_KEY, String(slot));
-  // A retired room can be continued without writing over its original slot.
-  // Play translates its checkpoint in memory; ordinary autosave then keeps the old address.
-  if (getRoom(save.room) || !retiredRoom(save.room)) writeSlot(slot, save);
+  // An existing slot is read at activation, not written back just for opening.
+  // Only explicitly confirmed new games need an initial durable save.
+  if (fresh) writeSlot(slot, save);
   sound.unlock();
   // Подготовка идёт во время прежнего затемнения; медленная сеть не блокирует вход.
   warmSaveAtmos(save);
-  game.setScene(new Play(game, save, slot), 40);
+  const play=new Play(game, save, slot);
+  if (fresh && !isClassic95() && save.room==='c_roof') game.setScene(new Prologue(game,()=>game.setScene(play)),40);
+  else game.setScene(play,40);
 }
 
 /** Выбранная зона готовится, пока игрок ещё находится в меню. */
 function warmSaveAtmos(save: SaveData | null | undefined): void {
   const id = save?.room ?? 'c_roof';
-  const room = getRoom(id) ?? getRoom(retiredRoom(id)?.[0] ?? 'c_roof');
-  void prepareAtmos(room?.zone ?? 'city');
+  const backup = isClassic95() ? retiredRoom(id, { classic95: isClassic95(), lookup: getRoom })?.[0] : undefined;
+  void prepareAtmos((getRoom(id) ?? (backup ? getRoom(backup) : undefined))?.zone ?? 'city');
 }
 
-type Page = 'press' | 'main' | 'slots' | 'slot' | 'diff' | 'keys' | 'confirm' | 'settings' | 'transfer' | 'credits' | 'install' | 'news';
+type Page = 'press' | 'main' | 'slots' | 'slot' | 'diff' | 'guidance' | 'keys' | 'confirm' | 'settings' | 'transfer' | 'credits' | 'install' | 'news' | 'edition';
 
 export class Title implements Scene {
   readonly id = 'Title';
@@ -101,11 +111,16 @@ export class Title implements Scene {
   slotMenuSel = 0;
   /** Выбор сложности для новой игры. */
   diffSel = 1;
+  private lastPlayableDiffSel = 1;
+  private guidanceSel = 1;
+  private editionSel: 0 | 1 = 1;
   keysSel = 0;
   /** Сохранение, которое ждёт выбора сложности (новая игра или NG+). */
   private pending: SaveData | null = null;
   /** Сохранение из файла, которое ждёт ответа «заменить слот?» (страница confirm). */
   private incoming: SaveData | null = null;
+  private slotSnapshots: SlotSnapshot[] = [];
+  private pendingSlot: {slot:number; snapshot:SlotSnapshot} | null = null;
   settings: SettingsPanel | null = null;
   transfer: TransferPanel | null = null;
   slots: (SaveData | null)[] = [];
@@ -155,7 +170,47 @@ export class Title implements Scene {
   }
   refresh(): void {
     this.slots = [];
-    for (let i = 0; i < SLOTS; i++) this.slots.push(loadSlot(i));
+    this.slotSnapshots = [];
+    for (let i = 0; i < SLOTS; i++) {
+      const snapshot = slotSnapshot(i);
+      this.slotSnapshots.push(snapshot);
+      let save:SaveData|null = null;
+      if(snapshot.save !== null)try{save=deserialize(snapshot.save);}catch{/* Corrupt/unreadable save stays unavailable. */}
+      this.slots.push(save);
+    }
+  }
+  /** A menu snapshot can become stale while a second tab plays or deletes a slot.
+   * Do not resurrect, replace or erase storage based on what the menu used to show.
+   * This is an action-time guard, not a lock for two concurrent Play sessions. */
+  private slotChanged(page:'slots'|'main'='slots'): void {
+    this.pending=null;
+    this.incoming=null;
+    this.pendingSlot=null;
+    this.refresh();
+    this.page=page;
+    this.sel=0;
+    this.slotMenuSel=0;
+    sound.sfx('deny');
+    this.say(t('Слот изменился. Выбери заново.'),240);
+    this.game.input.consume();
+  }
+  private armSlot(i:number):boolean{
+    const before=this.slotSnapshots[i];
+    if(!before||!sameSlotSnapshot(before,slotSnapshot(i))){this.slotChanged();return false;}
+    this.pendingSlot={slot:i,snapshot:before};
+    return true;
+  }
+  private checkArmedSlot():boolean{
+    const op=this.pendingSlot;
+    if(!op||op.slot!==this.slotSel||!sameSlotSnapshot(op.snapshot,slotSnapshot(op.slot))){
+      this.slotChanged();return false;
+    }
+    return true;
+  }
+  private resumeSlot(i:number,page:'main'|'slots'):void{
+    const current=Number.isInteger(i)&&i>=0&&i<SLOTS?loadSlot(i):null;
+    if(!current){this.slotChanged(page);return;}
+    startGame(this.game,current,i);
   }
   mainItems(): string[] {
     const out: string[] = [];
@@ -167,11 +222,29 @@ export class Title implements Scene {
     if (installMode()) out.push('Установить игру');
     out.push('Достижения', 'Облик', 'Магнитофон', 'Настройки', 'Перенос прогресса');
     if (updateSupported() && !updateReady()) out.push('Проверить обновления');
-    out.push('Что нового', 'Титры');
-    return out;
+    out.push('Вступление', 'Что нового', 'Титры');
+    if (this.canSwitchEdition()) out.push(WORLD_SWITCH_ITEM);
+    return expedition ? out.filter(item => !['Перенос прогресса','Бой со стражами'].includes(item)) : out;
+  }
+  private canSwitchEdition(): boolean {
+    return worldSwitchAvailable(atlas, typeof location === 'undefined' ? '' : location.search);
+  }
+  private mainLabel(item: string): string {
+    return item === WORLD_SWITCH_ITEM ? worldSwitchWords(expedition, this.game.settings.lang).action : t(item);
+  }
+  private slotHasBytes(i: number): boolean {
+    const snapshot = this.slotSnapshots[i];
+    return !!snapshot && (snapshot.save !== null || snapshot.trail !== null);
+  }
+  slotItemLabel(item: string): string {
+    return t(expedition && item === 'Стереть' ? 'Удалить мир' : item);
   }
   slotItems(): string[] {
     const s = this.slots[this.slotSel];
+    if (expedition) {
+      if (s) return ['Играть', 'Стереть', 'Назад'];
+      return this.slotHasBytes(this.slotSel) ? ['Стереть', 'Назад'] : ['Новая игра', 'Назад'];
+    }
     if (!s) return ['Новая игра', 'Импорт', 'Назад'];
     const out = ['Играть'];
     if (s.flags.cleared) out.push('Новая игра+');
@@ -260,13 +333,23 @@ export class Title implements Scene {
         break;
       }
       case 'diff': {
-        this.diffSel = this.nav(this.diffSel, DIFFICULTIES.length);
+        const guided=routeGuidanceEnabled();
+        this.diffSel=this.nav(this.diffSel,DIFFICULTIES.length+Number(guided));
+        const choice=DIFFICULTIES[this.diffSel];
+        if(choice&&(choice!=='hardcore'||hardcoreUnlocked(this.slots)))this.lastPlayableDiffSel=this.diffSel;
+        if(ok&&guided&&this.diffSel===DIFFICULTIES.length&&this.pending){
+          sound.sfx('menu');
+          this.guidanceSel=ROUTE_GUIDANCE_MODES.indexOf(routeGuidanceMode(this.pending.routeGuidance));
+          this.page='guidance';
+          break;
+        }
         if (ok) {
           const d = DIFFICULTIES[this.diffSel]!;
           if (d === 'hardcore' && !hardcoreUnlocked(this.slots)) {
             sound.sfx('deny');
             this.say('Хардкор откроется после первого прохождения.');
           } else if (this.pending) {
+            if(!this.checkArmedSlot())break;
             sound.sfx('menu');
             this.pending.difficulty = d;
             // первая игра с клавиатуры: спросить, как удобнее (стрелки, WASD + мышь, WASD + J K L)
@@ -275,19 +358,38 @@ export class Title implements Scene {
               this.keysSel = g.input.keyStyle;
               this.page = 'keys';
             } else {
-              startGame(g, this.pending, this.slotSel);
+              startGame(g, this.pending, this.slotSel, true);
               this.pending = null;
+              this.pendingSlot = null;
             }
           }
         } else if (back) {
           this.page = 'slot';
           this.pending = null;
+          this.pendingSlot = null;
+        }
+        break;
+      }
+      case 'guidance': {
+        const pending=this.pending;
+        if(!pending||!routeGuidanceEnabled()){this.page='diff';break;}
+        this.guidanceSel=this.nav(this.guidanceSel,routeGuidanceMenuSize(routeGuidanceMode(pending.routeGuidance),false));
+        if(ok){
+          const mode=ROUTE_GUIDANCE_MODES[this.guidanceSel];
+          if(mode)pending.routeGuidance=mode;
+          sound.sfx('menu');
+        }
+        if(ok||back){
+          this.page='diff';
+          this.diffSel=this.lastPlayableDiffSel;
+          inp.consume();
         }
         break;
       }
       case 'keys': {
         this.keysSel = this.nav(this.keysSel, 3);
         if (ok && this.pending) {
+          if(!this.checkArmedSlot())break;
           sound.sfx('menu');
           const g = this.game;
           g.settings.keysAsked = true;
@@ -295,26 +397,35 @@ export class Title implements Scene {
           g.input.setKeyStyle(g.settings.keyStyle, g.settings.keyHints !== 0);
           g.input.lastUsed = {};
           g.saveSettings();
-          startGame(g, this.pending, this.slotSel);
+          startGame(g, this.pending, this.slotSel, true);
           this.pending = null;
+          this.pendingSlot = null;
         } else if (back) this.page = 'diff';
         break;
       }
       case 'confirm':
         this.slotMenuSel = this.nav(this.slotMenuSel, 2);
         if (ok) {
+          if (this.slotMenuSel === 0 && !this.checkArmedSlot()) break;
           if (this.slotMenuSel === 0 && this.incoming) this.putImported(this.slotSel, this.incoming);
           else if (this.slotMenuSel === 0) {
-            deleteSlot(this.slotSel);
-            sound.sfx('break');
+            const deleted = deleteSlot(this.slotSel);
+            sound.sfx(deleted ? 'break' : 'deny');
             this.refresh();
-            this.say('Слот стёрт.');
+            this.say(t(deleted
+              ? (expedition ? 'Мир удалён.' : 'Слот стёрт.')
+              : 'Не удалось полностью удалить сохранение.'), 240);
           }
           this.incoming = null;
+          this.pendingSlot = null;
           this.page = 'slots';
+          inp.consume();
         } else if (back) {
           this.incoming = null;
+          this.pendingSlot = null;
+          this.slotMenuSel = 0;
           this.page = 'slot';
+          inp.consume();
         }
         break;
       case 'settings':
@@ -324,6 +435,17 @@ export class Title implements Scene {
           this.settings = null;
           sound.setVolumes(this.game.settings.music, this.game.settings.sfx);
           warmSaveAtmos(this.slots[lastSlot()]);
+        }
+        break;
+      case 'edition':
+        this.editionSel = this.nav(this.editionSel, 2) === 0 ? 0 : 1;
+        if (back || ok && this.editionSel === 1) {
+          this.page = 'main';
+          this.sel = Math.max(0, this.mainItems().indexOf(WORLD_SWITCH_ITEM));
+          inp.consume();
+        } else if (ok && this.editionSel === 0 && this.canSwitchEdition()) {
+          inp.consume();
+          location.assign(worldSwitchUrl(location.href, otherWorld(expedition)));
         }
         break;
       case 'credits':
@@ -345,12 +467,20 @@ export class Title implements Scene {
     sound.sfx('menu');
     switch (it) {
       case 'Продолжить': {
-        const i = lastSlot();
-        const s = this.slots[i];
-        if (s) startGame(this.game, s, i);
+        this.resumeSlot(lastSlot(),'main');
         break;
       }
+      case WORLD_SWITCH_ITEM:
+        if (this.canSwitchEdition()) {
+          // Menu items can reflow when fullscreen removes the Install item.
+          // Never let the tap which opened this choice navigate away.
+          this.editionSel = 1;
+          this.page = 'edition';
+          this.game.input.consume();
+        }
+        break;
       case 'Играть':
+        this.refresh();
         this.page = 'slots';
         this.slotSel = Math.max(0, lastSlot());
         warmSaveAtmos(this.slots[this.slotSel]);
@@ -378,6 +508,10 @@ export class Title implements Scene {
       case 'Что нового':
         this.news = visibleNews(skinOwned('star')).slice(0, 2);
         this.page = 'news';
+        break;
+      case 'Вступление':
+        sound.unlock();
+        this.game.setScene(new Prologue(this.game,()=>this.game.setScene(this)),18);
         break;
       case 'Титры':
         this.page = 'credits';
@@ -416,6 +550,7 @@ export class Title implements Scene {
     this.pending = save;
     warmSaveAtmos(save);
     this.diffSel = Math.max(0, DIFFICULTIES.indexOf(suggest));
+    this.lastPlayableDiffSel=this.diffSel;
     this.page = 'diff';
   }
   slotPick(it: string): void {
@@ -424,13 +559,14 @@ export class Title implements Scene {
     const s = this.slots[i];
     switch (it) {
       case 'Новая игра':
+        if (s || (expedition && this.slotHasBytes(i)) || !this.armSlot(i)) break;
         this.pickDifficulty(newSave(), 'normal');
         break;
       case 'Играть':
-        if (s) startGame(this.game, s, i);
+        this.resumeSlot(i,'slots');
         break;
       case 'Новая игра+': {
-        if (!s) break;
+        if (!s||!s.flags.cleared||!this.armSlot(i)) break;
         this.pickDifficulty(ngPlusSave(s), s.difficulty);
         break;
       }
@@ -452,17 +588,24 @@ export class Title implements Scene {
           }
           this.refresh();
           this.slotSel = i;
+          if(!this.armSlot(i))return;
           if (this.slots[i]) {
             // слот занят — сначала спросить: чужой файл не должен молча стереть игру
             this.incoming = d;
             this.page = 'confirm';
             this.slotMenuSel = 1;
-          } else this.putImported(i, d);
+          } else if(this.checkArmedSlot()){
+            this.putImported(i,d);
+            this.pendingSlot=null;
+          }
         });
         break;
       case 'Стереть':
+        if ((!s && (!expedition || !this.slotHasBytes(i))) || !this.armSlot(i)) break;
+        this.incoming = null;
         this.page = 'confirm';
         this.slotMenuSel = 1;
+        this.game.input.consume();
         break;
       case 'Назад':
         this.page = 'slots';
@@ -485,7 +628,7 @@ export class Title implements Scene {
     switch (this.page) {
       case 'press':
       case 'main':
-        return [36, 1];
+        return [this.page==='main' && phoneUI()?8:36, 1];
       case 'slots':
       case 'slot':
       case 'confirm':
@@ -558,9 +701,19 @@ export class Title implements Scene {
       const sa = Math.max(0, Math.min(1, (this.t - this.introT - 50) / 40)) * this.logoA;
       drawOrnament(ctx, VIEW_W / 2, ly + L.h + 2, sa);
       ctx.globalAlpha = sa;
-      neonText(ctx, 'свет, горы и один курьер', VIEW_W / 2, ly + L.h + 12, '#bffff6', K.teal, 0.3, 'center');
+      if (this.page === 'main' && this.canSwitchEdition()) {
+        const active = worldSwitchWords(expedition, this.game.settings.lang).active;
+        const scale = phoneUI() ? 1.45 : 1.25;
+        const w = textWidth(active, scale) + 18;
+        const y = ly + L.h + 10;
+        if (phoneUI()) ctx.globalAlpha *= Math.max(0, Math.min(1, (17 - this.logoY) / 8));
+        ctx.fillStyle = '#100c21d9';
+        ctx.fillRect(VIEW_W / 2 - w / 2, y - 2, w, Math.ceil(11 * scale) + 4);
+        drawText(ctx, active, VIEW_W / 2, y, { align:'center', scale, color:'#bdffeb' });
+      } else neonText(ctx, 'свет, горы и один курьер', VIEW_W / 2, ly + L.h + 12, '#bffff6', K.teal, 0.3, 'center');
       ctx.globalAlpha = 1;
     }
+
 
     switch (this.page) {
       case 'press': {
@@ -572,9 +725,10 @@ export class Title implements Scene {
         ctx.drawImage(pc, Math.round(VIEW_W / 2 - pc.width / 2), 174);
         ctx.globalAlpha = a * pulse;
         const s = t(anyKey());
-        neonText(ctx, s, VIEW_W / 2, 186, K.sel, '#ff9a5a', 0.25, 'center');
+        if (phoneUI()) drawText(ctx,s,VIEW_W / 2,183,{align:'center',scale:1.6,color:K.sel});
+        else neonText(ctx, s, VIEW_W / 2, 186, K.sel, '#ff9a5a', 0.25, 'center');
         ctx.globalAlpha = a;
-        const hw = textWidth(s) / 2;
+        const hw = textWidth(s,phoneUI()?1.6:1) / 2;
         drawStar(ctx, VIEW_W / 2 - hw - 12, 191);
         drawStar(ctx, VIEW_W / 2 + hw + 12, 191);
         ctx.globalAlpha = 1;
@@ -591,6 +745,9 @@ export class Title implements Scene {
       case 'diff':
         this.renderDiff(ctx);
         break;
+      case 'guidance':
+        drawRouteGuidance(ctx,this.game.input,this.game.settings.lang,this.guidanceSel,routeGuidanceMode(this.pending?.routeGuidance),false,null);
+        break;
       case 'keys':
         this.renderKeys(ctx);
         break;
@@ -599,6 +756,9 @@ export class Title implements Scene {
         break;
       case 'transfer':
         this.transfer!.render(ctx);
+        break;
+      case 'edition':
+        this.renderEdition(ctx);
         break;
       case 'install':
         this.renderInstall(ctx);
@@ -628,7 +788,7 @@ export class Title implements Scene {
     const story = activeStories[activeStories.length - 1];
     const name = story?.title ? `${t('сюжет')}: ${story.title.length > 28 ? story.title.slice(0, 27) + '…' : story.title}` : '';
     const draft = story?.source === 'draft' ? (name ? ` (${t('черновик')})` : t('черновик')) : '';
-    const tag = name || draft ? `${BUILD} · ${name}${draft}` : BUILD;
+    const tag = expedition ? t('4.0 · Экспедиция · отдельные слоты') : name || draft ? `${BUILD} · ${name}${draft}` : BUILD;
     drawText(ctx, tag, 6, VIEW_H - 12, { color: story ? K.dim : K.faint, shadow: null });
     const zn = ZONES[z].name;
     drawText(ctx, zn, VIEW_W - 6, VIEW_H - 12, { align: 'right', color: UI.dim });
@@ -640,13 +800,52 @@ export class Title implements Scene {
   /** Где стоит i-й пункт главного меню. Длинное меню (обновление, установка, бой со стражами) ужимается, чтобы не наехать на строку внизу. */
   mainY(i: number): number {
     const n = this.mainItems().length;
+    if (phoneUI()) {
+      const b = phoneTitleBox(n,i);
+      return b.y+Math.floor((b.h-12)/2);
+    }
     // с «Магнитофоном» пунктов стало больше: ряд не ниже, чем был при том же наборе до него
     const step = n > 11 ? 12 : n > 10 ? 13 : n > 8 ? 14 : 15;
-    return (n > 9 ? 112 : 120) + i * step;
+    return (n > 9 ? 112 : 120) + i * Math.min(step, Math.floor(130 / (n - 1)));
+  }
+  mainPoint(i:number):{x:number;y:number} {
+    if(phoneUI()){const b=phoneTitleBox(this.mainItems().length,i);return {x:b.x+b.w/2,y:b.y+b.h/2};}
+    return {x:VIEW_W/2,y:this.mainY(i)+5};
   }
   /** Главное меню: тёмная колонна под пунктами, пункты проявляются лесенкой. */
   renderMain(ctx: CanvasRenderingContext2D): void {
     const items = this.mainItems();
+    if (phoneUI()) {
+      for(const [i,it] of items.entries()){
+        const {x,y,w,h}=phoneTitleBox(items.length,i), primary=i===0, on=i===this.sel, cx=x+w/2;
+        const switching=it===WORLD_SWITCH_ITEM;
+        const text=this.mainLabel(it), sc=primary?1.65:1.3;
+        // Echo the gold frame and neon lettering of the game, without hiding the city.
+        const bg=ctx.createLinearGradient(x,y,x,y+h);
+        bg.addColorStop(0,primary?'rgba(61,33,34,.91)':'rgba(23,15,35,.78)');
+        bg.addColorStop(1,primary?'rgba(20,12,25,.87)':'rgba(10,6,24,.62)');
+        ctx.fillStyle=bg;
+        ctx.fillRect(x+1,y+2,w-2,h-4);
+        ctx.strokeStyle=on?K.goldL:primary?K.goldD:switching?K.teal:'rgba(129,103,157,.46)';
+        ctx.lineWidth=1;
+        ctx.strokeRect(x+0.5,y+2.5,w-1,h-5);
+        if(primary){
+          drawStar(ctx,x+9,y+h/2);drawStar(ctx,x+w-9,y+h/2);
+        }else if(on){
+          ctx.fillStyle=K.gold;ctx.fillRect(x+2,y+4,2,h-8);
+        }
+        const width=w-(primary?34:10);
+        let lines=wrapText(text,width/sc), scale=sc;
+        if(lines.length>2 || lines.length===2 && h<26){
+          scale=Math.min(sc,width/Math.max(1,textWidth(text)));lines=[text];
+        }else if(lines.length===1)scale=Math.min(sc,width/Math.max(1,textWidth(text)));
+        else scale=Math.min(sc,1.15);
+        const lh=Math.ceil(scale*10), top=y+(h-lines.length*lh)/2;
+        lines.forEach((line,j)=>drawText(ctx,line,cx,top+j*lh,{align:'center',scale,color:on?K.sel:primary?K.goldL:switching?K.teal:K.text}));
+        addTap({x0:x,x1:x+w,y0:y,y1:y+h,ax:0,ay:i,sel:on,preciseY:true});
+      }
+      return;
+    }
     const y0 = this.mainY(0);
     const step = this.mainY(1) - y0;
     const y1 = y0 + (items.length - 1) * step + 10;
@@ -661,8 +860,26 @@ export class Title implements Scene {
     items.forEach((it, i) => {
       const a = Math.max(0, Math.min(1, (this.t - this.menuT - 6 - i * 4) / 16));
       const e = 1 - (1 - a) ** 2;
-      menuItem(ctx, t(it), VIEW_W / 2, y0 + i * step, i === this.sel, { align: 'center', alpha: e, dy: Math.round((1 - e) * 6), color: it === 'Обновить игру' ? K.teal : undefined });
+      menuItem(ctx, this.mainLabel(it), VIEW_W / 2, y0 + i * step, i === this.sel, { align: 'center', alpha: e, dy: Math.round((1 - e) * 6), color: it === 'Обновить игру' || it === WORLD_SWITCH_ITEM ? K.teal : undefined });
     });
+  }
+  private renderEdition(ctx: CanvasRenderingContext2D): void {
+    const words = worldSwitchWords(expedition, this.game.settings.lang);
+    drawPanel(ctx, 70, 58, 340, 156, { style:'glass' });
+    const scale = phoneUI() ? 1.45 : 1.25;
+    drawText(ctx, words.active, 240, 72, {align:'center',scale,color:K.teal});
+    const rows = wrapText(words.note, 300 / scale);
+    rows.forEach((line,i)=>drawText(ctx,line,240,96+i*14*scale,{align:'center',scale,color:K.text}));
+    for(const i of [0,1] as const) {
+      const {x,y,w,h} = worldSwitchRow(i), on = this.editionSel===i;
+      const label = i===0 ? words.action : words.stay;
+      ctx.fillStyle = on ? '#392b3be0' : '#151021d9';
+      ctx.fillRect(x,y,w,h);
+      ctx.strokeStyle = on ? K.goldL : i===0 ? K.teal : K.dim;
+      ctx.strokeRect(x+.5,y+.5,w-1,h-1);
+      drawText(ctx,label,x+w/2,y+(h-11*scale)/2,{align:'center',scale,color:on?K.sel:i===0?K.teal:K.text});
+      addTap({x0:x,x1:x+w,y0:y,y1:y+h,ax:240,ay:y+h/2,sel:on,preciseY:true});
+    }
   }
   /** Как поставить игру значком: телефон-подсказка слева, два шага справа, что это даёт — внизу. */
   renderInstall(ctx: CanvasRenderingContext2D): void {
@@ -845,6 +1062,7 @@ export class Title implements Scene {
   }
   renderDiff(ctx: CanvasRenderingContext2D): void {
     const open = hardcoreUnlocked(this.slots);
+    const mobile = phoneUI();
     drawPanel(ctx, 60, 30, VIEW_W - 120, 214, { title: t('Сложность') });
     DIFFICULTIES.forEach((d, i) => {
       const r = RULES[d];
@@ -858,16 +1076,22 @@ export class Title implements Scene {
       ctx.fillRect(78, y + 1, 7, 7);
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
       if (!locked) ctx.fillRect(79, y + 2, 2, 1);
-      menuItem(ctx, locked ? `${r.name} — закрыто` : r.name, 96, y, on, { disabled: locked, barW: 300, noStar: true });
+      menuItem(ctx, locked ? `${r.name} — закрыто` : r.name, 96, y, on, { disabled: locked, barW: 300, noStar: true, textScale:mobile?1.4:1 });
+      if (mobile) Object.assign(lastTap()!,{x0:74,x1:VIEW_W-74,y0:y-5,y1:y+36,preciseY:true});
       if (locked) drawIcon(ctx, 'lock', VIEW_W - 86, y + 5);
       const lines = locked ? ['Откроется после первого прохождения игры.'] : r.desc;
-      lines.forEach((l, k) => drawText(ctx, l, 96, y + 13 + k * 10, { color: on ? UI.text : UI.dim }));
+      lines.forEach((l, k) => drawText(ctx, l, 96, y + (mobile ? 16 : 13) + k * (mobile ? 12 : 10), { scale:mobile?Math.min(1.25,286/Math.max(1,textWidth(l))):1,color: on ? UI.text : UI.dim }));
     });
     drawDivider(ctx, 90, 218, VIEW_W - 180);
-    drawText(ctx, t('Сложность выбирается один раз — на всё прохождение.'), VIEW_W / 2, 224, { align: 'center', color: UI.teal });
-    drawHints(ctx, this.game.input, [
-      ['confirm', 'начать'],
-      ['back', 'назад'],
+    if(routeGuidanceEnabled()){
+      const mode=routeGuidanceMode(this.pending?.routeGuidance);
+      menuItem(ctx,`${t(ROUTE_GUIDANCE_LABEL)}: ${routeGuidanceName(mode,this.game.settings.lang)}`,96,223,
+        this.diffSel===DIFFICULTIES.length,{barW:300,noStar:true});
+      const tap=lastTap();if(tap){tap.x1=VIEW_W-80;tap.y0=219;tap.y1=239;}
+    }else drawText(ctx, t('Сложность выбирается один раз — на всё прохождение.'), VIEW_W / 2, 224, { align: 'center', color: UI.teal });
+    drawHints(ctx,this.game.input,[
+      ['confirm',routeGuidanceEnabled()&&this.diffSel===DIFFICULTIES.length?'выбрать':'начать'],
+      ['back','назад'],
     ]);
   }
   /** «Как удобнее играть?» — три набора клавиш; все работают сразу, выбор — для подсказок. */
@@ -903,6 +1127,8 @@ export class Title implements Scene {
     ]);
   }
   renderSlots(ctx: CanvasRenderingContext2D): void {
+    const mobile = phoneUI();
+    const sc = mobile ? 1.4 : 1;
     const w = 128;
     const gap = 12;
     const x0 = (VIEW_W - (w * 3 + gap * 2)) / 2;
@@ -928,8 +1154,9 @@ export class Title implements Scene {
       drawPlate(ctx, `${t('Слот')} ${i + 1}`, x + w / 2, y, on ? K.sel : UI.dim);
       if (!s || !zone) {
         drawIcon(ctx, 'lamp', x + w / 2, y + 44, on ? undefined : DIMLAMP);
-        drawText(ctx, t('Пусто'), x + w / 2, y + 58, { align: 'center', color: on ? UI.text : UI.dim });
-        drawText(ctx, 'Новая история', x + w / 2, y + 72, { align: 'center', color: K.faint, shadow: null });
+        const broken = expedition && this.slotHasBytes(i);
+        drawText(ctx, t(broken ? 'Ошибка сохранения' : 'Пусто'), x + w / 2, y + 58, { align: 'center', color: on ? UI.text : UI.dim });
+        if (!broken) drawText(ctx, 'Новая история', x + w / 2, y + 72, { align: 'center', color: K.faint, shadow: null });
         continue;
       }
       // окошко зоны
@@ -943,15 +1170,16 @@ export class Title implements Scene {
       ctx.fillStyle = zone.accent;
       ctx.fillRect(vx - 1, vy + 34, vw + 2, 1);
       ctx.globalAlpha = 1;
-      const lines = wrapText(zone.name, w - 16);
-      lines.slice(0, 2).forEach((l, k) => drawText(ctx, l, x + w / 2, vy + 24 - (lines.length - 1) * 10 + k * 10, { align: 'center', color: on ? '#ffffff' : zone.accent, outline: K.ink }));
+      const lines = wrapText(zone.name, (w - 16) / sc);
+      lines.slice(0, 2).forEach((l, k) => drawText(ctx, l, x + w / 2, vy + (mobile ? 18 : 24) - (Math.min(lines.length,2) - 1) * (mobile ? 13 : 10) + k * (mobile ? 13 : 10), { scale: sc, align: 'center', color: on ? '#ffffff' : zone.accent, outline: K.ink }));
       // время и процент
       const ry = y + 50;
       drawIcon(ctx, 'time', x + 14, ry + 5);
-      drawText(ctx, formatTime(s.time), x + 22, ry, { color: UI.text });
-      const pc = completion(s);
-      drawText(ctx, `${pc}%`, x + w - 10, ry, { align: 'right', color: UI.sel });
-      drawBar(ctx, x + 10, ry + 13, w - 20, pc / 100, zone.accent, 2);
+      drawText(ctx, formatTime(s.time), x + 22, ry, { scale: sc, color: UI.text });
+      const route = expedition ? cityRoute(s) : null;
+      const pc = route ? route.step / route.total * 100 : completion(s,expedition&&!atlas);
+      drawText(ctx, route ? `${route.step}/${route.total}` : `${pc}%`, x + w - 10, ry, { scale: sc, align: 'right', color: UI.sel });
+      drawBar(ctx, x + 10, ry + (mobile ? 17 : 13), w - 20, pc / 100, zone.accent, 2);
       // сердца и способности
       const hy = y + 72;
       for (let k = 0; k < Math.min(s.maxHp, 14); k++) heart(ctx, x + 10 + k * 7, hy);
@@ -964,23 +1192,25 @@ export class Title implements Scene {
       }
       // сложность, прохождение, NG+
       drawDivider(ctx, x + 8, y + 94, w - 16, false);
-      drawText(ctx, RULES[s.difficulty].name, x + w / 2, y + 100, { align: 'center', color: RULES[s.difficulty].color });
+      drawText(ctx, RULES[s.difficulty].name, x + w / 2, y + 100, { scale: sc, align: 'center', color: RULES[s.difficulty].color });
       if (s.flags.cleared) drawIcon(ctx, 'star', x + 14, y + 105);
       if (s.ngPlus > 0) drawText(ctx, `+${s.ngPlus}`, x + w - 10, y + 100, { align: 'right', color: UI.teal });
     }
     if (this.page === 'slot') {
       const items = this.slotItems();
-      const bx = x0 + this.slotSel * (w + gap) + 14;
-      const bw = w - 28;
+      if (this.phoneSlotActions()) {
+        this.renderPhoneSlotActions(ctx, items);
+        return;
+      }
+      const bw = Math.max(w - 28, ...items.map(it => textWidth(this.slotItemLabel(it)) + 30));
+      const bx = Math.max(8, Math.min(VIEW_W - bw - 8, x0 + this.slotSel * (w + gap) + (w - bw) / 2));
       const bh = 12 + items.length * 13;
       // длинное меню слота (NG+, экспорт…) встаёт поверх низа карточки, но не уходит за экран
       const by = Math.min(190, VIEW_H - 10 - bh);
       drawPanel(ctx, bx, by, bw, bh);
-      items.forEach((it, i) => menuItem(ctx, t(it), bx + 20, by + 6 + i * 13, i === this.slotMenuSel, { color: it === 'Стереть' ? '#ff7aa0' : undefined, barW: bw - 8 }));
+      items.forEach((it, i) => menuItem(ctx, this.slotItemLabel(it), bx + 20, by + 6 + i * 13, i === this.slotMenuSel, { color: it === 'Стереть' ? '#ff7aa0' : undefined, barW: bw - 8 }));
     } else if (this.page === 'confirm') {
-      drawPanel(ctx, VIEW_W / 2 - 80, 196, 160, 40, { title: t(this.incoming ? 'Заменить слот?' : 'Точно стереть?') });
-      menuItem(ctx, t('Да'), VIEW_W / 2 - 34, 214, this.slotMenuSel === 0, { align: 'center', color: '#ff7aa0' });
-      menuItem(ctx, t('Нет'), VIEW_W / 2 + 34, 214, this.slotMenuSel === 1, { align: 'center' });
+      this.renderSlotConfirmation(ctx);
     } else {
       if (this.game.input.device !== 'touch') {
         const hc = menuColumn(26);
@@ -991,6 +1221,46 @@ export class Title implements Scene {
         ['back', 'назад'],
       ], 198);
     }
+  }
+  private phoneSlotActions(): boolean {
+    return expedition && (this.game.input.device === 'touch' || matchMedia('(pointer: coarse)').matches);
+  }
+  private renderPhoneSlotActions(ctx: CanvasRenderingContext2D, items: readonly string[]): void {
+    const cx = VIEW_W / 2;
+    const h = 46;
+    const step = h + 7;
+    const y = Math.max(36, Math.round((VIEW_H - items.length * step) / 2));
+    ctx.fillStyle = 'rgba(7,4,13,0.74)';
+    fillFrame(ctx);
+    drawPlate(ctx, t('Слот') + ' ' + String(this.slotSel + 1), cx, y - 14, K.sel);
+    items.forEach((item, i) => this.renderSlotButton(ctx,
+      this.slotItemLabel(item), y + i * step, h, i === this.slotMenuSel, item === 'Стереть' ? '#ff7aa0' : K.teal));
+  }
+  private renderSlotButton(ctx: CanvasRenderingContext2D, label: string, y: number, h: number, selected: boolean, color: string): void {
+    // All choices share a vertical axis. Touch uses the same up/down actions as the keyboard.
+    const cx = VIEW_W / 2, w = 280;
+    drawPanel(ctx, cx - w / 2, y, w, h, { style: 'glass', accent: selected ? K.sel : color });
+    drawText(ctx, label, cx, y + Math.floor(h / 2) - 7, { align: 'center', color: selected ? K.sel : color, scale: 1.6 });
+    addTap({ x0: cx - w / 2, x1: cx + w / 2, y0: y, y1: y + h, ax: cx, ay: y + h / 2, sel: selected, preciseY: true });
+  }
+  private renderSlotConfirmation(ctx: CanvasRenderingContext2D): void {
+    const cx = VIEW_W / 2;
+    const panelW = 344;
+    const title = this.incoming ? 'Заменить сохранение в слоте {n}?'
+      : expedition ? 'Удалить мир в слоте {n}?' : 'Удалить сохранение в слоте {n}?';
+    ctx.fillStyle = 'rgba(7,4,13,0.74)';
+    fillFrame(ctx);
+    drawPanel(ctx, cx - panelW / 2, 38, panelW, 202, { accent: '#ff7aa0' });
+    const heading = t(title).replace('{n}', String(this.slotSel + 1));
+    drawText(ctx, heading, cx, 57, { align: 'center', color: K.sel, scale: Math.min(1.5, (panelW - 32) / textWidth(heading)) });
+    const detail = t(this.incoming ? 'Текущий прогресс будет заменён.' : 'Прогресс в этом слоте не восстановить.');
+    drawText(ctx, detail, cx, 81, { align: 'center', color: K.text, scale: Math.min(1.25, (panelW - 32) / textWidth(detail)) });
+    const labels = [this.incoming ? 'Заменить' : (expedition ? 'Удалить мир' : 'Стереть'), 'Отмена'];
+    // On phones a repeat tap where «Удалить мир» was lands on Cancel, not on Delete.
+    // With two rows either arrow still toggles between the same two logical choices.
+    const order = this.phoneSlotActions() ? [1, 0] : [0, 1];
+    order.forEach((i, row) => this.renderSlotButton(ctx, t(labels[i]!), 106 + row * 65, 50,
+      i === this.slotMenuSel, i === 0 ? '#ff7aa0' : K.teal));
   }
 }
 

@@ -33,6 +33,14 @@
       // Работает даже если основной модуль не удалось скачать/выполнить.
       (function () {
         var status = document.getElementById('game-start');
+        // Carry only an edition name, never a transfer payload or a developer-room URL.
+        var world = new URLSearchParams(location.search).get('world');
+        var oldSite = location.hostname === 'pamirs-shadow.pages.dev' ||
+          (location.hostname === 'grumm7506.github.io' && /^\/pamirs-shadow(?:\/|$)/i.test(location.pathname));
+        if (!world && oldSite && /[#&]perenos=TP1[zj]\./.test(location.hash)) world = 'classic';
+        if (world === 'classic' || world === 'expedition' || world === 'atlas') {
+          status.querySelector('a').href = './repair.html#world=' + world;
+        }
         var timer = setTimeout(function () { status.hidden = false; }, 15000);
         addEventListener('pamir-ready', function () {
           clearTimeout(timer);

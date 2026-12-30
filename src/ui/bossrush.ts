@@ -34,6 +34,8 @@ const BEST_KEY = STORE.rush;
 export function arenaEntry(id: string, minX = FOES.find((f) => f.room === id)?.minX ?? 3): { x: number; y: number } {
   const def = getRoom(id)!;
   const m = parseRoom(def).map;
+  // Start inside the fighting space, clear of the two western shutters.
+  if (id === 'c_boss' && def.w === 5) minX = Math.max(minX, 55);
   for (let x = minX; x < m.w - 2; x++)
     for (let y = 2; y < m.h - 1; y++) {
       const here = m.data[y * m.w + x];

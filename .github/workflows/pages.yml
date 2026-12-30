@@ -3,7 +3,7 @@
 # поэтому игра работает и по адресу https://<user>.github.io/<repo>/.
 name: pages
 
-on:
+'on':
   push:
     branches: [main]
   workflow_dispatch:
@@ -18,27 +18,57 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  bundle:
+    uses: ./.github/workflows/release-bundle.yml
+    permissions: {contents: read}
+  preflight:
+    uses: ./.github/workflows/release-checks.yml
+    permissions: {contents: read}
+  public_cases:
+    name: Public games, saves, editor and other active modes
+    needs: bundle
+    uses: ./.github/workflows/release-cases.yml
+    permissions: {contents: read}
+    with:
+      population: public
+      artifact: ${{ needs.bundle.outputs.artifact }}
+      digest: ${{ needs.bundle.outputs.digest }}
+  archive_diagnostics:
+    name: Historical 169-room snapshot (visible non-blocking diagnostics)
+    needs: [bundle, public_cases]
+    if: ${{ !cancelled() && needs.bundle.result == 'success' }}
+    uses: ./.github/workflows/release-cases.yml
+    permissions: {contents: read}
+    with:
+      population: archive169
+      artifact: ${{ needs.bundle.outputs.artifact }}
+      digest: ${{ needs.bundle.outputs.digest }}
   build:
+    needs: [bundle, preflight, public_cases]
+    if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - name: Require every declared gate to have actually succeeded
+        env:
+          BUNDLE: ${{ needs.bundle.result }}
+          STATIC_AND_WORLDS: ${{ needs.preflight.result }}
+          PUBLIC: ${{ needs.public_cases.result }}
+        run: |
+          test "$BUNDLE" = success
+          test "$STATIC_AND_WORLDS" = success
+          test "$PUBLIC" = success
+      - uses: actions/download-artifact@v4
         with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
-      - run: npm run build
-      # e2e идут в Google Chrome, который уже стоит на раннере (channel: 'chrome')
-      - run: npm run e2e
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-results
-          path: test-results
-          retention-days: 7
+          name: ${{ needs.bundle.outputs.artifact }}
+          path: dist
+      - name: Compare every downloaded file with the build used by all browser shards
+        env:
+          ACTUAL: "${{ hashFiles('dist/**') }}"
+          EXPECTED: ${{ needs.bundle.outputs.digest }}
+        run: |
+          test -n "$EXPECTED"
+          test "$ACTUAL" = "$EXPECTED"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

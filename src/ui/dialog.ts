@@ -1,4 +1,5 @@
 /** Диалоги: окно с портретом, побуквенный вывод, «голос». */
+import { phoneUI } from './phone-menu';
 import { FRAME, UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { fillFrame } from './viewframe';
 import { drawText, textWidth, wrapText } from '../gfx/font';
@@ -16,6 +17,9 @@ import type { Modal } from './modal';
 import { getPortrait, moodOf } from '../gfx/portraits';
 
 export interface Line {
+  silent?: boolean;
+  /** Optional localized plate without changing the speaker used for portrait and layout. */
+  speakerName?: string;
   who: string;
   text: string;
 }
@@ -41,11 +45,12 @@ export class DialogModal implements Modal {
   /** Окно наверху: внизу оно закрыло бы героя и собеседника. Решается один раз на разговор. */
   private top: boolean | null = null;
   lines: string[][] = [];
+  private readonly textScale = phoneUI() ? 1.5 : 1;
   constructor(
     readonly script: Line[],
     readonly onEnd?: (p: Play) => void,
   ) {
-    this.lines = script.map((l) => wrapText(l.text, VIEW_W - 120));
+    this.lines = script.map((l) => wrapText(l.text, (VIEW_W - 120) / this.textScale));
   }
   update(p: Play): void {
     this.t++;
@@ -56,7 +61,7 @@ export class DialogModal implements Modal {
     if (this.shown < total) {
       this.shown += inp.down('jump') || inp.down('attack') ? 2 : 0.7;
       const sp = SPEAKERS[this.script[this.i]!.who];
-      if (Math.floor(this.shown) % 3 === 0 && this.t % 3 === 0)
+      if (!this.script[this.i]!.silent && Math.floor(this.shown) % 3 === 0 && this.t % 3 === 0)
         sound.voice(this.script[this.i]!.who.length * 7 + this.i, sp?.pitch ?? 1);
       if (adv && this.t > 8) this.shown = total;
       return;
@@ -83,10 +88,10 @@ export class DialogModal implements Modal {
     const pl = p.player;
     const other = hero ? null : speakerIn(p, line.who);
     // окно рисуется в опорном кадре 480×270, а камера считает от края видимого: на широком или высоком экране — со сдвигом
-    const camX = p.cam.x + FRAME.ox;
-    const camY = p.cam.y + FRAME.oy;
-    const speakX = other ? other.x + other.w / 2 - camX : pl.x + pl.body.w / 2 - camX;
-    const h = Math.max(60, lines.length * 11 + 24);
+    const speaker = other ? other.x + other.w / 2 : pl.x + pl.body.w / 2;
+    const speakX = (speaker - p.cam.x) * p.cam.zoom - FRAME.ox;
+    const lineH = Math.ceil(11 * this.textScale);
+    const h = Math.max(60, lines.length * lineH + 24);
     const w = VIEW_W - 24;
     const x = 12;
     if (this.top === null) {
@@ -99,7 +104,8 @@ export class DialogModal implements Modal {
         top = Math.min(top, e.y);
         bottom = Math.max(bottom, e.y + e.h);
       }
-      this.top = bottom - camY > VIEW_H - h - 18 && top - camY - 14 > h + 24;
+      this.top = (bottom - p.cam.y) * p.cam.zoom - FRAME.oy > VIEW_H - h - 18 &&
+        (top - p.cam.y) * p.cam.zoom - FRAME.oy - 14 > h + 24;
     }
     const k = Math.min(1, this.age / 10);
     const slide = Math.round((1 - k) * (1 - k) * 8) * (this.top ? -1 : 1);
@@ -150,7 +156,8 @@ export class DialogModal implements Modal {
     const tx0 = portrait && !hero ? px + pw + 10 : x + 14;
     const txR = portrait && hero ? px - 10 : x + w - 14;
     // имя — на ярлычке, приколотом к верхней кромке
-    const nw = textWidth(sp.name) + 14;
+    const speakerName = line.speakerName ?? sp.name;
+    const nw = textWidth(speakerName) + 14;
     const nx = hero && portrait ? txR - nw + 4 : tx0 - 4;
     const ny = y - 6;
     ctx.fillStyle = '#140c22';
@@ -165,14 +172,14 @@ export class DialogModal implements Modal {
     ctx.fillRect(nx + nw - 3, ny + 2, 1, 1);
     ctx.fillRect(nx + 2, ny + 10, 1, 1);
     ctx.fillRect(nx + nw - 3, ny + 10, 1, 1);
-    drawCached(ctx, sp.name, nx + nw / 2, ny + 1, { align: 'center', color: sp.color, shadow: null });
+    drawCached(ctx, speakerName, nx + nw / 2, ny + 1, { align: 'center', color: sp.color, shadow: null });
     // текст печатается по буквам
-    const ty = y + Math.round((h - lines.length * 11) / 2) - 1;
+    const ty = y + Math.round((h - lines.length * lineH) / 2) - 1;
     let left = Math.floor(this.shown);
     for (let k2 = 0; k2 < lines.length && left > 0; k2++) {
       const l = lines[k2]!;
-      if (left >= l.length) drawCached(ctx, l, tx0, ty + k2 * 11, { color: UI.text });
-      else drawText(ctx, l.slice(0, left), tx0, ty + k2 * 11, { color: UI.text });
+      if (left >= l.length && this.textScale === 1) drawCached(ctx, l, tx0, ty + k2 * lineH, { color: UI.text });
+      else drawText(ctx, l.slice(0, left), tx0, ty + k2 * lineH, { color: UI.text, scale: this.textScale });
       left -= l.length + 1;
     }
     const total = lines.join(' ').length;
@@ -223,12 +230,18 @@ const CORNERS: readonly (readonly [number, number])[] = [
 ];
 
 /** Окно новой способности: значок в сияющем медальоне, название, короткая подсказка, кнопка. */
-export function abilityModal(p: Play, a: Ability): Modal {
+export function abilityModal(
+  p: Play, a: Ability,
+  lesson?: { title: string; subtitle: string; keyLabel: string; hint: string; touchKey?: string; tapAdvance?: boolean },
+): Modal {
   const info = ABILITY_INFO[a];
-  const lines = wrapText(info.hint, 260);
+  const title = lesson?.title ?? info.name;
+  const lines = wrapText(lesson?.hint ?? info.hint, 260);
   let t = 0;
   return {
     done: false,
+    tapAdvance: lesson?.tapAdvance,
+    quietHud: lesson?.tapAdvance,
     update(pl: Play): void {
       t++;
       if (t > 40 && (pl.input.pressed('jump') || pl.input.pressed('attack') || pl.input.pressed('confirm'))) {
@@ -273,16 +286,16 @@ export function abilityModal(p: Play, a: Ability): Modal {
       ctx.arc(mx, my, 10.5, 0, Math.PI * 2);
       ctx.stroke();
       drawActionIcon(ctx, info.action, mx, my, color);
-      drawCached(ctx, 'Новая способность', mx, y + 17, { align: 'center', color: UI.dim, shadow: null });
-      drawCached(ctx, info.name, mx, y + 29, { align: 'center', scale: 2, color: UI.sel, outline: '#05020a' });
-      drawRule(ctx, y + 56, Math.round((textWidth(info.name, 2) / 2 + 20) * e), UI.gold, mx);
+      drawCached(ctx, lesson?.subtitle ?? 'Новая способность', mx, y + 17, { align: 'center', color: UI.dim, shadow: null });
+      drawCached(ctx, title, mx, y + 29, { align: 'center', scale: 2, color: UI.sel, outline: '#05020a' });
+      drawRule(ctx, y + 56, Math.round((textWidth(title, 2) / 2 + 20) * e), UI.gold, mx);
       lines.forEach((l, i) => drawCached(ctx, l, mx, y + 63 + i * 11, { align: 'center' }));
       // кнопка: на клавиатуре — клавиша, на таче — диск со значком
       const ky = y + h - 22;
       const touch = pl.input.device === 'touch';
       const key = actionLabel(pl.input, info.action as never);
       const cap = touch ? 13 : Math.max(11, textWidth(key) + 6);
-      const label = 'Кнопка';
+      const label = lesson?.keyLabel ?? 'Кнопка';
       const total = textWidth(label) + 6 + cap;
       const kx = Math.round(mx - total / 2);
       drawCached(ctx, label, kx, ky + 1, { color: UI.teal, shadow: null });
@@ -296,7 +309,7 @@ export function abilityModal(p: Play, a: Ability): Modal {
         ctx.beginPath();
         ctx.arc(cx + 6.5, ky + 6, 7, 0, Math.PI * 2);
         ctx.stroke();
-        drawCached(ctx, key, cx + cap + 4, ky + 1, { color, shadow: null });
+        drawCached(ctx, lesson?.touchKey ?? key, cx + cap + 4, ky + 1, { color, shadow: null });
         ctx.save();
         ctx.translate(cx + 6.5, ky + 6);
         ctx.scale(0.75, 0.75);

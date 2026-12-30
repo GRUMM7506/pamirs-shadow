@@ -1,0 +1,511 @@
+// Frozen production Classic95 quest catalogue; registering shared counters twice would change other worlds.
+/**
+ * Поручения: побочные задания. Только данные и чтение состояния из сохранения.
+ * Состояние живёт во флагах: `q:<id>` (1 — взято, 2 — выполнено), `qi:<предмет>` (найдено/на руках),
+ * `qk:hunt` (счётчик охоты), `qt:bread` (кадр, к которому лепёшки остынут).
+ */
+import { FRESCO_IDS, LAMB_IDS, lambCount, SONG, songCount, type Gift, type Talk } from './lore';
+import { test } from '../story/cond';
+import type { SaveData } from './save';
+
+const flag = (s: SaveData, k: string): number => s.flags[k] ?? 0;
+const read = (s: SaveData, id: string): boolean => !!s.flags['talk:' + id];
+const item = (s: SaveData, id: string): boolean => !!s.flags['qi:' + id];
+const finished = (s: SaveData, id: string): boolean => flag(s, 'q:' + id) === 2;
+
+// ─────────── Письма Рафика ───────────
+/** Восемь писем из порванной сумки: кому, от кого и где лежит (комната — для подсказки в журнале). */
+export const LETTERS: { to: string; who: string; from: string }[] = [
+  { to: 'kampir', who: 'Бибигул, Искандеркуль', from: 'открытка из Варзоба' },
+  { to: 'bobo', who: 'Бобо Сафару, чайхана «Сомон»', from: 'из водоканала' },
+  { to: 'baliqchi', who: 'рыбаку Ҳамиду', from: 'от тёти с озера' },
+  { to: 'sogdian', who: 'Нанай-вандаку, согдийский рынок', from: 'очень старое' },
+  { to: 'bolo', who: 'картографу Зухре', from: 'из Географического общества' },
+  { to: 'spelunker', who: 'спелеологу Вадиму', from: 'от мамы' },
+  { to: 'alpinist', who: 'альпинистке Мадине', from: 'из федерации' },
+  { to: 'astronom', who: 'астроному Фарходу', from: 'из академии' },
+];
+export const letterItem = (to: string): string => 'let_' + to;
+export function lettersFound(s: SaveData): number {
+  return LETTERS.filter((l) => item(s, letterItem(l.to))).length;
+}
+export function lettersDelivered(s: SaveData): number {
+  return LETTERS.filter((l) => read(s, 'q_let_' + l.to)).length;
+}
+
+// ─────────── Горячие лепёшки ───────────
+/** Сколько кадров лепёшка остаётся горячей: две с половиной минуты. */
+export const BREAD_FRAMES = 150 * 60;
+/** Сколько кадров осталось нести (0 — не несёт или остыли). */
+export function breadLeft(s: SaveData): number {
+  return Math.max(0, flag(s, 'qt:bread') - s.time);
+}
+
+// ─────────── Охота егеря ───────────
+export const HUNT_GOAL = 12;
+export const huntCount = (s: SaveData): number => Math.min(HUNT_GOAL, flag(s, 'qk:hunt'));
+
+// ─────────── Флажки Мадины ───────────
+export const FLAG_SPOTS: { id: string; where: string }[] = [
+  { id: 'antenna', where: 'карниз телебашни' },
+  { id: 'eagle', where: 'Орлиное гнездо' },
+  { id: 'wall', where: 'стена Хисора' },
+];
+export const flagsPlanted = (s: SaveData): number => FLAG_SPOTS.filter((f) => item(s, 'flag_' + f.id)).length;
+
+// ─────────── Край света ───────────
+/** Тайник на восточном краю Памира: его и ищет картограф. */
+export const EDGE_KEY = 'secret:p_wind:24,6';
+export const edgeFound = (s: SaveData): boolean => s.collected.includes(EDGE_KEY);
+
+// ─────────── Из рук в руки ───────────
+const CHAIN_STEPS = ['q_chain_1', 'q_chain_2', 'q_chain_3'];
+const chainStep = (s: SaveData): number => CHAIN_STEPS.filter((t) => read(s, t)).length;
+
+export interface QuestDef {
+  id: string;
+  name: string;
+  /** Кто просил (id из NPCS). */
+  giver: string;
+  /** Герой о поручении знает. */
+  known: (s: SaveData) => boolean;
+  done: (s: SaveData) => boolean;
+  /** Сколько сделано и сколько надо. */
+  progress?: (s: SaveData) => [number, number];
+  /** Что делать сейчас — строка для журнала. */
+  hint: (s: SaveData) => string;
+  /** Чем кончилось — строка для журнала. */
+  after: string;
+  reward: string;
+}
+
+export const QUESTS: QuestDef[] = [
+  {
+    id: 'letters',
+    name: 'Сумка Рафика',
+    giver: 'rafik',
+    known: (s) => flag(s, 'q:letters') > 0 || lettersFound(s) > 0,
+    done: (s) => finished(s, 'letters'),
+    progress: (s) => [lettersDelivered(s), LETTERS.length],
+    hint: (s) => {
+      const found = lettersFound(s);
+      const onHand = LETTERS.filter((l) => item(s, letterItem(l.to)) && !read(s, 'q_let_' + l.to));
+      if (onHand.length) return `Письма на руках: ${onHand.map((l) => l.who.split(',')[0]).join('; ')}. Отнеси адресатам.`;
+      if (found >= LETTERS.length) return 'Все письма розданы. Рафик ждёт отчёта.';
+      return `Найдено писем: ${found} из ${LETTERS.length}. Остальные — за стенами, где пусто звучит.`;
+    },
+    after: 'Восемь писем дошли. Рафик поделился премией — той половиной, что не потерял.',
+    reward: '+1 сердце',
+  },
+  {
+    id: 'bread',
+    name: 'Пока горячие',
+    giver: 'kampir',
+    known: (s) => flag(s, 'q:bread') > 0,
+    done: (s) => finished(s, 'bread'),
+    hint: (s) => (breadLeft(s) > 0 ? 'Лепёшки горячие! Бегом на согдийский рынок, к Нанай-вандаку.' : 'Лепёшки остыли. Бибигул в деревне испечёт ещё — и снова бегом в руины.'),
+    after: 'Купец, который тысячу лет шёл домой к ужину, наконец понюхал горячее.',
+    reward: '120 монет',
+  },
+  {
+    id: 'float',
+    name: 'Счастливый поплавок',
+    giver: 'baliqchi',
+    known: (s) => flag(s, 'q:float') > 0 || item(s, 'float'),
+    done: (s) => finished(s, 'float'),
+    hint: (s) => (item(s, 'float') ? 'Поплавок у тебя. Отнеси рыбаку Ҳамиду.' : 'Щука утащила поплавок в Камыши на Искандеркуле. Ищи на дне, под корягой.'),
+    after: 'Дедов поплавок вернулся к Ҳамиду. Сом в его рассказах подрос ещё на пуд.',
+    reward: 'осколок сердца',
+  },
+  {
+    id: 'hunt',
+    name: 'Тихий водопой',
+    giver: 'safar',
+    known: (s) => flag(s, 'q:hunt') > 0,
+    done: (s) => finished(s, 'hunt'),
+    progress: (s) => [huntCount(s), HUNT_GOAL],
+    hint: (s) => (huntCount(s) >= HUNT_GOAL ? 'Дюжина теней прогнана. Егерь Назар ждёт на кордоне.' : 'Прогони дюжину теней в Тигровой балке: олени боятся идти к воде.'),
+    after: 'Олени вернулись на водопой: семь голов и один телёнок. Егерь записал.',
+    reward: 'осколок сердца и 40 монет',
+  },
+  {
+    id: 'flags',
+    name: 'Три флажка',
+    giver: 'alpinist',
+    known: (s) => flag(s, 'q:flags') > 0,
+    done: (s) => finished(s, 'flags'),
+    progress: (s) => [flagsPlanted(s), FLAG_SPOTS.length],
+    hint: (s) => {
+      const left = FLAG_SPOTS.filter((f) => !item(s, 'flag_' + f.id)).map((f) => f.where);
+      return left.length ? `Поставь флажки у каменных туров: ${left.join(', ')}.` : 'Все флажки стоят. Мадина видела в бинокль — загляни к ней.';
+    },
+    after: 'Три флажка на трёх высотах. Горы с флажком — уже знакомые горы.',
+    reward: 'сосуд света',
+  },
+  {
+    id: 'chain',
+    name: 'Из рук в руки',
+    giver: 'bobo',
+    known: (s) => flag(s, 'q:chain') > 0,
+    done: (s) => finished(s, 'chain'),
+    progress: (s) => [finished(s, 'chain') ? 4 : chainStep(s), 4],
+    hint: (s) => ['Термос чая — спелеологу Вадиму, в пещеры.', 'Кристалл — астроному Фарходу, в обсерваторию на Памире.', 'Звёздную карту — картографу Зухре.', 'Тропу до ворот — Бобо Сафару.'][chainStep(s)]!,
+    after: 'Термос ушёл чаем, а вернулся картой. Сафар намёк понял.',
+    reward: 'сосуд света',
+  },
+  {
+    id: 'edge',
+    name: 'Край света',
+    giver: 'bolo',
+    known: (s) => flag(s, 'q:edge') > 0 || edgeFound(s),
+    done: (s) => finished(s, 'edge'),
+    hint: (s) => (edgeFound(s) ? 'Край света найден. Расскажи Зухре.' : 'Горы кончаются на востоке, за Ветреным уступом Памира. Если край есть — он там, за стеной.'),
+    after: 'Край света нанесён на карту. Географическое общество получило ответ: «Найден. Дует».',
+    reward: '100 монет',
+  },
+  // ─── старые дела, которые тоже просили ───
+  {
+    id: 'parcel',
+    name: 'Посылка Рафика',
+    giver: 'rafik',
+    known: (s) => read(s, 'r1') || read(s, 'r5'),
+    done: (s) => read(s, 'r5'),
+    hint: () => 'Рафик потерял посылку, которую сорок лет никто не мог вручить. Заглядывай к нему у чайхан.',
+    after: 'Посылка нашлась в его же рюкзаке. Адресат — выше. Нести тебе.',
+    reward: '80 монет',
+  },
+  {
+    id: 'song',
+    name: 'Забытая песня',
+    giver: 'chashma',
+    known: (s) => songCount(s) > 0,
+    done: (s) => !!s.flags['song:all'],
+    progress: (s) => [songCount(s), SONG.length],
+    hint: () => 'Семь строк у семи людей по дороге. Не выпрашивай: посиди с человеком — сам отдаст.',
+    after: 'Песню мастера ламп споют у ворот Хисора.',
+    reward: '+1 сердце, подмога в бою',
+  },
+  {
+    id: 'frescoes',
+    name: 'Девять звёзд',
+    giver: 'astronom',
+    known: (s) => read(s, 'b2') || read(s, 'o1') || s.frescoes.length > 0,
+    done: (s) => read(s, 'o2'),
+    progress: (s) => [Math.min(s.frescoes.length, FRESCO_IDS.length), FRESCO_IDS.length],
+    hint: (s) => (s.frescoes.length >= FRESCO_IDS.length ? 'Все фрески прочитаны. Расскажи астроному Фарходу.' : 'Девять росписей в горах — одна история, только порезана. Найди все девять.'),
+    after: 'Небо сошлось. В Хисор ты придёшь не чужим.',
+    reward: '100 монет, иной финал',
+  },
+  {
+    id: 'lambs',
+    name: 'Ягнята Ашта',
+    giver: 'umed',
+    known: (s) => read(s, 'u1') || lambCount(s) > 0,
+    done: (s) => !!s.flags['lambs:reward'],
+    progress: (s) => [lambCount(s), LAMB_IDS.length],
+    hint: (s) => (lambCount(s) >= LAMB_IDS.length ? 'Вся отара дома. Загляни в кош к Умеду.' : 'Пять ягнят разбежались по Ашту. Найдёшь — просто тронь.'),
+    after: 'Все пятеро в загоне. Даже Кудряш.',
+    reward: '+1 сердце',
+  },
+];
+
+/** Идентификаторы архивной выкладки оставлены для совместимости редактора. */
+export const YARD_ADDRESS_FLAG = 'q:yard_address';
+export const YARD_ADDRESS_REWARD = 20;
+
+export type QuestState = 'unknown' | 'active' | 'done';
+export function questState(s: SaveData, q: QuestDef): QuestState {
+  if (q.done(s)) return 'done';
+  return q.known(s) ? 'active' : 'unknown';
+}
+/** Выполнено и всего. */
+export function questsDone(s: SaveData): [number, number] {
+  return [QUESTS.filter((q) => q.done(s)).length, QUESTS.length];
+}
+
+export const questById = (id: string): QuestDef | undefined => QUESTS.find((q) => q.id === id);
+
+// ─────────── Реплики поручений ───────────
+export interface QuestTalk {
+  id: string;
+  /** Условие на языке `story/cond.ts`. */
+  when: string;
+  lines: Talk;
+  gift?: Gift;
+  /** Можно услышать снова (Бибигул печёт новую партию). */
+  repeat?: boolean;
+}
+
+const letterTalk = (to: string, lines: Talk): QuestTalk => ({
+  id: 'q_let_' + to,
+  when: 'item:let_' + to,
+  lines,
+  gift: { coins: 25 },
+});
+
+export const QUEST_TALKS: Record<string, QuestTalk[]> = {
+  rafik: [
+    {
+      id: 'q_letters_done',
+      when: 'letters >= 8 & !quest:letters=done',
+      lines: [
+        ['rafik', 'Все восемь? Вручены?! Ты за неделю сделал мою годовую норму. И норму моего сменщика.'],
+        ['rafik', 'Диспетчер прислал премию. Мне. Сказал: «Растёшь». Я не стал его расстраивать.'],
+        ['hero', 'Ты отдаёшь мне свою премию?'],
+        ['rafik', 'Половину. Вторую я уже потерял.'],
+      ],
+      gift: { heart: true, done: 'letters' },
+    },
+    {
+      id: 'q_letters',
+      when: 'talk:r1 & !quest:letters=done',
+      lines: [
+        ['rafik', 'Раз уж мы коллеги. Посылку я потерял одну. А писем — восемь.'],
+        ['rafik', 'Сумка лопнула где-то между базаром и небом. А письмо — оно как кошка: забьётся в щель и молчит. Где стена отзывается пустотой, там и смотри.'],
+        ['hero', 'А адресаты?'],
+        ['rafik', 'На конвертах. Найдёшь — вручи сам. Чаевые твои, позор мой. Всё по-честному.'],
+      ],
+      gift: { quest: 'letters' },
+    },
+  ],
+  kampir: [
+    letterTalk('kampir', [
+      ['hero', 'Вам открытка. Из Варзоба.'],
+      ['kampir', '«Тётя, я занят. То есть приеду. Ҳамид». Сорок лет одно и то же! Только почерк меняется.'],
+      ['kampir', 'В этот раз «приеду» с нажимом. Видишь, бумагу продавил? Значит, собирается. Держи за труды.'],
+    ]),
+    {
+      id: 'q_bread',
+      when: 'talk:k2 & quest:bread=none',
+      lines: [
+        ['kampir', 'Курьер, говоришь? Тогда вот тебе работа по специальности.'],
+        ['kampir', 'В руинах, на старом рынке, сидит Нанай-вандак. Купец. Тысячу лет не ел горячего. Ты бы видел, как он смотрел на мой узелок.'],
+        ['hero', 'Он же тень. Тени не едят.'],
+        ['kampir', 'Зато нюхают. А пахнет лепёшка, пока горячая. Беги! Через воду пойдёшь — узелок над головой.'],
+      ],
+      gift: { quest: 'bread', timer: 'bread' },
+    },
+    {
+      id: 'q_bread_again',
+      repeat: true,
+      when: 'quest:bread=active & !bread',
+      lines: [['kampir', 'Остыли? Так и знала: заболтался с кем-нибудь. Держи свежие. И бегом, бегом!']],
+      gift: { timer: 'bread' },
+    },
+  ],
+  sogdian: [
+    {
+      id: 'q_bread_done',
+      when: 'quest:bread=active & bread',
+      lines: [
+        ['hero', 'Доставка. Лепёшки от Бибигул. Горячие.'],
+        ['sogdian', 'Горячие… Дай подержу. Тысячу лет руки мёрзли.'],
+        ['sogdian', 'Съесть не могу. Понюхал — и будто домой к ужину успел. Вот плата. Монеты старые, но золото не черствеет.'],
+      ],
+      gift: { coins: 120, done: 'bread' },
+    },
+    letterTalk('sogdian', [
+      ['hero', 'Вам письмо. Ему, кажется, тысяча лет.'],
+      ['sogdian', '«Долг за шёлк верну в четверг. Вахшувар». Тысячу лет жду этот четверг!'],
+      ['sogdian', 'Но дошло же. Почта у вас медленная, зато упрямая. Мастер бы оценил: сам такой.'],
+    ]),
+  ],
+  baliqchi: [
+    {
+      id: 'q_float_done',
+      when: 'item:float & !quest:float=done',
+      lines: [
+        ['hero', 'Этот?'],
+        ['baliqchi', 'Он! Красный, с зазубриной. Дед им сома на сорок кило взял. Или на четыре. Сом растёт с каждым рассказом, я за ним не поспеваю.'],
+        ['baliqchi', 'Держи. Выловил когда-то: половинка сердца. Вторую сам ищи — я и первую-то не искал.'],
+      ],
+      gift: { shard: true, done: 'float' },
+    },
+    letterTalk('baliqchi', [
+      ['hero', 'Письмо. С озера.'],
+      ['baliqchi', '«Пирс сам себя не починит. Лепёшки стынут». И подпись: «Тётя». Будто я по слову «стынут» не узнаю.'],
+      ['baliqchi', 'Отвечать не буду. Рыба не ждёт… Ладно. Буду. В четверг.'],
+    ]),
+    {
+      id: 'q_float',
+      when: 'talk:f1 & quest:float=none & !item:float',
+      lines: [
+        ['baliqchi', 'Беда. Щука утащила поплавок. Счастливый. Дедов.'],
+        ['baliqchi', 'Щуки тут озёрные: нагуляется — и домой, в Камыши на Искандеркуле. На дно, под корягу. У них там, считай, сервант.'],
+        ['baliqchi', 'Сам бы сплавал, да рыбак должен быть сухой. Это примета. Я её сам придумал, но держусь.'],
+      ],
+      gift: { quest: 'float' },
+    },
+  ],
+  safar: [
+    {
+      id: 'q_hunt_done',
+      when: 'quest:hunt=active & hunt >= 12',
+      lines: [
+        ['safar', 'Двенадцать. Сходится. На рассвете пришли олени: семь голов и телёнок. Телёнка я раньше не видел.'],
+        ['safar', 'Запишу: «Курьер. Одна особь. Полезен». Выше в журнале только «не обнаружен». Держи, это с кордона.'],
+      ],
+      gift: { shard: true, coins: 40, done: 'hunt' },
+    },
+    {
+      id: 'q_hunt',
+      when: 'talk:sf1 & quest:hunt=none',
+      lines: [
+        ['safar', 'Олени третью ночь не идут к воде. Тени распугали. Запись есть, мер не принято.'],
+        ['safar', 'Мне стрелять нельзя: заповедник. Тебе тоже. Но у тебя лампа, а про лампу в правилах ничего.'],
+        ['safar', 'Прогони дюжину — здесь, в балке. Я посчитаю. Я всё считаю: больше некому.'],
+      ],
+      gift: { quest: 'hunt' },
+    },
+  ],
+  alpinist: [
+    {
+      id: 'q_flags_done',
+      when: 'quest:flags=active & flags >= 3',
+      lines: [
+        ['alpinist', 'Все три? Вижу, вижу — стоят! Башня, гнездо, стена.'],
+        ['alpinist', 'Теперь это не просто горы. Это знакомые. С ними можно на «ты».'],
+        ['alpinist', 'Держи — сосуд из-под ледниковой воды. Свету в нём просторно, я проверяла фонариком.'],
+      ],
+      gift: { vessel: true, done: 'flags' },
+    },
+    letterTalk('alpinist', [
+      ['hero', 'Письмо из федерации альпинизма.'],
+      ['alpinist', '«Ваше восхождение одобрено. Срок действия — прошлый год».'],
+      ['alpinist', 'Гора ждала дольше. Подождёт и федерация. Но спасибо: буду знать, что мне уже было можно.'],
+    ]),
+    {
+      id: 'q_flags',
+      when: '(talk:a2 | talk:a3) & quest:flags=none',
+      lines: [
+        ['alpinist', 'Я ставлю флажки там, куда долезла. Не для славы: гора с флажком — уже знакомая гора.'],
+        ['alpinist', 'Три места остались без меня: карниз телебашни, Орлиное гнездо над Варзобом и стена Хисора. Там сложены каменные туры — мимо не пройдёшь.'],
+        ['alpinist', 'Держи три флажка. Поставишь — я увижу. У меня бинокль и много свободного времени между погодой.'],
+      ],
+      gift: { quest: 'flags' },
+    },
+  ],
+  bobo: [
+    {
+      id: 'q_chain_done',
+      when: 'item:path & !quest:chain=done',
+      lines: [
+        ['hero', 'От Зухры. Тропа от чайханы до ворот Хисора.'],
+        ['bobo', 'Короче, чем я помнил… Страх рисует дороги с запасом.'],
+        ['bobo', 'Термос ушёл чаем, а вернулся картой. Намёк я понял, не слепой. А это тебе — за ноги.'],
+      ],
+      gift: { vessel: true, done: 'chain' },
+    },
+    letterTalk('bobo', [
+      ['hero', 'Вам письмо. Из водоканала.'],
+      ['bobo', '«Счёт за воду на самовар. За сорок лет. Просим погасить до четверга». Хм.'],
+      ['bobo', 'Передай им: чай был общий. Пусть делят на весь город.'],
+    ]),
+    {
+      id: 'q_chain',
+      when: 'bosses >= 1 & talk:b1 & quest:chain=none',
+      lines: [
+        ['bobo', 'Есть в пещерах один, Вадим. Третью неделю под землёй. Без чая человек дичает, я видел.'],
+        ['bobo', 'Вот термос. Отнеси. А что он даст взамен — неси дальше, не мне.'],
+        ['bobo', 'В горах вещи ходят из рук в руки. Обратно всегда приходит что-то другое. Иногда — то, что нужно.'],
+      ],
+      gift: { quest: 'chain', give: 'thermos' },
+    },
+  ],
+  spelunker: [
+    {
+      id: 'q_chain_1',
+      when: 'item:thermos',
+      lines: [
+        ['hero', 'Чай. От Бобо Сафара.'],
+        ['spelunker', 'Горячий!.. Я уже забыл, что вода бывает не со стен.'],
+        ['spelunker', 'Взамен — кристалл. Чистый, как совесть первокурсника. Отнеси Фарходу в обсерваторию: он линзу просил, а я всё «потом».'],
+      ],
+      gift: { give: 'crystal' },
+    },
+    letterTalk('spelunker', [
+      ['hero', 'Вадим, вам письмо. От мамы.'],
+      ['spelunker', '«Вадик, в пещере сыро. Ты надел шапку?»'],
+      ['spelunker', 'Не надел. Не говори ей. Три недели под землёй, тьма, обвалы — а страшно всё равно маму.'],
+    ]),
+  ],
+  astronom: [
+    {
+      id: 'q_chain_2',
+      when: 'item:crystal',
+      lines: [
+        ['hero', 'Кристалл от Вадима. Вместо линзы.'],
+        ['astronom', 'Сквозь него звёзд вдвое больше! Или у меня двоится. Неважно: с двойными веселее.'],
+        ['astronom', 'Взамен — карта неба. Отнеси Зухре. Десять лет рисует землю, головы не поднимает. Пусть хоть раз глянет, что у неё над полями.'],
+      ],
+      gift: { give: 'starmap' },
+    },
+    letterTalk('astronom', [
+      ['hero', 'Вам из академии.'],
+      ['astronom', '«В анкете, в графе о близких, у вас прочерк. Просим уточнить до четверга».'],
+      ['astronom', 'Сорок лет прочерк. А теперь, пожалуй, уточню. Тебя как записать, курьер?'],
+    ]),
+  ],
+  bolo: [
+    {
+      id: 'q_chain_3',
+      when: 'item:starmap',
+      lines: [
+        ['hero', 'Карта неба. От Фархода.'],
+        ['bolo', 'Небо?! Десять лет думала, что сверху у карты просто поля…'],
+        ['bolo', 'Тогда и от меня — по цепочке. Отнеси Бобо Сафару: тропа от чайханы до ворот Хисора. Он её сорок лет помнит втрое длиннее, чем она есть.'],
+      ],
+      gift: { give: 'path' },
+    },
+    {
+      id: 'q_edge_done',
+      when: 'talk:z1 & edge & !quest:edge=done',
+      lines: [
+        ['hero', 'Нашёл край света. Там табличка.'],
+        ['bolo', 'Табличка?! Значит, кто-то дошёл раньше. И даже раньше общества!'],
+        ['bolo', 'Отмечаю. И пишу им: «Край найден. Дует». Держи гонорар первооткрывателя. Второго, но всё равно.'],
+      ],
+      gift: { coins: 100, done: 'edge' },
+    },
+    letterTalk('bolo', [
+      ['hero', 'Вам письмо из Географического общества.'],
+      ['bolo', '«Карта принята. Просим указать, где край света». Опять!'],
+      ['bolo', 'Десять лет отвечаю: «уточняется». Найдёшь край — мне первой, ладно? Не им.'],
+    ]),
+    {
+      id: 'q_edge',
+      when: 'talk:z1 & quest:edge=none & !edge',
+      lines: [
+        ['bolo', 'Географическое общество десять лет спрашивает, где край света. Вежливо. С печатью.'],
+        ['bolo', 'Горы кончаются на востоке, за Ветреным уступом Памира. Дальше у меня белый лист. Я туда даже карандашом боюсь.'],
+        ['bolo', 'Сходи, а? Если край есть — он там. Только за поля карты не свались.'],
+      ],
+      gift: { quest: 'edge' },
+    },
+  ],
+};
+
+/** Реплика поручения, которую этот человек готов сказать сейчас. */
+export function questTalk(s: SaveData, npc: string): QuestTalk | undefined {
+  return QUEST_TALKS[npc]?.find((t) => test(t.when, s) && (t.repeat || !s.flags['talk:' + t.id]));
+}
+
+/** Та часть подарка, что меняет только флаги поручений (звук и надписи — в applyGift). */
+export function applyQuestGift(s: SaveData, g: Gift): void {
+  if (g.give) s.flags['qi:' + g.give] = 1;
+  if (g.timer === 'bread') s.flags['qt:bread'] = s.time + BREAD_FRAMES;
+  if (g.quest && !s.flags['q:' + g.quest]) s.flags['q:' + g.quest] = 1;
+  if (g.done) {
+    s.flags['q:' + g.done] = 2;
+    if (g.done === 'bread') delete s.flags['qt:bread'];
+  }
+}
+
+/** Названия предметов, которые переходят из рук в руки. */
+export const ITEM_NAMES: Record<string, string> = {
+  thermos: 'Термос чая',
+  crystal: 'Кристалл',
+  starmap: 'Звёздная карта',
+  path: 'Тропа до ворот',
+  float: 'Счастливый поплавок',
+};

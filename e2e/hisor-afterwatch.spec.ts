@@ -12,13 +12,13 @@ const endings = {
 for (const ending of ['duty', 'defer', 'dawn'] as const) {
   test('Хисор: игровой эпилог сохраняет исход ' + ending, async ({ page }) => {
     await page.addInitScript((end) => {
-      if (!localStorage.getItem('pamir_shadow_slot_0')) localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+      if (!localStorage.getItem('archive169:pamir_shadow_slot_0')) localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
         version: 3, room: 'h_throne', abilities: ['dash', 'pogo', 'wall', 'swim', 'light', 'double', 'hook'],
         flags: { 'boss:shadow': 1, h_hatch: 1, ['ending:' + end]: 1, cleared: 1 }, bosses: ['shadow'], ending: end, coins: 62,
       }));
-      localStorage.setItem('pamir_shadow_last', '0');
+      localStorage.setItem('archive169:pamir_shadow_last', '0');
     }, ending);
-    await page.goto('/?hd=1');
+    await page.goto('/?world=archive169&hd=1');
     await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
     const story = await page.evaluate(() => {
       const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -87,7 +87,7 @@ for (const ending of ['duty', 'defer', 'dawn'] as const) {
       cloth: 1, view: expect.stringContaining(endings[ending][1]), done: 1, ending, coins: 62,
     });
     const restored = await page.evaluate(() => {
-      const s = JSON.parse(localStorage.getItem('pamir_shadow_slot_0')!);
+      const s = JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0')!);
       return [s.ending, s.flags.h_afterwatch_cloth, s.flags.h_afterwatch_posted, s.flags['ending:' + s.ending]];
     });
     expect(restored).toEqual([ending, 1, 1, 1]);
@@ -95,7 +95,7 @@ for (const ending of ['duty', 'defer', 'dawn'] as const) {
 }
 
 test('До выбора и после старого финала игровой эпилог не подменяет мир', async ({ page }) => {
-  await page.goto('/?room=h_gate&ab=light&hd=1');
+  await page.goto('/?world=archive169&room=h_gate&ab=light&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;

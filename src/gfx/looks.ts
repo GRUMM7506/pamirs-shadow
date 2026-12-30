@@ -57,6 +57,8 @@ export interface Look {
   back?: Back;
   helmet?: 'miner' | 'guard';
   brows?: 'thin' | 'thick' | 'bushy';
+  /** Фартук — часть костюма, а не признак возраста. */
+  apron?: boolean;
   /** Длинные волосы (видны из-под платка/за спиной). */
   hairLong?: boolean;
   earrings?: string;
@@ -80,6 +82,50 @@ export interface Look {
 }
 
 export const LOOKS: Record<string, Look> = {
+  river_end_ferryman:{build:'old',garment:'chapan',stripe:'#a7ab78',sash:'#b46c42',pants:'#4c4d46',boots:'#39312c',prop:'oar',brows:'bushy',wrinkles:2,face:'long',bg:'river',dir:1},
+  // Nasiba is a city driver, not the generic male/chapan fallback.
+  nasiba: {
+    build: 'woman',
+    garment: 'jacket',
+    stripe: '#d8b385',
+    scarf: '#b6c49a',
+    pants: '#343746',
+    boots: '#342b34',
+    prop: 'none',
+    hairLong: true,
+    brows: 'thin',
+    face: 'soft',
+    earrings: '#e6b982',
+    bg: 'city',
+    dir: 1,
+  },
+  // Each story resident needs an explicit costume; never inherit the male fallback.
+  gulchehra: {
+    build: 'oldwoman', garment: 'dress', stripe: '#93a394', sash: '#7f505e',
+    pants: '#49404a', boots: '#453631', prop: 'none', brows: 'thin',
+    wrinkles: 2, face: 'round', bg: 'river', dir: 1,
+  },
+  arzu: {
+    build: 'woman', garment: 'jacket', stripe: '#cfaa72', scarf: '#9d875c',
+    pants: '#3e4b46', boots: '#48392f', prop: 'none', brows: 'thin',
+    face: 'long', bg: 'reeds', dir: 1,
+  },
+  zarrina: {
+    build: 'woman', garment: 'dress', stripe: '#4da795', sash: '#c6a779',
+    pants: '#293544', boots: '#332b38', prop: 'none',
+    brows: 'thin', face: 'soft', bg: 'bazaar', dir: -1,
+  },
+  halim: {
+    build: 'old', garment: 'overalls', stripe: '#c4ab82',
+    pants: '#4d4940', boots: '#41382e', prop: 'none',
+    brows: 'bushy', wrinkles: 2, face: 'square', bg: 'river', dir: 1,
+  },
+  sitora: {
+    build: 'oldwoman', garment: 'coat', stripe: '#b9a0af', sash: '#71627e',
+    pants: '#34374d', boots: '#332f3d', prop: 'none',
+    brows: 'thin', wrinkles: 2, face: 'long', bg: 'lake', dir: -1,
+  },
+  sharif: { build: 'old', garment: 'vest', stripe: '#e7b879', sash: '#95613f', scarf: '#713e3b', prop: 'phone', wrinkles: 2, brows: 'bushy', bg: 'cave', face: 'square' },
   hisor_final_keeper: {
     build: 'guard', garment: 'coat', stripe: '#bf9e78', sash: '#805144', scarf: '#765168',
     pants: '#383044', boots: '#30242b', prop: 'none', stance: 'brace',
@@ -162,6 +208,7 @@ export const LOOKS: Record<string, Look> = {
   kampir: {
     build: 'oldwoman',
     garment: 'dress',
+    apron: true,
     stripe: '#ffd46b',
     pants: '#3a1a3a',
     boots: '#2a1a14',
@@ -265,6 +312,11 @@ export const LOOKS: Record<string, Look> = {
     face: 'round',
     dir: 1,
     idle: 'подбрасывает палку и ловит',
+  },
+  asht_wheel_shearer: {
+    build: 'man', garment: 'vest', stripe: '#c2a17d', sash: '#8c6651',
+    pants: '#4e4940', boots: '#5b4030', prop: 'none', apron: true,
+    brows: 'thick', wrinkles: 1, face: 'square', bg: 'meadow', dir: -1,
   },
   khurshed: {
     build: 'stout',

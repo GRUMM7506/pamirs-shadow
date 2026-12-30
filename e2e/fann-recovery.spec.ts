@@ -5,7 +5,7 @@ import type { Loop } from '../src/engine/loop';
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
 test('Обвал: мокрый карман не засчитывает опору, из него можно выплыть и проверить сухой край', async ({ page }) => {
-  await page.goto('/?room=k_trail_fault&tx=12&ty=14&ab=swim,light&hd=1');
+  await page.goto('/?world=archive169&room=k_trail_fault&tx=12&ty=14&ab=swim,light&hd=1');
   await page.waitForFunction(() => (window as unknown as GameWindow).__dev?.play());
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -68,7 +68,7 @@ test('Обвал: мокрый карман не засчитывает опор
 });
 
 test('Эхо: исчерпанный свет восстанавливается ударом кристалла, неверный ответ оставляет обратный путь', async ({ page }) => {
-  await page.goto('/?room=k_fann_echo&tx=15&ty=14&ab=light,double&hd=1');
+  await page.goto('/?world=archive169&room=k_fann_echo&tx=15&ty=14&ab=light,double&hd=1');
   await page.waitForFunction(() => (window as unknown as GameWindow).__dev?.play());
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;

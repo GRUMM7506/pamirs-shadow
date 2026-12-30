@@ -6,7 +6,7 @@ import { auditTouches, FannTouch, liveFrames, type FannWindow } from './fann-inp
 
 interface GameWindow { __dev: DevApi; __loop: Loop }
 const before = ['serpent', 'dev', 'nahang', 'bronze', 'dark'];
-const peak = '/?room=p_peak&tx=10&ty=14&ab=dash,pogo,wall,swim,light,double,hook&hd=1';
+const peak = '/?world=archive169&room=p_peak&tx=10&ty=14&ab=dash,pogo,wall,swim,light,double,hook&hd=1';
 
 async function continueSlot(page: Page, room: string, bar: boolean, version = 2): Promise<void> {
   await page.addInitScript(({ room, bar, before, version }) => {
@@ -17,10 +17,10 @@ async function continueSlot(page: Page, room: string, bar: boolean, version = 2)
       flags: Object.fromEntries(before.map((b) => ['boss:' + b, 1])),
       bosses: bar ? ['leopard'] : [],
     };
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify(save));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify(save));
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   }, { room, bar, before, version });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => {
     const w = window as unknown as { __game?: { scene?: { page: string; t: number } } };
     return w.__game?.scene?.page === 'press' && w.__game.scene.t > 22;

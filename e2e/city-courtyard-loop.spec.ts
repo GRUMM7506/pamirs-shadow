@@ -12,13 +12,13 @@ interface GameWindow {
 
 test('Дворы под вывесками: старый слот проходит кольцо и сохраняет открытый люк', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'c_roof', abilities: ['dash'], coins: 117,
       visited: ['c_roof', 'c_shrine', 'c_underpass'], flags: { 'boss:serpent': 1 },
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: dev, __game: game, __loop: loop } = window as unknown as GameWindow;
@@ -101,7 +101,7 @@ test('Дворы под вывесками: старый слот проходи
     step('', 8);
     step('down+jump', 1);
     const reverse = enter('', 'c_service_bridge');
-    const stored = JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}') as { flags?: Record<string, number> };
+    const stored = JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0') ?? '{}') as { flags?: Record<string, number> };
     return { original, locked, opened, closedLoop, reverse, stored };
   });
 
@@ -116,7 +116,7 @@ test('Дворы под вывесками: старый слот проходи
 });
 
 test('Ниша ремонтников награждает прыжок с рывком, промах оставляет путь для повтора', async ({ page }) => {
-  await page.goto('/?room=c_service_bridge&ab=dash&hd=1');
+  await page.goto('/?world=archive169&room=c_service_bridge&ab=dash&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: dev, __game: game, __loop: loop } = window as unknown as GameWindow;

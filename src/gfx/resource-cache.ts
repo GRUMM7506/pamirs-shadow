@@ -8,6 +8,7 @@ export const MiB = 1024 * 1024;
 /** Потолки кешей не зависят от количества комнат/зон в мире. */
 export const RENDER_CACHE_BUDGET = {
   rooms: 24 * MiB,
+  cityDesktop: 56 * MiB,
   backgrounds: 24 * MiB,
   atmosphere: 8 * MiB,
   lights: 16 * MiB,

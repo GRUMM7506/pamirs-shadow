@@ -56,7 +56,7 @@ for (const viewport of viewports) {
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
       await auditTouches(page);
-      await page.goto(new URL(`/?room=k_fann_echo&tx=5&ty=11&ab=${abilities}&hd=1&safe=12,6,8,10&assets=procedural&atmos=procedural`, baseURL).href);
+      await page.goto(new URL(`/?world=archive169&room=k_fann_echo&tx=5&ty=11&ab=${abilities}&hd=1&safe=12,6,8,10&assets=procedural&atmos=procedural`, baseURL).href);
       await page.waitForFunction(() => !!(window as unknown as FannWindow).__dev?.play());
       await expect.poll(() => page.evaluate(() => (window as unknown as FannWindow).__view().rot)).toBe(viewport.rot);
       await expect.poll(async () => (await state(page)).ground).toBe(true);
@@ -145,7 +145,7 @@ for (const viewport of viewports) {
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
       await auditTouches(page);
-      await page.goto(new URL('/?room=k_trail_mirror&tx=17&ty=14&ab=dash,pogo,wall,swim,light&hd=1&safe=12,6,8,10&assets=procedural&atmos=procedural', baseURL).href);
+      await page.goto(new URL('/?world=archive169&room=k_trail_mirror&tx=17&ty=14&ab=dash,pogo,wall,swim,light&hd=1&safe=12,6,8,10&assets=procedural&atmos=procedural', baseURL).href);
       await page.waitForFunction(() => !!(window as unknown as FannWindow).__dev?.play());
       // Initial fixture only: arrive with both marks read. No solution flag is injected.
       await page.evaluate(() => {

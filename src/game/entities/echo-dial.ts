@@ -8,7 +8,10 @@ import type { Play } from '../play';
 import { actionLabel } from '../../engine/input';
 import { promptLabel } from '../../ui/labels';
 
-export const ECHO_FLAG = 'fann_echo_addressed';
+import { echoWords } from '../../story/expedition-echo';
+import { FANN_ECHO_FLAG } from '../../world/fann-echo';
+
+export const ECHO_FLAG = FANN_ECHO_FLAG;
 const CHARGE = 38;
 const AWAITED = 2;
 const REPLY_FRAMES = 96;
@@ -27,7 +30,7 @@ const INK = '#171523';
 const TEAL = '#b6ddcd';
 
 /** Неглубокая вырубка с рваными краями: значок находится в стене, а не на экране выбора. */
-function niche(ctx: CanvasRenderingContext2D, x: number, y: number, kind: 0 | 1 | 2, lit: boolean): void {
+function niche(ctx: CanvasRenderingContext2D, x: number, y: number, kind: 0 | 1 | 2, lit: boolean, authored: boolean): void {
   ctx.fillStyle = '#302b42';
   ctx.fillRect(x - 21, y - 12, 42, 29);
   ctx.fillRect(x - 15, y - 20, 29, 44);
@@ -49,7 +52,21 @@ function niche(ctx: CanvasRenderingContext2D, x: number, y: number, kind: 0 | 1 
   ctx.fillStyle = lit ? '#b0cab9' : '#655c70';
   ctx.fillRect(x - 11, y + 19, 9, 1);
   ctx.fillRect(x + 5, y + 18, 8, 1);
-  drawFannSignal(ctx, kind, x, y + 11, lit);
+  if (!authored || kind === 0) drawFannSignal(ctx, kind, x, y + 11, lit);
+  else {
+    // Same engravings the player saw at the Gallery's latch and boot bench.
+    ctx.fillStyle = lit ? (kind === 1 ? '#a4c6c2' : '#b3addb') : '#827281';
+    if (kind === 1) {
+      ctx.fillRect(x - 8, y - 4, 3, 8);
+      ctx.fillRect(x + 7, y - 4, 3, 8);
+      ctx.fillRect(x - 5, y - 1, 12, 2);
+      ctx.fillRect(x + 1, y + 1, 2, 4);
+    } else for (const [u, dy] of [[x - 8, 1], [x + 3, -1]] as const) {
+      ctx.fillRect(u, y + dy - 2, 3, 5);
+      ctx.fillRect(u + 1, y + dy - 4, 4, 3);
+      ctx.fillRect(u + 1, y + dy + 4, 3, 2);
+    }
+  }
   // Швы продолжаются в окружающей породе и лишают вырубку прямоугольного «обрамления».
   ctx.fillStyle = '#312a43';
   line(ctx, x - 21, y - 9, x - 29, y - 16);
@@ -86,8 +103,11 @@ export class EchoDial extends Entity {
   /** Короткий ответ остаётся виден в комнате после отпускания света. В слот не записывается. */
   private replyT = 0;
   private replyTarget = 0;
+  private keeperStreak = 0;
+  private apologyT = 0;
+  private releaseFirst = false;
 
-  constructor(tx: number, ty: number) {
+  constructor(tx: number, ty: number, private readonly authored = false) {
     super();
     this.x = tx * TILE;
     this.y = ty * TILE;
@@ -102,6 +122,10 @@ export class EchoDial extends Entity {
   }
 
   override update(p: Play): void {
+    if (this.authored) {
+      this.updateExpedition(p);
+      return;
+    }
     if (this.replyT > 0) this.replyT--;
     if (p.modal || this.solved(p)) return;
     const near = this.near(p);
@@ -134,11 +158,56 @@ export class EchoDial extends Entity {
     p.toastMsg(target.echo, '#d1ece9');
   }
 
+  private updateExpedition(p: Play): void {
+    if (this.replyT > 0) this.replyT--;
+    if (p.modal || p.deathT || this.solved(p)) return;
+    const near = this.near(p);
+    const grounded = p.player.onGround;
+    const held = p.input.down('light');
+    const words = echoWords[p.game.settings.lang];
+    if (!held) this.releaseFirst = false;
+    if (this.apologyT > 0 && --this.apologyT === 0 && near) p.toastMsg(words.sorry, '#d1ece9');
+    if (near && grounded && p.input.pressed('up')) {
+      this.selected = (this.selected + 1) % TARGETS.length;
+      this.charge = this.apologyT = this.replyT = 0;
+      this.answered = false;
+      this.releaseFirst = held;
+      p.input.consume();
+      sound.sfx('lever');
+      return;
+    }
+    if (!near || !grounded || !held || !p.lighting || !p.has('light') || !p.has('double')) {
+      this.charge = 0;
+      this.answered = false;
+      this.releaseFirst = held;
+      if (!near) this.apologyT = 0;
+      return;
+    }
+    if (this.releaseFirst || this.answered || ++this.charge < CHARGE) return;
+    this.answered = true;
+    this.replyT = REPLY_FRAMES;
+    this.replyTarget = this.selected;
+    const role = this.selected;
+    this.keeperStreak = role === 1 ? Math.min(3, this.keeperStreak + 1) : 0;
+    if (role === 0) sound.sfx('galleryBell', 0.88, 0.48);
+    if (role === 1) {
+      sound.sfx('galleryLatch', 0.84, 0.48);
+      if (this.keeperStreak === 2) this.apologyT = 58;
+    }
+    if (role === AWAITED) {
+      p.save.flags[ECHO_FLAG] = 1;
+      p.autosave();
+      sound.sfx('galleryStep', 0.94, 0.58);
+    }
+    p.toastMsg(words.replies[role]!, '#d1ece9');
+  }
+
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const solved = this.solved(p);
     const selected = solved ? AWAITED : this.selected;
     const strength = solved ? 1 : this.charge / CHARGE;
     const reply = this.replyT / REPLY_FRAMES;
+    const words = this.authored ? echoWords[p.game.settings.lang] : null;
     ctx.save();
     for (let i = 0; i < TARGETS.length; i++) {
       const target = TARGETS[i]!;
@@ -148,7 +217,7 @@ export class EchoDial extends Entity {
       // Неверный отклик возвращается по тому же желобку. Путь к выходу остаётся тёмным.
       const phase = responding && !solved ? reply : solved ? (this.t % 65) / 65 : strength;
       channel(ctx, x, y, CHANNELS[i]!, power, phase);
-      niche(ctx, x + target.x, y + target.y, i as 0 | 1 | 2, lit);
+      niche(ctx, x + target.x, y + target.y, i as 0 | 1 | 2, lit, this.authored);
       if (responding && !solved) {
         ctx.globalAlpha = Math.min(0.8, reply * 1.8);
         ctx.fillStyle = i === 0 ? '#f4cf94' : '#bdd7cf';
@@ -159,7 +228,8 @@ export class EchoDial extends Entity {
           ctx.fillRect(x + target.x - 4, y + target.y + 3 - (lift >> 1), 1, 2);
         } else {
           // Узкий свет за створкой сторожихи. Каменная дверь не становится выходом.
-          ctx.fillRect(x + target.x + 5, y + target.y - 5, 1, 15);
+          const slit = this.authored && this.keeperStreak >= 2 ? Math.max(1, Math.floor(reply * 10)) : 15;
+          ctx.fillRect(x + target.x + 5, y + target.y + 10 - slit, 1, slit);
           ctx.fillRect(x + target.x - 5, y + target.y + 10, 10, 1);
         }
         ctx.globalAlpha = 1;
@@ -203,8 +273,9 @@ export class EchoDial extends Entity {
 
     if (solved) {
       // Тот же знак путника из галереи продолжается материальными следами до настоящей решётки.
-      const head = Math.floor(this.t / 7) % 12;
-      for (let i = 0; i < 11; i++) {
+      const count = this.authored ? 16 : 11;
+      const head = Math.floor(this.t / 7) % (count + 1);
+      for (let i = 0; i < count; i++) {
         ctx.fillStyle = i === head ? '#e0edcf' : '#9fb9ac';
         ctx.fillRect(x + 30 + i * 15, y + 12 - (i % 2) * 3, 4, 2);
         ctx.fillRect(x + 33 + i * 15, y + 16 - (i % 2) * 3, 2, 1);
@@ -217,14 +288,17 @@ export class EchoDial extends Entity {
       ctx.fillRect(x + 169, y - 19, 2, 6);
     }
     ctx.restore();
-    if (!solved && this.near(p) && !p.modal) {
+    if (!solved && this.near(p) && !p.modal && (!this.authored || p.player.onGround)) {
       // Имя только у выбранного углубления; сами три следа остаются видны издалека.
       const target = TARGETS[selected]!;
-      drawText(ctx, target.name, x + target.x, y + target.y + 27, { align: 'center', color: '#d1cbb4', shadow: '#171523' });
+      drawText(ctx, words?.names[selected] ?? target.name, x + target.x, y + target.y + 27, { align: 'center', color: '#d1cbb4', shadow: '#171523' });
       const input = p.input;
-      const up = input.device === 'touch' ? 'Стик ↑' : actionLabel(input, 'up');
+      const up = input.device === 'touch' ? words?.upTouch ?? 'Стик ↑' : actionLabel(input, 'up');
       const charge = p.perk('starjump') ? 'стой рядом' : `держи ${actionLabel(input, 'light')}`;
-      const text = p.has('double') ? `${up}: выбор · ${charge}` : 'Сначала освой второй прыжок';
+      const text = words
+        ? !p.has('double') ? words.wings : !p.has('light') ? words.lamp
+          : `${up}: ${words.choose} · ${actionLabel(input, 'light')}: ${words.hold}`
+        : p.has('double') ? `${up}: выбор · ${charge}` : 'Сначала освой второй прыжок';
       promptLabel(p, x + 8, y - 111, text, null);
     }
   }
@@ -236,5 +310,6 @@ export class EchoDial extends Entity {
     const fraction = solved ? 1 : Math.max(this.charge / CHARGE, this.replyT > 0 ? this.replyT / REPLY_FRAMES * 0.75 : 0);
     if (fraction > 0) p.lightLayer.add(this.x + target.x, this.y + target.y, 38, selected === 0 ? '#d8bd8c' : '#92cabc', fraction * 0.42);
     if (solved) p.lightLayer.add(this.x + 160, this.y + 7, 38, '#a8d8c3', 0.28);
+    if (solved && this.authored) p.lightLayer.add(this.x + 237, this.y + 9, 40, '#aacbb9', .33);
   }
 }

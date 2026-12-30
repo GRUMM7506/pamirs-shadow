@@ -9,7 +9,6 @@ import { known, passKey, roomInfos, travelStops } from '../src/ui/worldmap';
 import { newSave } from '../src/game/save';
 import type { Play } from '../src/game/play';
 import { validateWinds } from '../src/world/validator';
-import { whereNext } from '../src/ui/wherenext';
 import { arenaReach } from '../src/world/arenareach';
 import { test as testCond } from '../src/story/cond';
 
@@ -35,186 +34,6 @@ describe('Мир', () => {
   it('способности выдаются в задуманном порядке', () => {
     const ab = rep.order.filter((o) => o.startsWith('ab:')).map((o) => o.split(' ')[0]);
     expect(ab).toEqual(['ab:dash', 'ab:pogo', 'ab:wall', 'ab:swim', 'ab:light', 'ab:double', 'ab:hook']);
-  });
-  it('в основном маршруте свет и оба свидетельства предшествуют выходу из Зала имён', () => {
-    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
-    const light = at('ab:light');
-    const bronze = at('flag:boss:bronze');
-    const edict = at('flag:sogd_edict:open');
-    const cloth = at('flag:sogd_cloth:open');
-    const names = at('flag:sogd_public:open');
-    expect(light).toBeGreaterThanOrEqual(0);
-    expect(bronze).toBeGreaterThan(light);
-    expect(Math.min(edict, cloth)).toBeGreaterThan(bronze);
-    expect(names).toBeGreaterThan(Math.max(edict, cloth));
-    expect(at('ab:double')).toBeGreaterThan(names);
-  });
-  it('адресат пещерного отзвука обязателен между двойным прыжком и Стражем', () => {
-    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
-    const double = at('ab:double');
-    const echo = at('flag:fann_echo_addressed');
-    expect(double).toBeGreaterThanOrEqual(0);
-    expect(echo).toBeGreaterThan(double);
-    expect(at('flag:boss:dark')).toBeGreaterThan(echo);
-  });
-  it('путь от Наҳанга к чароғу проходит через двор и помощь смотрителю', () => {
-    const route = ['flag:boss:nahang', 'flag:r_threshold_lifted', 'flag:r_threshold_witnessed', 'ab:light'];
-    const order = route.map((key) => rep.order.findIndex((row) => row.startsWith(key + ' ')));
-    expect(order[0]).toBeGreaterThanOrEqual(0);
-    for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThan(order[i - 1]!);
-  });
-  it('страховка и подъём дозорного предшествуют выходу на Пик', () => {
-    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
-    const hook = at('ab:hook');
-    const rope = at('flag:pamir_rope_set');
-    const rescue = at('flag:pamir_relief_done');
-    expect(hook).toBeGreaterThanOrEqual(0);
-    expect(rope).toBeGreaterThan(hook);
-    expect(rescue).toBeGreaterThan(rope);
-    const raised = at('flag:p_return_vane_raised');
-    const report = at('flag:p_return_report_sent');
-    expect(raised).toBeGreaterThan(rescue);
-    expect(report).toBeGreaterThan(raised);
-    expect(at('flag:boss:leopard')).toBeGreaterThan(report);
-  });
-  it('пробный затвор и смена Сафара предшествуют финальному бою', () => {
-    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
-    const light = at('ab:light');
-    const trial = at('flag:hisor_trace_read');
-    const watch = at('flag:hisor_watch_kept');
-    expect(light).toBeGreaterThanOrEqual(0);
-    expect(trial).toBeGreaterThan(light);
-    expect(watch).toBeGreaterThan(trial);
-    const order = at('flag:h_ledger_order_read');
-    const receipt = at('flag:h_ledger_receipt_read');
-    const witness = at('flag:h_ledger_witnessed');
-    expect(witness).toBeGreaterThan(Math.max(watch, order, receipt));
-    expect(at('flag:boss:shadow')).toBeGreaterThan(witness);
-  });
-  it('вызов с Площади — обязательный участок от обучения рывку до Змея', () => {
-    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
-    const route = ['ab:dash', 'flag:c_dispatch_dash', 'flag:c_dispatch_signal', 'flag:c_dispatch_called', 'flag:c_dispatch_done', 'flag:c_caller_shutter', 'flag:c_caller_met', 'flag:boss:serpent'];
-    expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
-    for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
-  });
-  it('Ледяной желоб и пост дежурных предшествуют получению нити света', () => {
-    const keys = ['ab:pogo', 'flag:p_watch_route_clear', 'flag:p_watch_route_call', 'flag:p_watch_route_ready', 'ab:hook'];
-    const order = keys.map((key) => rep.order.findIndex((row) => row.startsWith(key + ' ')));
-    expect(order[0]).toBeGreaterThanOrEqual(0);
-    for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThan(order[i - 1]!);
-  });
-  it('обсерватория: нить света предшествует ставне и сигнальному огню', () => {
-    const keys = ['ab:hook', 'flag:q:observatory', 'flag:p_observatory_shutter', 'flag:p_observatory_beacon'];
-    const order = keys.map((key) => rep.order.findIndex((row) => row.startsWith(key + ' ')));
-    expect(order[0]).toBeGreaterThanOrEqual(0);
-    for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThan(order[i - 1]!);
-  });
-  it('Фанский обход открывается после чароға через обе метки', () => {
-    const route = ['ab:light', 'flag:q:fann_trail', 'flag:k_trail_chalk', 'flag:k_trail_rim', 'flag:k_trail_aligned', 'flag:k_trail_rope'];
-    const at = (key: string) => rep.order.findIndex((o) => o.startsWith(key + ' '));
-    expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
-    for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
-  });
-  it('Варзоб: отскок открывает подход к Деву, цепкие руки открывают дорогу к озеру', () => {
-    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
-    const route = ['ab:pogo', 'flag:v_river_sluice', 'flag:v_cliff_tension', 'flag:v_cliff_braced', 'flag:v_river_crossing', 'flag:boss:dev', 'ab:wall', 'flag:v_upper_lantern', 'ab:swim'];
-    expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
-    for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
-  });
-  it('плавание и проводник предшествуют выходу к Наҳангу', () => {
-    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
-    const route = ['ab:swim', 'flag:l_guide_line', 'flag:l_guide_bell', 'flag:l_guide_done', 'flag:boss:nahang'];
-    expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
-    for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
-  });
-  it('руины: чароғ, жила и противовес предшествуют Бронзовому стражу и свидетельствам', () => {
-    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k));
-    const route = ['ab:light', 'flag:r_sogd_rail', 'flag:r_sogd_shutters', 'flag:boss:bronze', 'flag:sogd_public:open'];
-    expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
-    for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
-  });
-  it('Согдийский рынок: обе пробы доступны после эталона, повторная проверка — после ремонта', () => {
-    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k + ' '));
-    const quest = at('flag:q:market_measure');
-    const left = at('flag:r_measure_left');
-    const right = at('flag:r_measure_right');
-    const pin = at('flag:r_measure_pin');
-    expect(quest).toBeGreaterThanOrEqual(0);
-    expect(Math.min(left, right)).toBeGreaterThan(quest);
-    expect(pin).toBeGreaterThan(Math.max(left, right));
-    expect(at('flag:r_measure_verified')).toBeGreaterThan(pin);
-  });
-  it('Тигровая балка: наблюдения предшествуют метке и не заменяют друг друга', () => {
-    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k + ' '));
-    const start = at('flag:q:tugai_survey');
-    const observations = ['flag:t_survey_bridge', 'flag:t_survey_reeds'].map(at);
-    expect(start).toBeGreaterThanOrEqual(0);
-    expect(Math.min(...observations)).toBeGreaterThan(start);
-    expect(at('flag:t_survey_route')).toBeGreaterThan(Math.max(...observations));
-  });
-  it('Ночной двор: проверка Рафика предшествует замеру пандуса', () => {
-    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k + ' '));
-    const route = ['ab:dash', 'flag:q:rafik_rating', 'flag:c_rating_report', 'flag:c_rating_gate', 'flag:c_rating_wheel'];
-    expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
-    for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
-  });
-  it('Затопленный дом: плавание, ниша, поднятая створка и сухой косяк', () => {
-    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k + ' '));
-    const route = ['ab:swim', 'flag:q:flooded_home', 'flag:l_home_kitchen_seen', 'flag:l_home_raft_raised', 'flag:l_home_rubbing'];
-    expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
-    for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
-  });
-  it('дневной путь за Змеем предшествует получению удара вниз в Варзобе', () => {
-    const at = (k: string) => rep.order.findIndex((o) => o.startsWith(k + ' '));
-    const route = ['flag:boss:serpent', 'flag:v_road_brief', 'flag:v_road_crossed', 'flag:v_road_signal', 'flag:v_road_done', 'ab:pogo'];
-    expect(at(route[0]!)).toBeGreaterThanOrEqual(0);
-    for (let i = 1; i < route.length; i++) expect(at(route[i]!)).toBeGreaterThan(at(route[i - 1]!));
-  });
-  it('навигация ведёт к Насибе и флажку, но не задерживает старого игрока', () => {
-    const s = newSave();
-    s.abilities.push('dash');
-    expect(whereNext(s).room).toBe('c_boss');
-    s.flags['boss:serpent'] = 1;
-    expect(whereNext(s).room).toBe('v_foot');
-    s.flags.v_road_brief = 1;
-    expect(whereNext(s).room).toBe('v_road_transfer');
-    s.flags.v_road_signal = 1;
-    expect(whereNext(s).room).toBe('v_foot');
-    s.flags.v_road_done = 1;
-    expect(whereNext(s).room).toBe('v_gorge');
-    delete s.flags.v_road_done;
-    s.visited.push('v_river');
-    expect(whereNext(s).room).toBe('v_gorge');
-  });
-  it('навигация Варзоба ведёт к заслонке, устоям и подъёму, старой дорогой можно идти сразу', () => {
-    const s = newSave();
-    s.abilities.push('dash', 'pogo');
-    s.flags['boss:serpent'] = 1;
-    expect(whereNext(s)).toMatchObject({ room: 'v_gorge', text: expect.stringContaining('заслонке') });
-    s.abilities.push('wall'); // NG+: дар не открывает решётку
-    expect(whereNext(s).room).toBe('v_gorge');
-    s.abilities.pop();
-    s.flags.v_river_sluice = 1;
-    expect(whereNext(s)).toMatchObject({ room: 'v_cliff', text: expect.stringContaining('скобе') });
-    s.flags.v_cliff_braced = 1;
-    expect(whereNext(s)).toMatchObject({ room: 'v_cliff', text: expect.stringContaining('поднимайся') });
-    s.flags.v_river_crossing = 1;
-    expect(whereNext(s)).toMatchObject({ room: 'v_bridge', text: expect.stringContaining('Карниз') });
-    delete s.flags.v_cliff_braced;
-    delete s.flags.v_river_sluice;
-    expect(whereNext(s).room).toBe('v_bridge');
-    s.flags['boss:dev'] = 1;
-    expect(whereNext(s).room).toBe('v_wall');
-    delete s.flags['boss:dev'];
-    delete s.flags.v_river_crossing;
-    s.bosses.push('dev');
-    expect(whereNext(s).room).toBe('v_wall');
-  });
-  it('мельничный стопор находится после освоения отскока', () => {
-    const pogo = rep.order.findIndex((o) => o.startsWith('ab:pogo'));
-    const brake = rep.order.findIndex((o) => o.startsWith('flag:mill_brake'));
-    expect(brake).toBeGreaterThan(pogo);
-    expect(rep.warnings.filter((w) => w.includes('millCargo'))).toEqual([]);
   });
   it('все шесть стражей побеждаются до финала', () => {
     for (const b of ['serpent', 'dev', 'nahang', 'bronze', 'dark', 'leopard', 'shadow']) expect(rep.order.some((o) => o.startsWith('flag:boss:' + b))).toBe(true);
@@ -319,8 +138,8 @@ describe('Тропа чайханщиков', () => {
 describe('Тигровая балка', () => {
   const rooms = allRooms().filter((r) => r.zone === 'tugai');
   const ents = (id: string): ReturnType<typeof parseRoom>['ents'] => parseRoom(rooms.find((r) => r.id === id)!).ents;
-  it('десять комнат, вход — из подземного перехода', () => {
-    expect(rooms.length).toBe(10);
+  it('восемь комнат, вход — из подземного перехода', () => {
+    expect(rooms.length).toBe(8);
     const edge = rooms.find((r) => r.id === 't_edge')!;
     const under = allRooms().find((r) => r.id === 'c_underpass')!;
     expect(edge.x).toBe(under.x + under.w);

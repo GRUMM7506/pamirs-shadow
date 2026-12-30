@@ -26,6 +26,7 @@ import {
   type SlotDiff,
 } from '../game/transfer';
 import { getRoom } from '../world/world';
+import { afterTransferAddress } from '../world/world-selection';
 import { ZONES } from '../world/zones';
 import { drawItem, navigate, UI } from './frame';
 import { drawDivider, drawPanel, drawScrim } from './kit';
@@ -42,7 +43,7 @@ function readHash(): void {
   const raw = payloadFromHash(location.hash);
   if (raw === null) return;
   // убрать код из адреса: обновление страницы не должно предлагать перенос ещё раз
-  history.replaceState(null, '', location.pathname + location.search);
+  history.replaceState(null, '', afterTransferAddress(location));
   decodeBundle(raw).then(
     (b) => (incoming = b),
     (e: unknown) => (incomingError = e instanceof TransferError ? e.message : 'Ссылка переноса не подошла.'),

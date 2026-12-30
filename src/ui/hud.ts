@@ -1,23 +1,36 @@
+import { phoneUI } from './phone-menu';
+import {isAuthoredTugaiWhisper} from '../world/whisper-route';
+import {isAuthoredFannGlass} from '../world/glass-route';
+import {FANN_PIPE_ROOM} from '../world/fann-pipe';
+import {FANN_SIPHON_ROOM} from '../world/fann-siphon';
+import {pipeLinked} from '../story/expedition-fann-pipe-route';
 /**
  * HUD: сердца, свет, монеты, таймеры, мини-карта, баннер зоны, подсказки, достижения, поручения.
  *
  * Раскладка считается раз в кадр (`hudLayout`) по сетке из layout.ts: у каждого элемента своё место,
- * плавающие карточки (баннер, победа, поручение) уступают HUD, тач-кнопкам и герою, а подсказка и
- * достижение стоят в одной верхней полосе друг под другом. Анимации идут по игровому времени
+ * плавающие карточки (баннер, победа, поручение) уступают HUD, тач-кнопкам и герою;
+ * игровая подсказка живёт в нижней полосе, достижение — в верхней. Анимации идут по игровому времени
  * (`p.time`): на экране 120 Гц они не ускоряются, а на снимках с остановленным циклом — предсказуемы.
  */
-import { FRAME, SAFE_H as VIEW_H, SAFE_W as VIEW_W } from '../config';
+import { expedition, atlas } from '../world/expedition-mode';
+import { FANN_SUMP_ROOM, isAuthoredFannSump } from '../world/fann-sump';
+import { FANN_BELLOWS_ROOM } from '../world/fann-bellows';
+import { sumpAllows, sumpLinked } from '../story/expedition-fann-sump-route';
+import { getRoom } from '../world/world';
+import { FRAME, MOVE, TILE, SAFE_H as VIEW_H, SAFE_W as VIEW_W } from '../config';
 import { charWidth, drawText, textWidth } from '../gfx/font';
-import { fitToast, type ToastFit } from './toastfit';
+import { fitBottomToast, type BottomToastFit } from './toastfit';
 import type { Play } from '../game/play';
 import { formatTime } from '../game/completion';
 import { breadLeft } from '../game/quests';
-import { drawRooms } from './worldmap';
+import { drawMinimap } from './minimap';
+import { captionAlpha, captionMem, fadeStep } from './hudfade';
+import { t as tr } from './i18n';
 import { makeCanvas } from '../gfx/canvas';
 import { bakeScale, HD } from '../gfx/hd';
 import { drawGlow } from '../gfx/light';
 import { drawCached } from './textcache';
-import { clearZones, fpsSpot, overlap, reserve, hitZone } from './layout';
+import { clearZones, fpsSpot, overlap, reserve, hitZone, zoneAt } from './layout';
 import { reserveTouch, touchShown } from './touch';
 import { drawBossUi } from './bosscard';
 
@@ -171,6 +184,7 @@ const L = {
   /** Блок здоровья (в немасштабированных координатах). */
   statusW: 0,
   statusH: 0,
+  rowAir: 0,
   rowHard: 0,
   rowBread: 0,
   mapOn: false,
@@ -186,9 +200,7 @@ const L = {
   laneR: 0,
   laneTop: 12,
   below: 58,
-  hint: null as ToastFit | null,
-  hintTop: 0,
-  hintBottom: 0,
+  hint: null as BottomToastFit | null,
   achX: 0,
   achY: 0,
   achW: 0,
@@ -200,10 +212,19 @@ const L = {
   hy: 0,
   hw: 0,
   hh: 0,
+  /** Подпись комнаты под мини-картой. */
+  capText: '',
+  capX: 0,
+  capY: 0,
+  capA: 0,
 };
 
+/** Блоки, уходящие в полупрозрачность, когда под ними герой. */
+const fade = { save: null as object | null, at: 0, status: 1, map: 1 };
+const caption = captionMem();
+
 /** Подсказка: последняя из `p.toast` (не достижение); после ухода тоста гаснет сама. */
-const hint = { src: null as object | null, text: '', icon: '' as HintIcon, color: '', alpha: 0, t: 0, keep: false, dim: 1, left: -1, right: -1, top: -1, fit: null as ToastFit | null };
+const hint = { src: null as object | null, text: '', icon: '' as HintIcon, color: '', alpha: 0, t: 0, keep: false, dim: 1 };
 /** Очередь достижений: по одному, каждое ~3,5 секунды. */
 const ach = { src: null as object | null, queue: [] as string[], cur: '', start: 0, dim: 1 };
 const ACH_T = 210;
@@ -223,8 +244,8 @@ const quiet = { k: 1, last: 0 };
 function heroBox(p: Play): void {
   const pl = p.player;
   // HUD живёт в кадре без вырезов экрана: герой пересчитывается в его координаты
-  L.hx = Math.round(pl.x - p.cam.x) - 6 - FRAME.il;
-  L.hy = Math.round(pl.y - p.cam.y) - 12 - FRAME.it;
+  L.hx = Math.round((pl.x - p.cam.x) * p.cam.zoom) - 6 - FRAME.il;
+  L.hy = Math.round((pl.y - p.cam.y) * p.cam.zoom) - 12 - FRAME.it;
   L.hw = pl.body.w + 12;
   L.hh = pl.body.h + 16;
 }
@@ -246,29 +267,42 @@ export function hudLayout(p: Play): void {
   const s = p.save;
   const st = p.game.settings;
   // размер интерфейса округляется до целого числа настоящих пикселей на пиксель значка — иначе 1,25 даёт рваные сердца
-  const sc = (L.sc = st.uiScale === 1 ? 1 : Math.max(1, Math.round(st.uiScale * HD.s)) / HD.s);
+  const mobile = phoneUI();
+  const desired = st.uiScale * (mobile ? 1.35 : 1);
+  const sc = (L.sc = mobile && HD.s < 2 ? desired : desired === 1 ? 1 : Math.max(1,Math.round(desired * HD.s)) / HD.s);
   L.touch = touchShown();
   heroBox(p);
 
   // блок здоровья: сердца, свет, монеты и строки под ними
   let row = 40;
+  const oxygenActive = p.player.swimming || p.player.air < MOVE.airMax;
+  // Preserve the original lake HUD; the new genuinely authored wet mine
+  // uses the same oxygen meter, including its dry recovery countdown.
+  const mineAir = expedition && !atlas && !p.rush && oxygenActive && sumpAllows(s) && !!p.def &&
+    (isAuthoredFannSump(p.def) || (p.def.id === FANN_BELLOWS_ROOM && sumpLinked(getRoom(FANN_SUMP_ROOM), p.def)) ||
+      (p.def.id===FANN_PIPE_ROOM&&pipeLinked(p.def,getRoom(FANN_SIPHON_ROOM),'siphon')) ||
+      (p.def.id===FANN_SIPHON_ROOM&&p.player.cx>=12*TILE&&p.player.cx<=27*TILE&&p.player.cy>=11*TILE&&
+        pipeLinked(getRoom(FANN_PIPE_ROOM),p.def,'siphon')));
+  const glassAir=expedition&&!atlas&&!p.rush&&oxygenActive&&p.save.abilities.includes('swim')&&!!p.def&&isAuthoredFannGlass(p.def);
+  const whisperAir=expedition&&!atlas&&!p.rush&&oxygenActive&&Array.isArray(p.save.abilities)&&p.save.abilities.includes('swim')&&!!p.def&&isAuthoredTugaiWhisper(p.def);
+  L.rowAir = (expedition && p.def?.zone === 'lake' && p.has('swim') && oxygenActive) || mineAir || glassAir || whisperAir ? row : 0;
+  if (L.rowAir) row += 11;
   L.rowHard = p.permadeath ? row : 0;
   if (p.permadeath) row += 11;
   L.rowBread = breadLeft(s) > 0 ? row : 0;
   if (L.rowBread) row += 11;
-  L.statusW = Math.max(p.maxHearts * 10, s.lightMax * 9, 40) + 8;
+  L.statusW = Math.max(p.maxHearts * 10, s.lightMax * 9, L.rowAir ? 62 : 40) + 8;
   L.statusH = row;
   reserve(0, 0, (L.statusW + 4) * sc, (L.statusH + 2) * sc);
 
   // мини-карта, секундомер
   L.mapOn = st.minimap && !p.bossActive && !p.rush;
-  L.mapX = VIEW_W - 78 - (L.touch ? 32 : 6);
+  L.mapX = VIEW_W - 78 - (L.touch ? (phoneUI() ? 40 : 32) : 6);
   if (L.mapOn) reserve(L.mapX - 2, L.mapY - 2, 82, 48);
   L.timerOn = st.speedrunTimer || !!p.rush;
-  L.timerX = L.mapOn ? L.mapX + 78 : VIEW_W - (L.touch ? 32 : 8);
+  L.timerX = L.mapOn ? L.mapX + 78 : VIEW_W - (L.touch ? (phoneUI() ? 40 : 32) : 8);
   L.timerY = L.mapOn ? 52 : 8;
   if (L.timerOn) reserve(L.timerX - 64, L.timerY - 1, 66, 12);
-  if (L.touch) reserveTouch();
   // счётчик FPS: на таче внизу справа кнопки — он уходит вниз по центру
   const fpsX = L.touch ? VIEW_W / 2 : VIEW_W - 4;
   const fpsY = VIEW_H - 12;
@@ -288,35 +322,40 @@ export function hudLayout(p: Play): void {
 
   // верхняя полоса уведомлений: между блоком здоровья и мини-картой
   L.laneL = Math.round((L.statusW + 4) * sc) + 4;
-  L.laneR = (L.mapOn ? L.mapX - 2 : L.timerOn ? L.timerX - 66 : L.touch ? VIEW_W - 30 : VIEW_W - 4) - 6;
+  L.laneR = (L.mapOn ? L.mapX - 2 : L.timerOn ? L.timerX - 66 : L.touch ? VIEW_W - (phoneUI() ? 38 : 30) : VIEW_W - 4) - 6;
   L.laneTop = bossBar && L.bossTop ? 42 : 12;
   L.below = Math.max(Math.round((L.statusH + 2) * sc), L.mapOn ? 52 : 0, L.timerOn ? L.timerY + 12 : 0, L.laneTop) + 8;
   updateNotes(p);
+  const detailedHint = hint.alpha > 0 && !p.bossIntro && !p.modal;
+  if (L.touch) reserveTouch(detailedHint);
   let laneBottom = 0;
-  L.hint = null;
-  if (hint.alpha > 0 && !p.bossIntro) {
-    if (hint.left !== L.laneL || hint.right !== L.laneR || hint.top !== L.laneTop || !hint.fit) {
-      hint.left = L.laneL;
-      hint.right = L.laneR;
-      hint.top = L.laneTop;
-      hint.fit = fitToast(hint.text, L.laneL, L.laneR, L.laneTop, L.below);
-    }
-    const f = (L.hint = hint.fit);
-    L.hintTop = f.y - 4;
-    L.hintBottom = f.y + f.lines.length * 11 + 2;
-    reserve(f.cx - f.w / 2 - 8, L.hintTop, f.w + 16, L.hintBottom - L.hintTop);
-    laneBottom = L.hintBottom;
-  }
   if (ach.cur && !p.bossIntro) {
     L.achW = Math.max(textWidth(ach.cur), textWidth('Достижение')) + 34;
     // под полосой стража наверху (телефон) — с зазором от камней фаз, а не вплотную
-    const top = laneBottom ? laneBottom + 3 : bossBar && L.bossTop ? L.laneTop + 4 : L.laneTop - 6;
+    const top = bossBar && L.bossTop ? L.laneTop + 4 : L.laneTop - 6;
     const fits = L.laneR - L.laneL >= L.achW;
     L.achX = Math.round(fits ? Math.max(L.laneL, Math.min(L.laneR - L.achW, VIEW_W / 2 - L.achW / 2)) : VIEW_W / 2 - L.achW / 2);
-    L.achY = fits || laneBottom ? top : L.below;
+    L.achY = fits ? top : L.below;
     reserve(L.achX, L.achY, L.achW, 26);
     laneBottom = L.achY + 26;
   }
+
+  L.hint = null;
+  if (detailedHint) {
+    const f = fitBottomToast(hint.text, mobile ? Math.max(1.25, Math.min(1.5, sc)) : 1,
+      (x, y, w, h) => {
+        const i = hitZone(x, y, w, h);
+        return i < 0 ? null : zoneAt(i).y;
+      });
+    L.hint = f;
+    if (f) reserve(f.x - 4, f.y - 4, f.w + 8, f.h + 8);
+  }
+
+  placeCaption(p);
+
+  // Keep legacy conservative touch-cluster reservations for world labels and
+  // other floating cards; only the lesson strip uses individual controls.
+  if (L.touch && detailedHint) reserveTouch();
 
   // баннер зоны: под полосой уведомлений и не на герое
   if (p.banner && !p.bossIntro) {
@@ -341,6 +380,51 @@ export function hudLayout(p: Play): void {
     L.questY = pickY(x, w, 34, [VIEW_H - 70, VIEW_H - 104, Math.max(laneBottom + 4, 60)]) + 8;
     reserve(x, L.questY - 8, w, 34);
   }
+}
+
+/**
+ * Подпись «где я» после перехода в другую комнату той же зоны. Только текущая комната — тайны не выдаются.
+ * Места ей нет (герой, уведомление, кнопки) — её просто нет: это украшение, а не сообщение.
+ */
+function placeCaption(p: Play): void {
+  L.capA = 0;
+  const def = p.def;
+  if (!def) return;
+  const a = captionAlpha(caption, p.save, def.id, def.zone, p.time);
+  if (a <= 0 || !def.name || !L.mapOn || p.rush || p.banner || p.bossIntro) return;
+  const text = tr(def.name);
+  const w = textWidth(text) + 10;
+  const x = L.mapX + 78 - w;
+  // секундомер занимает первую строку под картой
+  const y = L.timerOn ? L.timerY + 13 : L.mapY + 47;
+  if (hitZone(x, y, w, 13) >= 0 || onHero(x, y, w, 13)) return;
+  L.capText = text;
+  L.capX = x;
+  L.capY = y;
+  L.capA = a;
+  reserve(x, y, w, 13);
+}
+
+function drawCaption(ctx: CanvasRenderingContext2D, A: number): void {
+  if (L.capA <= 0) return;
+  ctx.globalAlpha = A * L.capA;
+  const w = L.mapX + 78 - L.capX;
+  drawBand(ctx, L.capY - 1, 15, 0.8, w / 2 + 10, L.capX + w / 2);
+  drawCached(ctx, L.capText, L.mapX + 74, L.capY, { align: 'right', color: '#e8d6a8', outline: '#05020a' });
+  diamond(ctx, L.mapX + 77, L.capY + 6, '#d8a84a');
+  ctx.globalAlpha = A;
+}
+
+/** Плавно убрать блоки, под которыми оказался герой. Здоровье не прячется, когда оно важно. */
+function updateFade(p: Play): void {
+  const ticks = fade.save === p.save ? p.time - fade.at : -1;
+  fade.save = p.save;
+  fade.at = p.time;
+  const important = p.hp === 1 || p.time - mem.popAt < 90 || p.time - mem.growAt < 90 ||
+    (!!L.rowAir && p.player.air <= MOVE.airMax * 0.3);
+  const sc = L.sc;
+  fade.status = important ? 1 : fadeStep(fade.status, onHero(0, 0, L.statusW * sc, L.statusH * sc), ticks);
+  fade.map = fadeStep(fade.map, L.mapOn && onHero(L.mapX, L.mapY, 78, 44), ticks);
 }
 
 function updateNotes(p: Play): void {
@@ -369,7 +453,6 @@ function updateNotes(p: Play): void {
       if (hint.text !== t.text) {
         hint.text = t.text;
         hint.icon = hintIcon(t.text);
-        hint.fit = null;
       }
       hint.color = t.color;
     }
@@ -377,7 +460,7 @@ function updateNotes(p: Play): void {
   if (t && !isAch && t === hint.src) {
     hint.t = hint.keep ? 99 : t.t;
     hint.alpha = clamp01(t.t < 10 && !hint.keep ? t.t / 10 : t.t > 150 ? (180 - t.t) / 30 : 1);
-  } else if (hint.alpha > 0) hint.alpha = Math.max(0, hint.alpha - 0.1);
+  } else if (hint.alpha > 0) hint.alpha = expedition && !t ? 0 : Math.max(0, hint.alpha - 0.1);
   // достижение: по одному, своим таймером
   if (ach.cur && p.time - ach.start > ACH_T) ach.cur = '';
   if (!ach.cur && ach.queue.length && !p.bossIntro) {
@@ -474,9 +557,16 @@ function drawHudSafe(ctx: CanvasRenderingContext2D, p: Play): void {
   // заставка стража — кино: блок здоровья и карта уходят вместе с появлением чёрных полос
   const bi = p.bossIntro;
   const S = A * (bi ? 1 - clamp01(bi.t < 20 ? bi.t / 20 : (150 - bi.t) / 20) : 1);
+  updateFade(p);
+  if (S > 0.01) {
+    ctx.globalAlpha = S * fade.status;
+    drawStatus(ctx, p, S * fade.status);
+  }
+  if (L.mapOn && S > 0.01) {
+    ctx.globalAlpha = S * fade.map;
+    drawMinimap(ctx, p, L.mapX, L.mapY);
+  }
   ctx.globalAlpha = S;
-  if (S > 0.01) drawStatus(ctx, p, S);
-  if (L.mapOn && S > 0.01) drawMinimap(ctx, p);
   if (L.timerOn) {
     const f = p.save.time;
     const cs = Math.floor(((f % 60) / 60) * 100);
@@ -484,6 +574,7 @@ function drawHudSafe(ctx: CanvasRenderingContext2D, p: Play): void {
     drawText(ctx, `${formatTime(f)}.${String(cs).padStart(2, '0')}`, L.timerX, L.timerY, { align: 'right', color: '#9aff9a', outline: '#05020a' });
   }
   ctx.globalAlpha = A;
+  drawCaption(ctx, A);
   drawBanner(ctx, p, A);
   drawBossUi(ctx, p, { barY: L.bossBarY, victoryY: L.victoryY, lift: L.touch ? 44 : 0 });
   ctx.globalAlpha = A;
@@ -582,6 +673,19 @@ function drawStatus(ctx: CanvasRenderingContext2D, p: Play, A: number): void {
       drawGlow(ctx, '#ffd46b', 10.5, coinY + 3.5, 6);
       ctx.globalAlpha = A;
       ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+  if (L.rowAir) {
+    const air = p.player.air / MOVE.airMax;
+    const color = air > 0.3 ? '#58e4fc' : air > 0.15 ? '#ffbc51' : '#ff4867';
+    for (let i = 0; i < 10; i++) {
+      const x = 7 + i * 6, y = L.rowAir;
+      const full = i < air * 10;
+      ctx.fillStyle = full ? color : '#39516a';
+      ctx.fillRect(x + 1, y, 3, 5);
+      ctx.fillRect(x, y + 1, 5, 3);
+      ctx.fillStyle = full ? '#fbffff' : '#101226';
+      ctx.fillRect(x + 1, y + 1, full ? 2 : 3, full ? 1 : 3);
     }
   }
   // хардкор: жизнь одна
@@ -711,28 +815,35 @@ function hintIcon(text: string): HintIcon {
   return '';
 }
 
-/** Подсказка в верхней полосе: тёмная полоса, слева значок темы (или ромбик), справа ромбик; на герое — бледнее. */
+/** Игровая подсказка: читаемая компактная плашка над кнопками, крупнее на телефонах. */
 function drawHint(ctx: CanvasRenderingContext2D, A: number): void {
   const f = L.hint;
   if (!f || hint.alpha <= 0) return;
-  const h = L.hintBottom - L.hintTop;
-  hint.dim += ((onHero(f.cx - f.w / 2 - 8, L.hintTop, f.w + 16, h) ? 0.4 : 1) - hint.dim) * 0.15;
+  // The player can cross this strip, but the lesson must remain legible.
+  hint.dim += ((onHero(f.x, f.y, f.w, f.h) ? 0.82 : 1) - hint.dim) * 0.15;
+  ctx.save();
   ctx.globalAlpha = A * hint.alpha * hint.dim;
-  // новая подсказка чуть выезжает сверху, ромбики по краям сходятся к тексту
-  const dy = -Math.round((1 - ease(hint.t / 12)) * 4);
-  const spread = Math.round((1 - ease(hint.t / 16)) * 10);
-  drawBand(ctx, f.y - 5 + dy, 27 + (f.lines.length - 1) * 11, 1, f.w / 2 + 46, f.cx);
-  const mid = f.y + 4 + dy + ((f.lines.length - 1) * 11) / 2;
-  const lx = Math.round(f.cx - f.w / 2 - 9 - spread);
+  // The four-pixel entrance is inside the reserved margin.
+  ctx.translate(f.x, f.y + Math.round((1 - ease(hint.t / 12)) * 3));
+  ctx.scale(f.scale, f.scale);
+  const w = f.w / f.scale, h = f.h / f.scale;
+  ctx.fillStyle = 'rgba(10,6,20,0.92)';
+  ctx.fillRect(1, 0, w - 2, h);
+  ctx.fillRect(0, 1, w, h - 2);
+  ctx.fillStyle = hint.color;
+  ctx.fillRect(2, 0, w - 4, 1);
+  ctx.fillRect(2, h - 1, w - 4, 1);
+  const mid = Math.round(h / 2);
   if (hint.icon) {
     const ic = getIcons()[hint.icon];
-    ctx.drawImage(ic, lx - ((ic.width - 1) >> 1) - 1, Math.round(mid) - (ic.height >> 1));
-  } else diamond(ctx, lx, Math.round(mid), hint.color);
-  diamond(ctx, Math.round(f.cx + f.w / 2 + 8 + spread), Math.round(mid), hint.color);
-  for (let i = 0; i < f.lines.length; i++) drawCached(ctx, f.lines[i]!, f.cx, f.y + 3 + dy + i * 11, { align: 'center', color: hint.color, outline: '#05020a' });
-  ctx.globalAlpha = A;
+    ctx.drawImage(ic, 9 - (ic.width >> 1), mid - (ic.height >> 1));
+  } else diamond(ctx, 9, mid, hint.color);
+  diamond(ctx, Math.round(w - 9), mid, hint.color);
+  for (let i = 0; i < f.lines.length; i++) {
+    drawCached(ctx, f.lines[i]!, w / 2, 5 + i * 13, { align: 'center', color: '#f4ecd8', outline: '#05020a' });
+  }
+  ctx.restore();
 }
-
 /** Достижение: карточка со звездой выезжает сверху, по ней пробегает блик. */
 function drawAchievement(ctx: CanvasRenderingContext2D, p: Play, A: number): void {
   if (!ach.cur || p.bossIntro) return;
@@ -792,40 +903,4 @@ interface BossLike {
   awake: boolean;
   introT: number;
   dyingT: number;
-}
-
-function drawMinimap(ctx: CanvasRenderingContext2D, p: Play): void {
-  const w = 78;
-  const h = 44;
-  const x = L.mapX;
-  const y = L.mapY;
-  const cw = 12;
-  const ch = 8;
-  const a0 = ctx.globalAlpha;
-  ctx.fillStyle = 'rgba(7,4,13,0.6)';
-  ctx.fillRect(x + 1, y, w - 2, h);
-  ctx.fillRect(x, y + 1, w, h - 2);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x + 2, y + 2, w - 4, h - 4);
-  ctx.clip();
-  const d = p.def;
-  const pcx = d.x + (p.player.cx / p.map.pw) * d.w;
-  const pcy = d.y + (p.player.cy / p.map.ph) * d.h;
-  drawRooms(ctx, p, Math.round(x + w / 2 - pcx * cw), Math.round(y + h / 2 - pcy * ch), cw, ch, p.time, false);
-  ctx.restore();
-  ctx.globalAlpha = a0;
-  // рамка: тонкая золотая кромка со скошенными углами и бусинами по углам
-  ctx.fillStyle = 'rgba(216,168,74,0.7)';
-  ctx.fillRect(x + 2, y, w - 4, 1);
-  ctx.fillRect(x + 2, y + h - 1, w - 4, 1);
-  ctx.fillRect(x, y + 2, 1, h - 4);
-  ctx.fillRect(x + w - 1, y + 2, 1, h - 4);
-  ctx.fillStyle = '#ffd46b';
-  ctx.fillRect(x + 1, y + 1, 1, 1);
-  ctx.fillRect(x + w - 2, y + 1, 1, 1);
-  ctx.fillRect(x + 1, y + h - 2, 1, 1);
-  ctx.fillRect(x + w - 2, y + h - 2, 1, 1);
-  // ромбик-застёжка снизу по центру
-  diamond(ctx, x + w / 2, y + h - 1, '#d8a84a');
 }

@@ -66,6 +66,11 @@ describe('перенос: код', () => {
     const link = linkFor(code, 'https://example.org/game/?x=1#old');
     expect(link).toBe(`https://example.org/game/#perenos=${code}`);
     expect(await decodeBundle(link)).toEqual(b);
+    for (const requested of ['classic','expedition','atlas']) {
+      const explicit=linkFor(code, `https://example.org/game/?room=dev&world=${requested}#old`);
+      expect(explicit).toBe(`https://example.org/game/?world=${requested}#perenos=${code}`);
+      expect(await decodeBundle(explicit)).toEqual(b);
+    }
     const messy = `Вот мой прогресс:\n ${code.slice(0, 40)}\n${code.slice(40, 90)} ${code.slice(90)}\n`;
     expect(extractCode(messy)).toBe(code);
     expect(await decodeBundle(messy)).toEqual(b);

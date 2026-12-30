@@ -1,0 +1,50 @@
+name: public release preflight
+'on':
+  workflow_call:
+
+permissions: {contents: read}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v5
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - run: npm run typecheck
+        env: {NODE_OPTIONS: '--max-old-space-size=6144'}
+      - if: ${{ !cancelled() }}
+        run: npm run lint
+
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v5
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - name: Verify the public and historical selectors cover each discovered case exactly once
+        run: |
+          node --import tsx tools/release-test-scope.ts native-inventory public
+          node --import tsx tools/release-test-scope.ts browser-inventory public
+
+  worlds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v5
+        with: {node-version: 24, cache: npm}
+      - run: npm ci
+      - name: Existing Classic validation, all winds and final throne
+        run: npm run validate
+        env: {PAMIR_WORLD: classic, FINAL: h_throne}
+      - name: Full 4.0 Expedition, all three winds and the accepted 163-key order
+        run: node --import tsx tools/verify-release-expedition.ts
+        env: {PAMIR_WORLD: expedition}

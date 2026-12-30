@@ -247,3 +247,36 @@ test('страница восстановления обновляет даже 
   await page.reload();
   await page.waitForFunction(() => (window as unknown as Partial<W>).__game);
 });
+
+for (const [world,count] of [['classic',95],['expedition',292]] as const) {
+  test('repair preserves the selected '+world+' edition, not private links or developer parameters', async ({page})=>{
+    const root='http://localhost:'+PORT+GAME;
+    corruptOldCache=true;
+    await page.goto(root+'?world='+world+'&hd=1');
+    await page.evaluate(async()=>{
+      await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;
+      localStorage.setItem('pamir_shadow_slot_1','classic-original');
+      localStorage.setItem('expedition4:pamir_shadow_slot_1','expedition-original');
+    });
+    await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+    released=true;cleanRepairUrl=true;
+    // A hash-only page.goto is the same document. Force a real navigation through
+    // the stale service worker with its missing old bundle.
+    await page.evaluate(()=>history.replaceState(null,'',location.pathname+location.search+'#fixture'));
+    await page.reload();
+    await expect(page.locator('#game-start')).toBeVisible({timeout:25_000});
+    expect(await page.evaluate(()=>!!(window as unknown as Partial<W>).__game)).toBe(false);
+    const repair=page.getByRole('link',{name:'Восстановить загрузку'});
+    await expect(repair).toHaveAttribute('href',new RegExp('repair\\.html#world='+world+'$'));await repair.click();
+    await expect(page).toHaveURL(root+'repair');
+    // Refresh in the middle of recovery must not forget Classic; the repair document
+    // itself remains canonical and addressable by both the previous and current workers.
+    await page.reload();
+    await expect(page.getByRole('link',{name:'Вернуться без проверки'})).toHaveAttribute('href',root+'?world='+world);
+    await page.getByRole('button',{name:'Проверить и открыть игру'}).click();
+    await page.waitForURL(root+'?world='+world);
+    await page.waitForFunction(()=>!!(window as unknown as Partial<W>).__dev);
+    expect(await page.evaluate(()=>(window as unknown as {__dev:{rooms():unknown[]}}).__dev.rooms().length)).toBe(count);
+    expect(await page.evaluate(()=>['pamir_shadow_slot_1','expedition4:pamir_shadow_slot_1'].map(k=>localStorage.getItem(k)))).toEqual(['classic-original','expedition-original']);
+  });
+}

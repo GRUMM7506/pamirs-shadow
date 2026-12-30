@@ -1,0 +1,32 @@
+import {TILE} from '../config';import {hash2} from '../engine/rng';import {line} from './bossfx';import {npcSprite,npcDetailFrame,frameIndex,NPC_CX,NPC_FY,NPC_W,NPC_H} from './npcsprites';import type {FaceDef} from './portraits';import type {RoomDef} from '../world/room';import type {SceneGlow} from './scenery';import {isAuthoredRimRiverEnd,RIM_RIVER_END_LAYOUT as L} from '../world/river-rim-end-route';import {isAuthoredRimRiverRoad} from '../world/river-rim-road-route';import {riverEndLinked} from '../story/expedition-river-end-route';
+export const RIVER_FERRY_ID='river_end_ferryman',RIVER_FERRY_FACE:FaceDef={skin:'#b98a62',hair:'#4f514a',eyes:'#40382f',hat:'tubeteika',hatColor:'#415249',hatColor2:'#dcb977',beard:'short',beardColor:'#a3a197',cloth:'#687c5a',cloth2:'#c6a16a',old:true};
+type C=CanvasRenderingContext2D;type Painter=(c:C,l:SceneGlow[])=>void;
+const px=(x:number)=>Math.round(x*TILE);const at=(r:RoomDef,x:number,y:number)=>r.rows[y]?.[x];const DARK='#34483c',BARK='#65563d',WOOD='#8d7752',EDGE='#c0a47a',REED='#839167',OLIVE='#53694e',WET='#436e61',GLINT='#a9c7b4';
+function ink(c:C,k:string,x:number,y:number,w:number,h=1){if(w<=0||h<=0)return;c.fillStyle=k;c.fillRect(Math.round(x),Math.round(y),w,h);}
+function seg(c:C,k:string,x:number,y:number,u:number,v:number,w=1){c.fillStyle=k;line(c,Math.round(x),Math.round(y),Math.round(u),Math.round(v),w);}
+function dry(r:RoomDef,a:number,b:number,f:number,h=1){for(let x=a;x<=b;x++){if(at(r,x,f)!=='#')return false;for(let y=f-h;y<f;y++)if(at(r,x,y)!=='.')return false;}return true;}
+export function drawRiverFerryman(c:C,cx:number,floor:number,time:number){const spr=npcSprite(RIVER_FERRY_ID,RIVER_FERRY_FACE),i=frameIndex(0,Math.floor(time/46)%2,time%167<5?1:0,0);ink(c,'#273930',cx-7,floor-1,14);c.drawImage(npcDetailFrame(RIVER_FERRY_ID,RIVER_FERRY_FACE,spr,i),Math.round(cx)-NPC_CX,Math.round(floor)-NPC_FY,NPC_W,NPC_H);}
+export function drawRiverEndSamovar(c:C,cx:number,floor:number,time:number){const d=(k:string,x:number,y:number,w:number,h=1)=>ink(c,k,cx+x,floor+y,w,h);
+ d(DARK,-42,-3,84,3);d('#60482f',-39,-11,78,8);d('#987950',-40,-12,80,3);d('#c2a174',-38,-12,76);d('#503d2f',-36,-8,5,8);d('#503d2f',30,-8,5,8);
+ d('#79493d',-40,-15,60,4);d('#af7b57',-38,-15,56);for(let x=-35;x<17;x+=9){d('#d6baa0',x,-13,4);d('#c4a07a',x+1,-14,2);}
+ d('#51412d',-12,-20,25,4);d('#94784c',-11,-21,23,2);d('#51412d',-10,-17,2,5);d('#51412d',8,-17,2,5);
+ for(const x of [-10,2]){d('#34564e',x,-25,8,2);d('#b7d5b5',x+1,-26,6);d('#f1e1bb',x+2,-25,4);d('#588b75',x+2,-23,4,2);}d('#c28d4d',-32,-18,12,3);d('#e0b872',-30,-19,8);for(const x of [-29,-25,-22])d('#8d6438',x,-18,1);
+ d('#563b2d',15,-13,21,2);d('#896342',18,-16,15,3);d('#c58c56',20,-17,11);
+ for(let y=-34;y<=-17;y++){const h=(y+26)/9,w=Math.floor(10*Math.sqrt(Math.max(.04,1-h*h)));d('#664331',25-w,y,w*2+1);d('#bd7f4d',26-w,y,Math.max(1,w*2-1));if(w>3){d('#dda76b',27-w,y,2);d('#805331',24+w,y,1);}}
+ d('#dba16a',15,-34,20,2);d('#805534',18,-36,14,2);d('#c59555',21,-39,8,3);d('#f0c481',24,-41,3,2);
+ d('#875b3e',12,-30,4,2);d('#d3a169',11,-29,2,9);d('#875b3e',13,-21,4,2);d('#875b3e',34,-30,4,2);d('#d3a169',38,-29,2,9);d('#875b3e',34,-21,4,2);d('#463c2c',30,-22,9,2);d('#d4b27c',38,-21,3,3);
+ for(let i=0;i<3;i++){const t=(time*.46+i*11)%28;d(t<14?'#c6cdb5':'#8d9c88',24+Math.sin(t*.21+i)*1.7,-41-t*.39,t>18?2:1);}
+}
+function tread(c:C,r:RoomDef,a:number,b:number,f:number){if(r.rows[f]?.slice(a,b+1)!=='='.repeat(b-a+1))return;const y=px(f);for(const [tx,d] of [[a,-1],[b,1]] as const){const x=px(tx+.5);if(at(r,tx+d,f)!=='#')continue;const u=px(tx+(d===1?1:0));seg(c,DARK,u,y+13,x,y+3,4);seg(c,WOOD,u,y+13,x,y+3,2);ink(c,EDGE,x-2,y+3,5);}}
+function post(c:C,x:number,y:number,f:number){if(f-y<5)return;ink(c,DARK,x-4,y,9,f-y);ink(c,BARK,x-3,y+1,7,f-y-2);ink(c,EDGE,x-2,y+3,1,f-y-5);ink(c,WOOD,x-6,f-4,13,4);ink(c,EDGE,x-4,f-4,9);}
+function tree(c:C,r:RoomDef,tx:number,f:number){if(!dry(r,tx-4,tx+4,f,5))return;const x=px(tx+.5),y=px(f);seg(c,DARK,x,y-2,x+4,y-47,9);seg(c,BARK,x,y-2,x+4,y-47,5);seg(c,WOOD,x-2,y-4,x+2,y-43,2);for(const [u,v] of [[-27,-52],[-13,-68],[18,-67],[30,-48]] as const){seg(c,DARK,x+3,y-27,x+u,y+v,4);seg(c,BARK,x+3,y-27,x+u,y+v,2);for(let j=0;j<14;j++){const k=hash2(tx+j,v,232),z=hash2(tx,j+u,232),a=x+u+Math.round((k-.5)*38),b=y+v+Math.round((z-.5)*25);ink(c,j%3?OLIVE:REED,a,b,5+Math.floor(k*11),3+Math.floor(z*5));}}for(const d of [-1,1]){seg(c,DARK,x,y-4,x+d*23,y-1,3);seg(c,BARK,x,y-4,x+d*22,y-2,1);}}
+function reed(c:C,r:RoomDef,tx:number,f:number){if(!dry(r,tx-1,tx+1,f,3))return;const x=px(tx+.5),y=px(f);for(let j=0;j<7;j++){const u=x-11+j*4,h=12+Math.floor(hash2(tx,j,232)*15);seg(c,j%2?REED:OLIVE,x+j-3,y-1,u,y-h,2);if(j%3===0)ink(c,WOOD,u-1,y-h-2,3,4);}}
+function local(c:C,r:RoomDef){for(const f of L.ladderTreads)tread(c,r,L.ladder[0],L.ladder[1],f);tread(c,r,...L.bridge);
+ if(dry(r,77,83,33,4)){const a=px(77),b=px(84),f=px(33);ink(c,'#4a5c47',a+8,f-57,b-a-16,5);ink(c,WOOD,a+9,f-56,b-a-18,2);for(const x of [a+13,b-13])post(c,x,f-52,f);for(let x=a+10;x<b-10;x+=4)ink(c,x%3?OLIVE:REED,x,f-61,3,5);}
+ for(let x=L.terrace[0];x<=L.terrace[1];x++)if(dry(r,x,x,11)){const u=px(x),f=px(11);ink(c,DARK,u+2,f-3,12,3);ink(c,WOOD,u+3,f-3,10);if(x%5===0)ink(c,EDGE,u+3,f-5,7,2);}
+ for(let x=L.water[0];x<=L.water[2];x++){const u=px(x)+2;if(at(r,x,13)==='~'&&at(r,x,12)==='.')ink(c,GLINT,u,px(13)-1,6+Math.floor(hash2(x,13,232)*7));if(at(r,x,15)==='~'&&at(r,x,16)==='#'&&hash2(x,15,232)>.6)ink(c,WET,u,px(16)-3,11,2);}
+ for(const x of [35,46,57])if(at(r,x,11)==='#'&&at(r,x,12)==='.'&&r.rows.slice(13,16).every(s=>s[x]==='~')&&at(r,x,16)==='#'){const u=px(x+.5);post(c,u,px(12),px(16));ink(c,WET,u-3,px(13),7,3);}
+ tree(c,r,19,11);tree(c,r,62,11);reed(c,r,9,11);reed(c,r,30,11);reed(c,r,67,11);reed(c,r,76,11);
+ if(dry(r,69,79,11,5)){const x=px(74.5),f=px(11);ink(c,'#49594c',x-29,f-56,58,24);for(let j=-33;j<=33;j++){const top=f-72+Math.floor(Math.abs(j)*.36);ink(c,'#666750',x+j,top,1,12);}ink(c,'#887e5b',x-22,f-55,44);ink(c,'#425347',x-8,f-46,10,14);}
+}
+export function rimRiverEndArchitecture(room:RoomDef,end:RoomDef|undefined,road:RoomDef|undefined,base?:Painter):Painter|undefined{const here=isAuthoredRimRiverEnd(room),old=isAuthoredRimRiverRoad(room);if((!here&&!old)||!riverEndLinked(here?room:end,old?room:road))return base;return(c,l)=>{if(!here)base?.(c,l);c.save();if(here)local(c,room);else for(const f of L.roadTreads)tread(c,room,L.road[0],L.road[1],f);c.restore();};}

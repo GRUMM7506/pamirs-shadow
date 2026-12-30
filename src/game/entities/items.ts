@@ -1,5 +1,24 @@
+import {RIM_NEON_END_ROOM,isAuthoredRimNeonEnd} from '../../world/neon-rim-end-route';
+import {RIM_CLOUD_END_ROOM,isAuthoredRimCloudEnd} from '../../world/cloud-rim-end-route';
+import {RIM_RIVER_END_ROOM,isAuthoredRimRiverEnd} from '../../world/river-rim-end-route';
+import {RIM_WIND_END_ROOM,isAuthoredRimWindEnd} from '../../world/wind-rim-end-route';
+import {drawCampSamovar} from '../../gfx/expedition-pamir-camp';
+import {CAMP_REST_WORDS} from '../../story/expedition-pamir-camp';
+import {SHARIF_ARCH_ROOM,isAuthoredSharifArch} from '../../world/sharif-arch-route';
+import {isAuthoredRestCamp} from '../../world/pamir-camp-rest';
+import { canTakeHook, hookShrineUnlocked, isAuthoredHookShrine } from '../../world/expedition-hook-shrine';
+import { expeditionHookLesson } from '../../story/expedition-hook';
+import { atlas, expedition } from '../../world/expedition-mode';
+import { isAuthoredCaveMouth } from '../../world/cave-mouth';
+import { canTakeWings, isAuthoredWingShrine } from '../../world/wing-shrine';
+import { publicNames } from '../../world/sogd-names';
+import { expeditionWingLesson } from '../../story/expedition-wings';
+import { expeditionLightLesson } from '../../story/expedition-shrine';
+import { shoreVisit } from '../shore-visit';
+import { POOL_HEART_NOTICE } from '../../story/expedition-underground-pool';
 /** Предметы, точки сохранения, святилища, надписи, снаряды. */
 import { TILE } from '../../config';
+import { ACTIONS, fillKeys, type Device, type Input } from '../../engine/input';
 import { animFrame, drawFrame, drawSprite, getAtlas } from '../../gfx/atlas';
 import { makeCanvas, mix, rgba } from '../../gfx/canvas';
 import { textWidth, wrapText } from '../../gfx/font';
@@ -13,6 +32,7 @@ import { Entity, type HitKind } from '../entity';
 import type { Play } from '../play';
 import type { Ability } from '../player';
 import { amuletOn } from '../amulets';
+import { copperCacheVisible } from '../copper-glint';
 import { coinLuck } from '../skins';
 
 export function itemKey(p: Play, x: number, y: number, kind: string): string {
@@ -326,6 +346,12 @@ function chaiLantern(): HTMLCanvasElement[] {
   return lanternArt;
 }
 
+const MOUTH_TEA = {
+  ru: { prompt: 'Отдохнуть и сохраниться', touch: 'Стик вверх: сохранить игру', saved: 'Чай налит. Игра сохранена.' },
+  tg: { prompt: 'Дам гир ва захира кун', touch: 'Ба боло: бозиро захира кун', saved: 'Чой рехта шуд. Бозӣ захира шуд.' },
+  en: { prompt: 'Rest and save', touch: 'Stick up: save the game', saved: 'Tea poured. Game saved.' },
+} as const;
+
 export class SavePoint extends Entity {
   sitting = false;
   steam = 0;
@@ -343,6 +369,9 @@ export class SavePoint extends Entity {
   get near(): boolean {
     return false;
   }
+  // Ordinary samovars keep their existing behavior; the authored last-pass
+  // station may require its real local ladder witness before the same rest.
+  protected canRest(_p:Play):boolean {return true;}
   override update(p: Play): void {
     const pl = p.player;
     const near = Math.abs(pl.cx - this.cx) < 36 && Math.abs(pl.bottom - (this.y + this.h)) < 20;
@@ -354,12 +383,22 @@ export class SavePoint extends Entity {
       }
       return;
     }
-    if (near && pl.onGround && p.input.pressed('up') && pl.state === 'normal') this.rest(p);
-    if (this.t % 6 === 0) {
-      p.parts.spawn(this.cx + 29 + p.rng.range(-1, 1), this.y + 3, p.rng.range(-0.1, 0.1), -0.35, 50, 'rgba(255,255,255,0.35)', 1, -0.002);
+    if (near && pl.onGround && p.input.pressed('up') && pl.state === 'normal' && this.canRest(p)) this.rest(p);
+    if (this.t % 6 === 0 && !(expedition && this.saveId === 'l_wreck')) {
+      const camp=this.campTea(p);
+      p.parts.spawn(this.cx + (camp?23:29) + p.rng.range(-1, 1), this.y + (camp?8:3), p.rng.range(-0.1, 0.1), -0.35, 50, 'rgba(255,255,255,0.35)', 1, -0.002);
+
     }
   }
+  private campTea(p:Play) {
+    return expedition&&!atlas&&!p.rush&&(this.saveId==='p_camp'&&isAuthoredRestCamp(p.def)||this.saveId===RIM_WIND_END_ROOM&&isAuthoredRimWindEnd(p.def))?CAMP_REST_WORDS[p.game.settings.lang]:null;
+  }
+  private sharifTea(p:Play) {
+    return expedition&&!atlas&&!p.rush&&(this.saveId===SHARIF_ARCH_ROOM&&isAuthoredSharifArch(p.def)||this.saveId===RIM_RIVER_END_ROOM&&isAuthoredRimRiverEnd(p.def)||this.saveId===RIM_CLOUD_END_ROOM&&isAuthoredRimCloudEnd(p.def)||this.saveId===RIM_NEON_END_ROOM&&isAuthoredRimNeonEnd(p.def))?CAMP_REST_WORDS[p.game.settings.lang]:null;
+  }
   rest(p: Play): void {
+    if (!p.rush && p.def.zone !== 'lake' && p.save.flags.fj_rare_isk)
+      p.save.flags.fj_rare_isk = shoreVisit(p.save.flags.fj_rare_isk, 'rest');
     const pl = p.player;
     this.sitting = true;
     pl.state = 'sit';
@@ -372,11 +411,19 @@ export class SavePoint extends Entity {
     p.light = p.save.lightMax;
     p.save.room = p.def.id;
     p.save.saveId = this.saveId;
-    p.autosave();
-    p.toastMsg('Чай налит. Игра сохранена.', '#ffd46b');
+    this.persistRest(p);
+    const tea = expedition && !atlas && isAuthoredCaveMouth(p.def) ? MOUTH_TEA[p.game.settings.lang] : undefined;
+    p.toastMsg(this.campTea(p)?.saved ?? this.sharifTea(p)?.saved ?? tea?.saved ?? (expedition && this.saveId === 'l_wreck'
+      ? 'Воздух восстановлен. Игра сохранена.' : 'Чай налит. Игра сохранена.'), '#ffd46b');
     sound.sfx('save');
     sound.intensity(-1);
     p.parts.burst(this.cx, this.y + 20, 20, '#ffd46b', 1.5, p.rng, 40, -0.02, 1, PK.GLOW);
+    this.openRestMenu(p);
+  }
+  /** Default samovar persistence, preserving legacy editor-draft behavior. */
+  protected persistRest(p:Play):void {p.autosave();}
+  /** Presentation only; native rest and persistence remain in rest(). */
+  protected openRestMenu(p:Play):void {
     void import('../../ui/chaykhana').then((m) => {
       // пока меню грузилось, могло открыться другое окно (пауза) — его не затираем
       if (this.sitting && !p.modal) p.modal = new m.ChaykhanaMenu(this);
@@ -397,6 +444,25 @@ export class SavePoint extends Entity {
     p.parts.burst(this.cx, this.y + 20, 20, '#ffd46b', 1.5, p.rng, 40, -0.02, 1, PK.GLOW);
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (expedition && this.saveId === 'l_wreck') {
+      ctx.fillStyle='#1a3038';ctx.fillRect(x+14,y+8,66,32);
+      ctx.fillStyle='#9e6f4e';ctx.fillRect(x+16,y+12,62,6);
+      ctx.fillStyle='#ffce80';ctx.fillRect(x+16,y+12,62,2);
+      ctx.fillStyle='#576e70';ctx.fillRect(x+55,y-22,23,33);
+      ctx.fillStyle='#ecdec1';ctx.fillRect(x+57,y-20,19,29);
+      ctx.fillStyle='#c15045';ctx.fillRect(x+64,y-12,5,15);ctx.fillRect(x+59,y-7,15,5);
+      if (!this.sitting && Math.abs(p.player.cx-this.cx)<36 && Math.abs(p.player.bottom-this.y-this.h)<20)
+        prompt(p,x+48,y-32,'Отдохнуть');
+      return;
+    }
+    const camp=this.campTea(p);
+    if(camp){
+      drawCampSamovar(ctx,x+this.w/2,y+this.h,p.time);
+      const pl=p.player;
+      if(!this.sitting&&this.canRest(p)&&Math.abs(pl.cx-this.cx)<36&&Math.abs(pl.bottom-this.y-this.h)<20)
+        prompt(p,x+this.w/2,y-32,camp.prompt);
+      return;
+    }
     ctx.drawImage(chaykhanaArt(p.zone.accent), x - CHAI_OX, y - 16 - CHAI_OY);
     // пар из чайника на самоваре: колечки поднимаются и тают (по времени, без случайности)
     for (let i = 0; i < 4; i++) {
@@ -415,8 +481,10 @@ export class SavePoint extends Entity {
     const lt = chaiLantern();
     ctx.drawImage(lt[Math.sin(p.time * 0.3) + Math.sin(p.time * 0.17) > 1.2 ? 1 : 0]!, lx - 4 + sw, y - 21);
     const pl = p.player;
-    if (!this.sitting && Math.abs(pl.cx - this.cx) < 36 && Math.abs(pl.bottom - (this.y + this.h)) < 20)
-      prompt(p, x + this.w / 2, y - 32, 'Отдохнуть');
+    if (!this.sitting && Math.abs(pl.cx - this.cx) < 36 && Math.abs(pl.bottom - (this.y + this.h)) < 20) {
+      const tea = expedition && !atlas && isAuthoredCaveMouth(p.def) ? MOUTH_TEA[p.game.settings.lang] : undefined;
+      prompt(p, x + this.w / 2, y - 32, this.sharifTea(p)?.prompt ?? (tea ? p.game.input.device === 'touch' ? tea.touch : tea.prompt : 'Отдохнуть'));
+    }
   }
   override lights(p: Play): void {
     p.lightLayer.add(this.cx, this.y - 6, 120, '#ffb05a', 0.45, 0.08);
@@ -536,6 +604,8 @@ export class CoinCache extends Entity {
     ty: number,
     readonly amount: number,
     readonly key: string,
+    readonly purse = false,
+    private readonly revealed?: (p:Play)=>boolean,
   ) {
     super();
     this.x = tx * TILE + 3;
@@ -545,6 +615,7 @@ export class CoinCache extends Entity {
     this.hittable = true;
   }
   override onHit(p: Play): boolean {
+    if(this.revealed&&!this.revealed(p))return false;
     this.open(p);
     return true;
   }
@@ -552,19 +623,35 @@ export class CoinCache extends Entity {
     this.open(p);
   }
   open(p: Play): void {
-    if (this.dead) return;
+    if(this.dead||(this.revealed&&!this.revealed(p)))return;
     this.dead = true;
     p.save.collected.push(this.key);
-    dropCoins(p, this.cx, this.cy - 4, this.amount);
+    // The sealed purse is one transaction, even if the player immediately reloads.
+    if (this.purse) {
+      p.save.coins += this.amount;
+      p.ring(this.cx, this.cy, 30, '#ffd46b', 20);
+      p.autosave();
+    } else dropCoins(p, this.cx, this.cy - 4, this.amount);
     sound.sfx('chest');
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if(this.revealed&&!this.revealed(p))return;
     // сундучок, окованный медью; по замку пробегает искра
     const c = chestArt();
     ctx.drawImage(c, x + 5 - Math.floor(c.width / 2), y + 10 - c.height);
     twinkle(ctx, x + 6, y + 3, (p.time + this.amount * 11) % 70);
+    // A small in-sprite clasp highlight, never a world-space beacon or a reveal.
+    if (!this.dead && copperCacheVisible(p,this.cx,this.cy) && !p.save.collected.includes(this.key)) {
+      ctx.save();
+      ctx.fillStyle=p.time%80<40?'#e8ad72':'#d49863';
+      ctx.fillRect(x+2,y+3,1,2);
+      ctx.fillRect(x+8,y+3,1,2);
+      ctx.restore();
+    }
   }
   override lights(p: Play): void {
+    if(this.revealed&&!this.revealed(p))return;
+    if (this.purse && p.map.get(Math.floor(this.cx/TILE), Math.floor(this.cy/TILE)) === T.FAKE && p.fakeAlpha > 0.5) return;
     p.lightLayer.add(this.cx, this.cy, 26, '#ffd46b', 0.3, 0.2);
   }
 }
@@ -612,6 +699,7 @@ export class Upgrade extends Entity {
     ty: number,
     readonly kind: 'heart' | 'vessel',
     readonly key: string,
+    private readonly poolRevealed?: (p:Play)=>boolean,
   ) {
     super();
     this.x = tx * TILE + 3;
@@ -620,7 +708,7 @@ export class Upgrade extends Entity {
     this.h = 10;
   }
   override onTouch(p: Play): void {
-    if (this.dead) return;
+    if (this.dead || (this.poolRevealed && !this.poolRevealed(p))) return;
     this.dead = true;
     p.save.collected.push(this.key);
     sound.sfx('upgrade');
@@ -630,11 +718,12 @@ export class Upgrade extends Entity {
     p.parts.burst(this.cx, this.cy, 30, this.kind === 'heart' ? '#ff5a8a' : '#ffd46b', 3, p.rng, 40, 0, 1, PK.GLOW);
     if (this.kind === 'heart') {
       p.save.heartShards++;
+      const poolNotice=this.poolRevealed?POOL_HEART_NOTICE[p.game.settings.lang]:undefined;
       if (p.save.heartShards % 2 === 0) {
         p.save.maxHp++;
         p.hp = p.maxHearts;
-        p.toastMsg('Сердце стало крепче! +1 к здоровью', '#ff7aa0');
-      } else p.toastMsg('Осколок сердца (1/2). Найди ещё один.', '#ff7aa0');
+        p.toastMsg(poolNotice?.[1]??'Сердце стало крепче! +1 к здоровью', '#ff7aa0');
+      } else p.toastMsg(poolNotice?.[0]??'Осколок сердца (1/2). Найди ещё один.', '#ff7aa0');
     } else {
       p.save.lightMax++;
       p.light = p.save.lightMax;
@@ -642,12 +731,14 @@ export class Upgrade extends Entity {
     }
     p.autosave();
   }
-  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if(this.poolRevealed&&!this.poolRevealed(p))return;
     const bob = Math.round(Math.sin(this.t * 0.08) * 2);
     drawSprite(ctx, this.kind === 'heart' ? 'heart_shard' : 'vessel', x + 5, y + 10 + bob);
     twinkle(ctx, x + 2, y + 2 + bob, this.t % 56);
   }
   override lights(p: Play): void {
+    if(this.poolRevealed&&!this.poolRevealed(p))return;
     p.lightLayer.add(this.cx, this.cy, 40, this.kind === 'heart' ? '#ff5a8a' : '#ffd46b', 0.5, 0.2);
   }
 }
@@ -656,11 +747,14 @@ export { ABILITY_INFO } from '../../story/abilities';
 
 export class Shrine extends Entity {
   taken: boolean;
+  private readonly authoredWing: boolean;
+  private readonly authoredHook: boolean;
   constructor(
     tx: number,
     ty: number,
     readonly ability: Ability,
     p: Play,
+    readonly needFlag = '',
   ) {
     super();
     this.w = 24;
@@ -668,14 +762,23 @@ export class Shrine extends Entity {
     this.x = tx * TILE + TILE / 2 - 12;
     this.y = (ty + 1) * TILE - 28;
     this.taken = p.has(ability);
+    this.authoredWing = expedition && !atlas && !p.rush && ability === 'double' && isAuthoredWingShrine(p.def);
+    this.authoredHook = expedition && !atlas && !p.rush && ability === 'hook' && isAuthoredHookShrine(p.def);
+  }
+  private offered(p: Play): boolean {
+    return !this.taken && (this.authoredWing ? publicNames(p.save.flags)
+      : this.authoredHook ? hookShrineUnlocked(p.save)
+      : !this.needFlag || (p.save.flags[this.needFlag] ?? 0) > 0);
   }
   override update(p: Play): void {
-    if (!this.taken && this.t % 4 === 0) {
+    if (this.offered(p) && this.t % 4 === 0) {
       p.parts.spawn(this.cx + p.rng.range(-6, 6), this.y + 8, 0, -0.4, 40, '#ffd46b', 1, 0, PK.GLOW);
     }
   }
   override onTouch(p: Play): void {
-    if (this.taken) return;
+    if (!this.offered(p) || p.has(this.ability)) return;
+    if (this.authoredWing && !canTakeWings(p.save.flags, p.player, { bottom: this.y + this.h, cx: this.cx })) return;
+    if (this.authoredHook && !canTakeHook(p.save, p.player, { bottom: this.y + this.h, cx: this.cx })) return;
     this.taken = true;
     p.save.abilities.push(this.ability);
     p.hitstop = 30;
@@ -686,18 +789,24 @@ export class Shrine extends Entity {
     sound.sfx('ability');
     p.autosave();
     void import('../../ui/dialog').then((m) => {
-      p.modal = m.abilityModal(p, this.ability);
+      if (this.authoredWing && (p.modal || !isAuthoredWingShrine(p.def))) return;
+      if (this.authoredHook && (p.modal || !isAuthoredHookShrine(p.def))) return;
+      const lesson = this.authoredWing ? { ...expeditionWingLesson[p.game.settings.lang], tapAdvance: true }
+        : this.authoredHook ? { ...expeditionHookLesson[p.game.settings.lang], tapAdvance: true }
+        : expedition && !atlas && p.def.id === 'r_shrine' && this.ability === 'light'
+          ? expeditionLightLesson[p.game.settings.lang] : undefined;
+      p.modal = m.abilityModal(p, this.ability, lesson);
     });
   }
-  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     drawSprite(ctx, 'shrine', x + 12, y + 28);
-    if (!this.taken) {
+    if (this.offered(p)) {
       const bob = Math.round(Math.sin(this.t * 0.06) * 2);
       drawSprite(ctx, 'orb', x + 12, y + 7 + bob);
     }
   }
   override lights(p: Play): void {
-    if (!this.taken) p.lightLayer.add(this.cx, this.y + 6, 70, '#ffd46b', 0.6, 0.15);
+    if (this.offered(p)) p.lightLayer.add(this.cx, this.y + 6, 70, '#ffd46b', 0.6, 0.15);
   }
 }
 
@@ -749,9 +858,18 @@ export class Anchor extends Entity {
   }
 }
 
+/** A ring bolted upright to the old overlapping Watch Rear brace. */
+export class RearAscentAnchor extends Anchor {
+  override render(ctx:CanvasRenderingContext2D,p:Play,x:number,y:number):void{
+    ctx.fillStyle='#384956';ctx.fillRect(x+3,y+6,3,6);
+    ctx.fillStyle='#82909a';ctx.fillRect(x+4,y+6,1,5);ctx.fillRect(x+1,y+11,7,1);
+    super.render(ctx,p,x,y);
+  }
+}
+
 export class Crystal extends Entity {
   glow = 0;
-  constructor(tx: number, ty: number) {
+  constructor(tx: number, ty: number, readonly reflector = false) {
     super();
     this.x = tx * TILE + 3;
     this.y = ty * TILE + 6;
@@ -775,16 +893,40 @@ export class Crystal extends Entity {
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
     drawSprite(ctx, 'crystal', x + 5, y + 10);
   }
+  renderEmit(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (!this.reflector || this.glow <= 0) return;
+    // A short reflection skims the upper support only. It never points into
+    // the void or acts as a collision surface, switch, or persistent unlock.
+    ctx.save();
+    const alpha = ctx.globalAlpha, fade = Math.min(1, this.glow / 45);
+    for (const [dx,dy,w] of [[17,-4,3],[34,-9,5],[56,-15,5],[83,-21,4]] as const) {
+      const phase = .72 + .28 * Math.sin(p.time / 13 + dx / 18);
+      ctx.globalAlpha = alpha * fade * phase * .85;
+      ctx.fillStyle = '#bdbce6';
+      ctx.fillRect(x + dx, y + dy, w, 1);
+      ctx.fillStyle = '#8476b2';
+      ctx.fillRect(x + dx + w - 1, y + dy - 2, 2, 2);
+    }
+    ctx.restore();
+  }
   override lights(p: Play): void {
     const k = this.glow > 0 ? 1 : 0.35;
     p.lightLayer.add(this.cx, this.cy, 34 + (this.glow > 0 ? 50 : 0), '#a88cff', 0.4 * k, 0.15);
   }
 }
 
+// Compile once, without a global flag: unknown braces keep the legacy sign.
+const SIGN_KEY_TOKEN = new RegExp('\\{(?:' + ACTIONS.join('|') + ')\\}');
+
 /** Надпись на стене/табличка — текст появляется рядом. */
 export class Sign extends Entity {
   lines: string[];
   private boxW: number;
+  private readonly keyHints: boolean;
+  private keyInput?: Input;
+  private keyDevice?: Device;
+  private keyRevision = -1;
+  private resolvedText?: string;
   show = 0;
   constructor(
     tx: number,
@@ -801,6 +943,22 @@ export class Sign extends Entity {
     this.x = tx * TILE + 1;
     this.y = ty * TILE;
     this.lines = wrapText(text, 170);
+    this.boxW = Math.max(...this.lines.map((l) => textWidth(l))) + 10;
+    this.keyHints = expedition && !atlas && SIGN_KEY_TOKEN.test(text);
+  }
+  /** Reflow only a dynamic Expedition sign, and only when its real
+   * device or input-label revision changes. Keep unchanged wraps alive. */
+  private refreshKeyHints(p: Play): void {
+    if (!this.keyHints || !expedition || atlas || p.rush) return;
+    const input = p.input;
+    if (!input || (this.keyInput === input && this.keyRevision === input.labelRev && this.keyDevice === input.device)) return;
+    this.keyInput = input;
+    this.keyRevision = input.labelRev;
+    this.keyDevice = input.device;
+    const resolved = fillKeys(this.text, input);
+    if (resolved === this.resolvedText) return;
+    this.resolvedText = resolved;
+    this.lines = wrapText(resolved, 170);
     this.boxW = Math.max(...this.lines.map((l) => textWidth(l))) + 10;
   }
   override update(p: Play): void {
@@ -831,7 +989,10 @@ export class Sign extends Entity {
       ctx.globalAlpha = 1;
     }
     // текст — поверх стен и темноты, у края экрана не уезжает за край и уступает место HUD
-    if (this.show > 0.05) signLabel(p, x + 7, y - 6, this.lines, this.boxW, this.show);
+    if (this.show > 0.05) {
+      this.refreshKeyHints(p);
+      signLabel(p, x + 7, y - 6, this.lines, this.boxW, this.show);
+    }
   }
 }
 

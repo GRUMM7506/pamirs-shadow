@@ -114,6 +114,9 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
+  const world = url.searchParams.get('world');
+  // The recovery address carries only the edition, never a transfer, draft or direct-room parameter.
+  const repair = world === 'classic' || world === 'expedition' || world === 'atlas' ? REPAIR + '#world=' + world : REPAIR;
   url.search = '';
   const path = url.href;
   if (REPAIR_PATHS.has(path)) {
@@ -130,8 +133,8 @@ self.addEventListener('fetch', (e) => {
         await cache.put(SHELL, shell.clone()).catch(() => {});
         return shell;
       }
-      return Response.redirect(REPAIR, 302);
-    }).catch(() => Response.redirect(REPAIR, 302)));
+      return Response.redirect(repair, 302);
+    }).catch(() => Response.redirect(repair, 302)));
     return;
   }
   if (!known.has(path)) return;

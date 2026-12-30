@@ -67,10 +67,9 @@ export class PhotoMode implements Modal {
     if (inp.down('right')) dx += sp;
     if (inp.down('up')) dy -= sp;
     if (inp.down('down')) dy += sp;
-    const mx = Math.max(0, p.map.pw - VIEW_W);
-    const my = Math.max(0, p.map.ph - VIEW_H);
-    cam.x = p.map.pw <= VIEW_W ? cam.x : clamp(cam.x + dx, 0, mx);
-    cam.y = p.map.ph <= VIEW_H ? cam.y : clamp(cam.y + dy, 0, my);
+    cam.fit();
+    cam.x = clamp(cam.x + dx / cam.zoom, 0, p.map.pw - cam.viewW);
+    cam.y = clamp(cam.y + dy / cam.zoom, 0, p.map.ph - cam.viewH);
     cam.px = cam.x;
     cam.py = cam.y;
   }
@@ -78,8 +77,8 @@ export class PhotoMode implements Modal {
   exit(p: Play): void {
     this.done = true;
     p.game.hideOverlay = false;
-    p.cam.x = p.cam.px = this.x0;
-    p.cam.y = p.cam.py = this.y0;
+    p.cam.x = p.cam.px = clamp(this.x0, 0, p.map.pw - p.cam.viewW);
+    p.cam.y = p.cam.py = clamp(this.y0, 0, p.map.ph - p.cam.viewH);
     p.input.consume();
     sound.sfx('menu', 0.8, 0.4);
   }

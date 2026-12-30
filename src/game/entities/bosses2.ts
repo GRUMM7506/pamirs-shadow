@@ -1,3 +1,10 @@
+import {isAuthoredTugaiHeart,TUGAI_HEART_LAYOUT} from '../../world/tugai-heart-route';
+import {drawHeartLungeTell} from '../../gfx/expedition-tugai-heart';
+import {TILE} from '../../config';
+import {T} from '../../engine/tilemap';
+import {paintDenHoofTell} from '../../gfx/expedition-tugai-den';
+import {expedition,atlas} from '../../world/expedition-mode';
+import {isAuthoredTugaiDen,TUGAI_DEN_LAYOUT} from '../../world/tugai-den-route';
 /**
  * Стражи вне песни — Тигровая балка. Они не нужны для концовки: это испытание для тех, кто свернул с тропы.
  * Секач берёт напором (таран, комья, клыки, подсвинки), Албасты — хитростью (нырок, огни, трясина, колья).
@@ -152,9 +159,17 @@ export class Boar extends Boss {
   private runs = 0;
   private last = -1;
   private squeals = 0;
+  readonly authored:boolean;
   constructor(p: Play, tx: number, ty: number) {
-    super(p, tx, ty, 46, 30, 62);
+    const authored=expedition&&!atlas&&!p.rush&&isAuthoredTugaiDen(p.def);
+    super(p, tx, ty, 46, 30, authored?27:62);
+    this.authored=authored;
+    if(authored)this.touchDamage=0;
   }
+  override shouldWake(p:Play):boolean{
+    return this.authored?p.player.cx<TUGAI_DEN_LAYOUT.wake*TILE&&p.player.bottom===TUGAI_DEN_LAYOUT.lane[2]*TILE&&p.player.onGround:super.shouldWake(p);
+  }
+
   override fight(p: Play): void {
     const pl = p.player;
     const dx = pl.cx - this.cx;
@@ -243,7 +258,7 @@ export class Boar extends Boss {
         const n = this.phase;
         if (this.stateT >= 34 && this.squeals < n && (this.stateT - 34) % 32 === 0) {
           const fromL = this.squeals % 2 === 0 ? pl.cx > p.map.pw / 2 : pl.cx <= p.map.pw / 2;
-          p.ents.push(new Piglet(fromL ? 150 : p.map.pw - 40, floor, fromL ? 1 : -1));
+          p.ents.push(new Piglet(this.authored?(fromL?33:72)*TILE:fromL ? 150 : p.map.pw - 40, floor, fromL ? 1 : -1));
           this.squeals++;
           sound.sfx('screech', 1.8, 0.4);
         }
@@ -253,7 +268,7 @@ export class Boar extends Boss {
       case 5:
         // оглушён: искры из глаз, окно для ударов
         if (this.stateT % 8 === 0) p.parts.spawn(this.cx + this.facing * 12 + p.rng.range(-6, 6), this.y - 2, p.rng.range(-0.5, 0.5), -0.9, 24, '#ffd46b', 1, 0.04, PK.GLOW);
-        if (this.stateT > 74 - this.phase * 8) this.setState(0);
+        if (this.stateT > (this.authored?106:74) - this.phase * 8) this.setState(0);
         break;
       case 6:
         if (this.stateT > 30 - this.phase * 4) this.setState(0);
@@ -273,6 +288,7 @@ export class Boar extends Boss {
     const st0 = this.state;
     const f0 = this.facing;
     super.update(p);
+    if(this.authored)this.touchDamage=this.awake&&this.introT===0&&this.dyingT===0&&this.state===1&&this.stateT>=36?1:0;
     this.dress(p, st0, f0);
   }
   override onHit(p: Play, dmg: number, dir: number, kind: Parameters<Boss['onHit']>[3]): boolean {
@@ -349,6 +365,13 @@ export class Boar extends Boss {
     p.lightLayer.add(ex, ey, this.phase === 3 ? 20 : 16, c, this.windup > 0 ? 1 : 0.75, 0.1);
     // тёплый отсвет на холке: в тёмном логове туша не тонет в лесу
     p.lightLayer.add(this.cx + this.facing * 2, this.y + this.h - 26, 40, '#e0b078', 0.06, 0, false, true);
+  }
+  override renderFx(ctx:CanvasRenderingContext2D,p:Play,camX:number,camY:number):void {
+    super.renderFx(ctx,p,camX,camY);
+    if(!expedition||atlas||p.rush||p.bossActive!==this||!isAuthoredTugaiDen(p.def)||
+      !this.awake||this.introT>0||this.dyingT>0||this.state!==1||this.stateT>=36)return;
+    paintDenHoofTell(ctx,this.cx,this.y+this.h,this.facing,this.stateT,camX,camY,
+      (x,f)=>p.map.get(x,f)===T.SOLID&&p.map.get(x,f-1)===T.EMPTY);
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = this.facing;
@@ -765,12 +788,18 @@ export class Albasty extends Boss {
   private sy = 0;
   private dir = 1;
   private again = false;
+  readonly authored:boolean;
+  private authoredFrom=0;
+  private authoredTo=0;
   constructor(p: Play, tx: number, ty: number) {
-    super(p, tx, ty, 22, 36, 58);
+    const authored=expedition&&!atlas&&!p.rush&&isAuthoredTugaiHeart(p.def);
+    super(p, tx, ty, 22, 36, authored?22:58);
+    this.authored=authored;
+    if(authored)this.touchDamage=0;
     this.flies = true;
     let fy = this.y + this.h;
     while (fy < p.map.ph && !p.map.solidRect(this.x, fy, this.w, 1)) fy++;
-    this.floorY = fy;
+    this.floorY = authored?TUGAI_HEART_LAYOUT.lane[2]*TILE:fy;
   }
   override idle(): void {
     this.y = this.homeY + Math.sin(this.animT * 0.04) * 5;
@@ -779,7 +808,58 @@ export class Albasty extends Boss {
     this.x += (tx - this.cx) * k;
     this.y += (ty - this.cy) * k;
   }
+  override shouldWake(p:Play):boolean {
+    if(!this.authored)return super.shouldWake(p);
+    const pl=p.player;
+    return pl.onGround&&pl.bottom===this.floorY&&pl.cx>TUGAI_HEART_LAYOUT.wake*TILE&&pl.cx<95*TILE;
+  }
+  private setAuthoredLunge(from:number,to:number):void{
+    this.authoredFrom=from;this.authoredTo=to;
+    this.facing=to>from?1:-1;
+    this.setState(1);
+    this.tell(34,0.8);
+  }
+  private fightAuthored(p:Play):void {
+    const [left,right]=TUGAI_HEART_LAYOUT.lane;
+    const l=(left+.5)*TILE,r=(right+.5)*TILE,floor=this.floorY;
+    this.touchDamage=0;
+    if(this.state===0){
+      this.glide((l+r)/2,floor-80,0.08);
+      if(this.stateT>=48){
+        const toLeft=p.player.cx<(l+r)/2;
+        this.again=this.phase===3&&p.player.cx>=67*TILE&&p.player.cx<=86*TILE;
+        this.setAuthoredLunge(toLeft?r:l,toLeft?l:r);
+      }
+      return;
+    }
+    if(this.state===1){
+      const duration=54-this.phase*4;
+      const over=floor-29;
+      if(this.stateT<34){
+        this.glide(this.authoredFrom,over,0.13);
+        return;
+      }
+      if(this.stateT===34)sound.sfx('dash',0.6);
+      const t=Math.min(1,(this.stateT-34)/duration);
+      this.x=this.authoredFrom+(this.authoredTo-this.authoredFrom)*t-this.w/2;
+      this.y=over+19*Math.sin(t*Math.PI)-this.h/2;
+      this.touchDamage=1;
+      if(t>=1){
+        this.touchDamage=0;
+        if(this.again){
+          this.again=false;
+          this.setAuthoredLunge(this.authoredTo,this.authoredFrom);
+        }else this.setState(6);
+      }
+      return;
+    }
+    if(this.state===6){
+      this.glide(this.authoredTo,floor-12,0.2);
+      if(this.stateT>126-this.phase*6)this.setState(0);
+    }
+  }
   override fight(p: Play): void {
+    if(this.authored){this.fightAuthored(p);return;}
     const pl = p.player;
     const dx = pl.cx - this.cx;
     const floor = this.floorY;
@@ -960,6 +1040,7 @@ export class Albasty extends Boss {
     this.dress(p);
   }
   override onHit(p: Play, dmg: number, dir: number, kind: Parameters<Boss['onHit']>[3]): boolean {
+    if(this.authored&&this.state!==6)return false;
     const fl = this.flashT;
     const r = this.sunk ? false : super.onHit(p, dmg, dir, kind);
     if (this.flashT === 5 && fl !== 5) {
@@ -1485,6 +1566,14 @@ export class Albasty extends Boss {
   override renderFx(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {
     super.renderFx(ctx, p, camX, camY);
     if (this.dyingT > 0) return;
+    if(this.authored){
+      if(expedition&&!atlas&&!p.rush&&p.bossActive===this&&this.awake&&!this.introT&&
+        this.state===1&&this.stateT<34&&this.windup>0){
+        drawHeartLungeTell(ctx,this.authoredFrom,this.floorY-29,Math.sign(this.authoredTo-this.authoredFrom),
+          this.stateT,camX,camY,(x,y)=>p.map.at(x,y)===T.EMPTY);
+      }
+      return;
+    }
     if (this.state === 2) {
       // нити от ладоней к огням, что ещё кружат: она их держит
       ctx.globalAlpha = 0.45;

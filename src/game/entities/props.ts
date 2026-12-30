@@ -9,6 +9,7 @@ import { T } from '../../engine/tilemap';
 import { drawFrame, getAtlas } from '../../gfx/atlas';
 import { PK } from '../../gfx/particles';
 import { sound } from '../../audio/sound';
+import { mineCounterweightMounted,mineCounterweightRole,mineCounterweightExact } from '../../world/mine-hatch';
 import type { ZoneId } from '../../world/zones';
 import { Entity } from '../entity';
 import type { Play } from '../play';
@@ -141,7 +142,12 @@ export function placeProps(p: Play): Prop[] {
   const out: Prop[] = [];
   const m = p.map;
   const def = p.def;
-  const ents = p.room.ents;
+  // The shaft car travels above the existing lower railbed jug; its editor
+  // origin marks no permanent floor reservation. Preserve old deterministic
+  // prop selection only for this authenticated mounted authored car.
+  const ents = mineCounterweightMounted(def)
+    ? p.room.ents.filter(e=>!(mineCounterweightRole(def,e)==='cage'&&mineCounterweightExact(e,'cage')))
+    : p.room.ents;
   // на аренах стражей и в бою со стражами пол чистый
   if (p.rush || ents.some((e) => e.type.startsWith('boss'))) return out;
   const list = ZONE_PROPS[def.zone];

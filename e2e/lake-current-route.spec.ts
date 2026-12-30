@@ -1,3 +1,4 @@
+import { beginArchiveSlot, expectArchiveIsolation } from './fixtures/archive-slot';
 import { expect, test, type Page } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
@@ -26,9 +27,12 @@ async function speakToSitora(page: Page): Promise<void> {
 }
 
 test('Пристань: смена течений, вдох в воздушных карманах и возврат с аварийной полки', async ({ page }) => {
-  await page.goto('/?room=l_pier_caissons&ab=swim&hd=1');
+  await beginArchiveSlot(page, '/?world=archive169&room=l_pier_caissons&ab=swim&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
-  await page.evaluate(() => (window as unknown as GameWindow).__loop.stop());
+  await page.evaluate(() => {
+    const w = window as unknown as GameWindow;
+    w.__loop.stop();
+  });
   await speakToSitora(page);
   expect(await page.evaluate(() => (window as unknown as GameWindow).__dev.play()!.save.flags['q:flood_record'])).toBe(1);
   const result = await page.evaluate(() => {
@@ -117,7 +121,7 @@ test('Пристань: смена течений, вдох в воздушны�
   await speakToSitora(page);
   const completed = await page.evaluate(() => {
     const p = (window as unknown as GameWindow).__dev.play()!;
-    return { flags: p.save.flags, coins: p.save.coins, stored: JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}') };
+    return { flags: p.save.flags, coins: p.save.coins, stored: JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0') ?? '{}') };
   });
   expect(completed.flags['q:flood_record']).toBe(2);
   expect(completed.flags.lake_names_restored).toBe(1);
@@ -133,11 +137,12 @@ test('Пристань: смена течений, вдох в воздушны�
     return dev.play()!.toast?.text;
   });
   expect(consequence).toContain('Спасибо за журнал');
+  await expectArchiveIsolation(page);
 });
 
 
 test('Решётка журнала требует оба засова, открытые затворы сохраняют остановленные потоки', async ({ page }) => {
-  await page.goto('/?room=l_pier_settling_basin&ab=swim&hd=1');
+  await page.goto('/?world=archive169&room=l_pier_settling_basin&ab=swim&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: dev, __loop: loop } = window as unknown as GameWindow;

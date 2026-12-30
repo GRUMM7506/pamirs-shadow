@@ -1,0 +1,32 @@
+export const TRACK_LEE_WORDS={
+  ru:{
+    start:'Проверить заслон каретки',
+    armed:'Иди против струи за спиной каретки. Следи за полотном и оставь место для торможения.',
+    sheltered:'За кареткой ветер слабее. Держись в её следе.',
+    brake:'Пора погасить скорость до игл. Не прыгай.',
+    miss:'След потерян. Вернись к началу; внизу есть безопасный путь.',
+    earned:'Скорость погашена. Видно крепление последнего полога.',
+    read:'Осмотреть крепление полога',
+    done:'Последний полог пришивали не к передней кромке, а к задней. Под ним успевали остановиться те, кого ветер толкал слишком близко к краю.',
+  },
+  tg:{
+    start:'Паноҳгоҳи аробачаро бисанҷ',
+    armed:'Муқобили шамол аз паси аробача рав. Ба матоъ нигоҳ куну барои истодан ҷой мон.',
+    sheltered:'Аз паси аробача шамол сусттар аст. Аз паноҳаш дур нашав.',
+    brake:'Пеш аз хорҳо суръатро кам кун. Наҷаҳ.',
+    miss:'Пай гум шуд. Ба аввал баргард; дар поён роҳи бехатар ҳаст.',
+    earned:'Суръат қатъ шуд. Пайванди пологи охирин намудор аст.',
+    read:'Пайванди пологро бин',
+    done:'Пологи охиринро на ба канори пеш, балки ба канори ақиб медӯхтанд. Зераш касоне меистоданд, ки шамол онҳоро ба лаби нишебӣ наздик мебурд.',
+  },
+  en:{
+    start:'Check the carriage screen',
+    armed:'Walk against the gust behind the carriage. Watch the cloth and leave room to brake.',
+    sheltered:'The wind is weaker behind the carriage. Stay in its wake.',
+    brake:'Slow down before the needles. Do not jump.',
+    miss:'The wake was lost. Return to the start; there is a safe lower route.',
+    earned:'You stopped in time. The fastening of the last awning is visible.',
+    read:'Examine the awning fastening',
+    done:'They stitched the last awning to the trailing edge, not the leading one. Under it, those whom the wind drove too near the brink could stop.',
+  },
+} as const;

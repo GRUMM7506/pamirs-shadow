@@ -7,7 +7,7 @@ test('Памир trusted touch: лебёдка не работает без ст
   try {
     const page = await context.newPage();
     await auditTouches(page);
-    await page.goto(new URL('/?room=p_relief_winch&tx=9&ty=14&ab=dash,pogo,wall,swim,light,double,hook&hd=1', baseURL).href);
+    await page.goto(new URL('/?world=archive169&room=p_relief_winch&tx=9&ty=14&ab=dash,pogo,wall,swim,light,double,hook&hd=1', baseURL).href);
     const state = () => page.evaluate(() => {
       const p = (window as unknown as FannWindow).__dev.play()!;
       return { ground: p.player.onGround, cx: p.player.cx, rope: !!p.save.flags.pamir_rope_set, rescued: !!p.save.flags.pamir_relief_done, closed: p.map.solidRect(28 * 16, 12 * 16, 8, 8), message: p.toast?.text ?? '' };

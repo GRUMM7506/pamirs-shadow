@@ -1,31 +1,77 @@
+import { isAuthoredUnderStage, UNDER_STAGE_LAYOUT } from '../../world/under-stage-route';
+import { underStageWon } from '../../story/expedition-under-stage';
+import {ASHT_FOLD_LAYOUT,ashtFoldKhurshedWon,isAuthoredAshtFold} from '../../world/asht-fold-route';
+import {isAuthoredTugaiHeart,tugaiAlbastyWon} from '../../world/tugai-heart-route';
+import {isAuthoredTugaiDen,tugaiBoarWon} from '../../world/tugai-den-route';
+import { hasHisorThroneEnding } from '../hisor-throne-ending';
 /**
  * Стражи — 6 боссов + финальный. У каждого: арена с запертыми дверями, полноэкранное имя,
  * 2–3 фазы, читаемые телеграфы (вспышка + «!» + звук), своя музыка.
  */
 import { TILE } from '../../config';
+import { atlas, expedition } from '../../world/expedition-mode';
+import { isAuthoredPamirPeak, PAMIR_PEAK_SHOT_BOUNDS, pamirLeopardWon, pamirPeakShotX, pamirPeakWake } from '../../world/expedition-pamir-peak';
+import { DARK_ARENA, DARK_SHOT_BOUNDS, darkArenaX, darkWake, darkWon, isAuthoredFannDark } from '../../world/fann-dark';
+import { HISOR_THRONE_ARENA_X,HISOR_THRONE_LAYOUT,isAuthoredHisorThrone } from '../../world/expedition-hisor-throne';
+import { hisorShadowWake,hisorShadowWon } from '../../world/hisor-throne-combat';
+import { canWakeOnDevBridge } from '../../world/expedition-dev-bridge';
+import { BRONZE_ARENA, isExpeditionBronzeRoom, onBronzeArenaFloor } from '../../world/expedition-bronze-arena';
+import { CLIFF } from '../../world/varzob-cliff';
+import { byNahangRope, nahangSignalReady, DEEP_ARENA as N } from '../../world/expedition-nahang';
+import { coinLuck } from '../skins';
 import { BOSS_HP } from '../tune';
 import { bossHpMul, bossPhases, bossTempo } from '../difficulty';
 import { unlockAchievement } from '../../ui/achievements';
 import { sound } from '../../audio/sound';
-import { drawText, type TextOpts } from '../../gfx/font';
 import { PK } from '../../gfx/particles';
 import { makeCanvas, mix } from '../../gfx/canvas';
-import { bakeScale, HD } from '../../gfx/hd';
-import { drawGlow } from '../../gfx/light';
+import { bakeScale } from '../../gfx/hd';
 import { drawLeo, gallopPose, LEO, mixPose, walkPose, type LeoAnchors, type LeoPose } from '../../gfx/leopardart';
-import { crack, dashed, disc, fr, halo, line, noise, ring, rim, rows } from '../../gfx/bossfx';
+import { drawSerpentHead, drawSerpentSign, drawSerpentClaws, drawSerpentSignGlow, drawSerpentHeadGlow } from '../../gfx/serpentart';
+import { drawDevArt, drawDevVeins } from '../../gfx/devart';
+import { drawShadow, drawShadowAfterimage, drawShadowSeal, shadowPose, type ShadowFrame } from '../../gfx/shadowart';
+import { crack, dashed, disc, fr, halo, line, noise, ring, rows } from '../../gfx/bossfx';
 import { T } from '../../engine/tilemap';
 import type { HitKind } from '../entity';
 import { Entity } from '../entity';
 import type { Play } from '../play';
 import { Enemy } from './enemies';
-import { deflectAim, deflectFx, deflectHit, dropCoins, FallingRock } from './items';
+import { deflectAim, deflectFx, deflectHit, dropCoins, FallingRock, prompt } from './items';
+
+type BattleSpan=readonly [number,number];
+
+function battleClamp(bounds:BattleSpan,x:number,pad=0):number {
+  return Math.max(bounds[0]+pad,Math.min(bounds[1]-pad,x));
+}
+
+function battleLight(bounds:BattleSpan|undefined,x:number,r:number):number {
+  return bounds ? Math.max(0,Math.min(r,x-bounds[0],bounds[1]-x)) : r;
+}
+
+/** Clip authored combat paint to the two shutter faces; coordinates are local to the current render pass. */
+function beginBattleClip(ctx:CanvasRenderingContext2D,bounds:BattleSpan|undefined,offsetX:number):void {
+  if(!bounds)return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(bounds[0]+offsetX,-4096,bounds[1]-bounds[0],8192);
+  ctx.clip();
+}
+
+function endBattleClip(ctx:CanvasRenderingContext2D,bounds:BattleSpan|undefined):void {
+  if(bounds)ctx.restore();
+}
 
 /** Снаряд босса: может лететь сквозь воду, бывает крупным. */
 export class BossShot extends Entity {
   life = 0;
   /** Отбит ударом: летит в стража и ранит его. */
   friendly = false;
+  // Authored attacks must obey the exact jambs, including after a parry.
+  horizontalBounds?: BattleSpan;
+  /** A fully enclosed authored aperture may bound the outer projectile, not only its stone probe. */
+  verticalBounds?: BattleSpan;
+  /** Shadow paints long trailing sparks; its bound also clips those tails. */
+  clipToAperture=false;
   constructor(
     x: number,
     y: number,
@@ -38,6 +84,8 @@ export class BossShot extends Entity {
     readonly maxLife = 260,
     /** Доворот к герою (px/кадр² ); 0 — летит прямо. */
     readonly homing = 0,
+    /** Сжатый воздух лопается на границе сухого колокола. */
+    readonly wetOnly = false,
   ) {
     super();
     this.w = this.h = r * 2;
@@ -47,13 +95,17 @@ export class BossShot extends Entity {
     this.z = 2;
     this.hittable = true;
   }
+  private outsideBattle(): boolean {
+    return !!this.horizontalBounds&&(this.x<this.horizontalBounds[0]||this.x+this.w>this.horizontalBounds[1])||
+      !!this.verticalBounds&&(this.y<this.verticalBounds[0]||this.y+this.h>this.verticalBounds[1]);
+  }
   override update(p: Play): void {
     this.life++;
     if (this.friendly) {
       this.x += this.vx;
       this.y += this.vy;
       if (this.life % 2 === 0) p.parts.spawn(this.cx, this.cy, 0, 0, 10, '#fff3c4', 1, 0, PK.GLOW);
-      if (deflectHit(p, this, this.r >= 5 ? 3 : 2, this.vx) || this.life > 120 || p.map.solidRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2)) {
+      if (this.outsideBattle() || deflectHit(p, this, this.r >= 5 ? 3 : 2, this.vx) || this.life > 120 || p.map.solidRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2)) {
         this.dead = true;
         p.parts.burst(this.cx, this.cy, 6, this.color, 1.5, p.rng, 14);
       }
@@ -76,7 +128,7 @@ export class BossShot extends Entity {
     this.x += this.vx;
     this.y += this.vy;
     const inWater = p.map.at(this.cx, this.cy) === T.WATER;
-    if (this.life > this.maxLife || p.map.solidRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2) || (inWater && !this.water)) {
+    if (this.outsideBattle() || this.life > this.maxLife || p.map.solidRect(this.x + 1, this.y + 1, this.w - 2, this.h - 2) || (inWater ? !this.water : this.wetOnly)) {
       this.dead = true;
       p.parts.burst(this.cx, this.cy, 6, this.color, 1.5, p.rng, 14);
     }
@@ -101,7 +153,8 @@ export class BossShot extends Entity {
     return true;
   }
   override lights(p: Play): void {
-    p.lightLayer.add(this.cx, this.cy, 14 + this.r * 3, this.color, 0.4);
+    const r=battleLight(this.clipToAperture?this.horizontalBounds:undefined,this.cx,14+this.r*3);
+    if(r>0)p.lightLayer.add(this.cx,this.cy,r,this.color,0.4);
   }
   /**
    * Вид снаряда выводится из его свойств, а не из отдельного поля: так его не надо задавать
@@ -109,6 +162,8 @@ export class BossShot extends Entity {
    * с гравитацией, осколок — лёгкий с гравитацией, остальное — сгусток энергии.
    */
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    const bounds=this.clipToAperture?this.horizontalBounds:undefined;
+    beginBattleClip(ctx,bounds,x-this.x);
     const r = this.r;
     const cx = x + r;
     const cy = y + r;
@@ -166,6 +221,7 @@ export class BossShot extends Entity {
         ctx.fillRect(Math.round(cx + Math.cos(a) * (r + 2)), Math.round(cy + Math.sin(a) * (r + 2)), 1, 1);
       }
     }
+    endBattleClip(ctx,bounds);
   }
 }
 
@@ -238,6 +294,7 @@ export class Shockwave extends Entity {
     readonly dir: number,
     readonly speed: number,
     readonly color: string,
+    readonly battleBounds?: BattleSpan,
   ) {
     super();
     this.x = x;
@@ -250,10 +307,15 @@ export class Shockwave extends Entity {
   override update(p: Play): void {
     this.life++;
     this.x += this.dir * this.speed;
+    if (this.battleBounds && (this.x<this.battleBounds[0] || this.x+this.w>this.battleBounds[1])) {
+      this.dead=true;
+      return;
+    }
     if (this.life > 200 || p.map.solidRect(this.x, this.y, this.w, this.h - 2)) this.dead = true;
     if (this.life % 3 === 0) p.parts.spawn(this.cx, this.y + this.h, (p.rng.next() - 0.5) * 1, -p.rng.range(0.5, 2), 18, this.color, 1, 0.1, PK.SQUARE);
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    beginBattleClip(ctx,this.battleBounds,x-this.x);
     // гребень волны: выше всего у переднего края, позади тает светящийся след по полу
     const X = Math.round(x);
     const floor = Math.round(y + this.h);
@@ -282,9 +344,11 @@ export class Shockwave extends Entity {
       const k = ((this.life * 2 + i * 7) % 14) / 14;
       ctx.fillRect(front - d * (2 + i * 2) - (d > 0 ? 1 : 0), Math.round(floor - h - 1 - k * 6 + i), 1, 1);
     }
+    endBattleClip(ctx,this.battleBounds);
   }
   override lights(p: Play): void {
-    p.lightLayer.add(this.cx, this.cy, 26, this.color, 0.5);
+    const r=battleLight(this.battleBounds,this.cx,26);
+    if(r>0)p.lightLayer.add(this.cx, this.cy, r, this.color, 0.5);
   }
 }
 
@@ -552,11 +616,12 @@ export class Phantom extends Entity {
     readonly lift: number,
     readonly color: string,
     readonly tell = 34,
+    readonly battleBounds?: BattleSpan,
   ) {
     super();
     this.w = 12;
     this.h = 22;
-    this.x = x - 6;
+    this.x = (battleBounds ? battleClamp(battleBounds,x,6) : x) - 6;
     this.y = floor - 22 - lift;
     this.z = 2;
     this.touchDamage = 0;
@@ -570,11 +635,17 @@ export class Phantom extends Entity {
     if (this.life >= this.tell) {
       this.touchDamage = 1;
       this.x += this.dir * 6.2;
+      if (this.battleBounds && (this.x<this.battleBounds[0] || this.x+this.w>this.battleBounds[1])) {
+        this.dead=true;
+        this.touchDamage=0;
+        return;
+      }
       if (this.life % 2 === 0) p.parts.spawn(this.cx - this.dir * 6, this.cy + p.rng.range(-8, 8), -this.dir * 0.6, 0, 14, this.color, 2, 0, PK.GLOW, 0.9);
     }
     if (this.x < -40 || this.x > p.map.pw + 40) this.dead = true;
   }
   override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    beginBattleClip(ctx,this.battleBounds,x-this.x);
     const X = Math.round(x);
     const Y = Math.round(y);
     const go = this.life >= this.tell;
@@ -582,7 +653,10 @@ export class Phantom extends Entity {
     if (!go) {
       // коридор, по которому он пронесётся: полоса высоты двойника, по ней бегут шевроны
       const k = this.life / this.tell;
-      const len = 1200;
+      const offset=x-this.x;
+      const len=this.battleBounds
+        ? Math.max(0,(d>0 ? this.battleBounds[1]+offset-X : X-this.battleBounds[0]-offset))
+        : 1200;
       const x0 = d > 0 ? X : X - len;
       ctx.fillStyle = this.color;
       ctx.globalAlpha = 0.06 + k * 0.1;
@@ -595,6 +669,7 @@ export class Phantom extends Entity {
         const ph = (this.life * 3) % 24;
         for (let i = 0; i < 20; i++) {
           const sx = X + 6 + d * (12 + i * 24 + ph);
+          if (this.battleBounds && (sx-3<x0 || sx+4>x0+len)) continue;
           for (let j = 0; j < 4; j++) {
             ctx.fillRect(sx - d * j, Y + 7 + j, 1, 1);
             ctx.fillRect(sx - d * j, Y + 15 - j, 1, 1);
@@ -606,9 +681,11 @@ export class Phantom extends Entity {
     ctx.globalAlpha = go ? 0.92 : 0.3 + 0.5 * (this.life / this.tell);
     drawShade(ctx, X + 6, Y + 22, d, this.life, go ? 1 : 0, this.color, '#0b0412', false);
     ctx.globalAlpha = 1;
+    endBattleClip(ctx,this.battleBounds);
   }
   override lights(p: Play): void {
-    p.lightLayer.add(this.cx, this.cy, 22, this.color, 0.4);
+    const r=battleLight(this.battleBounds,this.cx,22);
+    if(r>0)p.lightLayer.add(this.cx, this.cy, r, this.color, 0.4);
   }
 }
 
@@ -881,7 +958,7 @@ export abstract class Boss extends Enemy {
 
   finish(p: Play): void {
     this.dead = true;
-    if (p.hitsTaken === this.hitsAtWake) unlockAchievement('flawless');
+    if (!p.disposablePreview && p.hitsTaken === this.hitsAtWake && !(expedition&&!atlas&&!p.rush&&(this.bossId==='boar'&&isAuthoredTugaiDen(p.def)||this.bossId==='albasty'&&isAuthoredTugaiHeart(p.def)))) unlockAchievement('flawless');
     p.save.flags['boss:' + this.bossId] = 1;
     if (!p.save.bosses.includes(this.bossId)) p.save.bosses.push(this.bossId);
     p.bossActive = null;
@@ -894,7 +971,7 @@ export abstract class Boss extends Enemy {
     p.flash = 14;
     p.flashColor = '#ffffff';
     p.shake(8, 40);
-    if (!p.rush) dropCoins(p, this.cx, this.cy, 40);
+    if (!p.rush) this.grantVictoryCoins(p);
     p.heal(99);
     p.light = p.save.lightMax;
     sound.sfx('upgrade');
@@ -904,6 +981,10 @@ export abstract class Boss extends Enemy {
     p.autosave();
     this.onDefeated(p);
     if (p.rush) p.rushNext();
+  }
+
+  protected grantVictoryCoins(p: Play): void {
+    dropCoins(p, this.cx, this.cy, 40);
   }
 
   onDefeated(_p: Play): void {}
@@ -1233,56 +1314,15 @@ export const GRID_STEP = 64;
 export const GRID_W = 24;
 const GRID_GAP = 52;
 
-/** Череп Аждаҳо: строки [dy, x0, x1], «вперёд» — +x. */
-const SERPENT_HEAD = [
-  -14, -12, -4, -13, -15, 0, -12, -17, 3, -11, -18, 5, -10, -19, 7, -9, -20, 9, -8, -20, 10, -7, -20, 12, -6, -20, 14, -5, -20, 17, -4, -20, 19, -3, -20, 20, -2, -20, 20, -1, -19,
-  20, 0, -19, 20, 1, -18, 19, 2, -18, 18, 3, -17, 17,
-];
-/** Буква на вывеске: общий объект настроек, без нового на каждый сегмент. */
-const SEG_TXT: TextOpts = { align: 'center', color: '#ffffff', shadow: null };
-/** Ореол вывески Аждаҳо: радиус спрайта (целый) для стороны сегмента sz. */
-const SEG_GLOW_R = (sz: number): number => Math.ceil(sz * 1.15);
-const segGlowCache = new Map<string, HTMLCanvasElement[]>();
-let segGlowS = 0;
-/** Спрайт свечения вывески: мягкий ореол и повторная неоновая трубка, в полном разрешении экрана. */
-function segGlow(color: string, sz: number): HTMLCanvasElement {
-  if (segGlowS !== HD.s) {
-    segGlowS = HD.s;
-    segGlowCache.clear();
-  }
-  let arr = segGlowCache.get(color);
-  if (!arr) {
-    arr = [];
-    segGlowCache.set(color, arr);
-  }
-  const hit = arr[sz];
-  if (hit) return hit;
-  const k = HD.s;
-  const R = SEG_GLOW_R(sz);
-  const cv = makeCanvas(R * 2 * k, R * 2 * k);
-  const c = cv.getContext('2d')!;
-  c.setTransform(k, 0, 0, k, 0, 0);
-  c.globalCompositeOperation = 'lighter';
-  c.globalAlpha = 0.32;
-  drawGlow(c, color, R, R, sz * 1.15);
-  c.globalAlpha = 0.45;
-  c.fillStyle = color;
-  const L = R - (sz >> 1);
-  c.fillRect(L + 1, L, sz - 2, 1);
-  c.fillRect(L + 1, L + sz - 1, sz - 2, 1);
-  c.fillRect(L, L + 1, 1, sz - 2);
-  c.fillRect(L + sz - 1, L + 1, 1, sz - 2);
-  arr[sz] = cv;
-  return cv;
-}
-
-/** Нижняя челюсть Аждаҳо. */
-const SERPENT_JAW = [4, -16, 16, 5, -16, 16, 6, -15, 15, 7, -14, 13, 8, -13, 10, 9, -11, 5];
-
 // ─────────────────────────────────────────────────────────────
 // 1. Аждаҳо из вывесок — неоновый змей из букв. Бить в голову.
 export class Serpent extends Boss {
   readonly bossId = 'serpent';
+  // The expedition square has a service stair behind two locked shutters.
+  private readonly west: number;
+  override shouldWake(p: Play): boolean {
+    return (!this.west || p.player.bottom >= 12 * TILE) && super.shouldWake(p);
+  }
   protected override heavyStates: readonly number[] = [1, 2];
   /** Розовая звезда тонет в розовом неоне — у змея она белая в красной кайме. */
   protected override cueRim: string | null = '#ff2a4a';
@@ -1300,6 +1340,7 @@ export class Serpent extends Boss {
   private gridLast = false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty - 5, 22, 20, 16);
+    this.west = p.def.id === 'c_boss' && p.def.w === 5 ? 32 * TILE : 0;
     this.flies = true;
     this.homeX = this.x;
     this.homeY = this.y;
@@ -1326,9 +1367,9 @@ export class Serpent extends Boss {
     switch (this.state) {
       case 0: {
         // кружит по арене восьмёркой
-        const cx = p.map.pw / 2;
+        const cx = (this.west + p.map.pw) / 2;
         const t = this.stateT * 0.018 * sp;
-        this.tx = cx + Math.sin(t) * (p.map.pw / 2 - 70);
+        this.tx = cx + Math.sin(t) * (cx - this.west - 70);
         this.ty = 105 + Math.sin(t * 2) * 50;
         this.steer(this.tx, this.ty, sp * 1.4);
         if (this.stateT > 150 - this.phase * 20 - (p.rules.fierce ? 30 : 0)) {
@@ -1347,7 +1388,7 @@ export class Serpent extends Boss {
       }
       case 5: {
         // неоновая решётка: вывески бьют столбами света через один, потом — в промежутки
-        this.steer(Math.max(80, Math.min(p.map.pw - 80, pl.cx)), 44, 1.6);
+        this.steer(Math.max(this.west + 80, Math.min(p.map.pw - 80, pl.cx)), 44, 1.6);
         const volleys = this.phase;
         for (let v = 0; v < volleys; v++) {
           if (this.stateT !== 24 + v * GRID_GAP) continue;
@@ -1380,7 +1421,7 @@ export class Serpent extends Boss {
       case 2: {
         this.x += this.vx2;
         this.y += this.vy2;
-        const hit = p.map.solidRect(this.x, this.y, this.w, this.h);
+        const hit = (this.west > 0 && this.x < this.west) || p.map.solidRect(this.x, this.y, this.w, this.h);
         if (hit || this.stateT > 70) {
           if (hit) {
             p.shake(4, 12);
@@ -1398,7 +1439,7 @@ export class Serpent extends Boss {
       }
       case 3:
         // фаза 3: сегменты срываются и падают
-        this.steer(p.map.pw / 2, 60, 2);
+        this.steer((this.west + p.map.pw) / 2, 60, 2);
         if (this.stateT % 14 === 0 && this.stateT < 90) {
           const s = this.segs[(this.stateT / 14) % this.segs.length]!;
           p.ents.push(new BossShot(s.x, s.y, 0, 0.5, '#3fe0d0', 4, 0.12));
@@ -1414,6 +1455,7 @@ export class Serpent extends Boss {
         if (this.stateT > 70 - this.phase * 10 - (p.rules.fierce ? 12 : 0)) this.setState(this.phase === 3 ? 3 : 0);
         break;
     }
+    if (this.west) this.x = Math.max(this.west, this.x);
     this.pushTrail();
     // хвост ранит при касании
     for (const s of this.segs) {
@@ -1492,252 +1534,76 @@ export class Serpent extends Boss {
   private segSize(i: number): number {
     return 17 - (i >> 1);
   }
+  /** Render-space position shared by artwork and its light pass. */
+  private signX(i: number, ox: number): number {
+    const glitch = this.phase === 3 && noise(i, this.animT >> 2) < 0.18 ? (noise(i, this.animT) < 0.5 ? -2 : 2) : 0;
+    return this.segs[i]!.x + ox + glitch + (this.dyingT > 0 ? Math.round((noise(i, this.dyingT) - 0.5) * 3) : 0);
+  }
+  private signY(i: number, oy: number): number {
+    return this.segs[i]!.y + oy + this.segDrop(i);
+  }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     this.mark(x, y);
-    const ox = x - this.x;
-    const oy = y - this.y;
-    const W = this.white;
-    const q = this.quake;
-    const hx0 = Math.round(x + this.w / 2) + q;
-    const hy0 = Math.round(y + this.h / 2);
-    // провода между вывесками: провисают и качаются
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#120a1e';
+    const ox=x-this.x,oy=y-this.y,W=this.white;
+    const hx=x+this.w/2+this.quake,hy=y+this.h/2+(this.state===4?2:0);
+    const f=this.vx2>=0?1:-1;
+    const pink=this.phase===3?'#ff2a5a':'#ff3d8b',cyan=this.phase===3?'#ffd23f':'#3fe0d0';
+    // Continuous curved articulated cable, with no pixel stepping.
+    ctx.save();
     ctx.beginPath();
-    let px0 = hx0 - (this.vx2 >= 0 ? 10 : -10);
-    let py0 = hy0 + 2;
-    for (let i = 0; i < this.segs.length; i++) {
-      const s = this.segs[i]!;
-      const sx = s.x + ox;
-      const sy = s.y + oy;
-      ctx.moveTo(px0, py0);
-      ctx.quadraticCurveTo((px0 + sx) / 2, (py0 + sy) / 2 + 5 + Math.sin(this.animT * 0.08 + i) * 1.5, sx, sy);
-      px0 = sx;
-      py0 = sy;
+    let px0=hx-f*10,py0=hy+2;
+    ctx.moveTo(px0,py0);
+    for(let i=0;i<this.segs.length;i++){
+      const sx=this.signX(i,ox),sy=this.signY(i,oy);
+      ctx.quadraticCurveTo((px0+sx)/2,(py0+sy)/2+5+Math.sin(this.animT*.08+i)*1.5,sx,sy);
+      px0=sx;py0=sy;
     }
-    ctx.stroke();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = '#4a3a66';
-    ctx.stroke();
-    // сегменты — вывески с буквами, от хвоста к голове
-    for (let i = this.segs.length - 1; i >= 0; i--) {
-      const s = this.segs[i]!;
-      const glitch = this.phase === 3 && noise(i, this.animT >> 2) < 0.18 ? (noise(i, this.animT) < 0.5 ? -2 : 2) : 0;
-      const sx = Math.round(s.x + ox) + glitch + (this.dyingT > 0 ? Math.round((noise(i, this.dyingT) - 0.5) * 3) : 0);
-      const sy = Math.round(s.y + oy) + this.segDrop(i);
-      const on = this.tubeOn(i);
-      const c = this.tubeColor(i);
-      const sz = this.segSize(i);
-      const h2 = sz >> 1;
-      const L = sx - h2;
-      const T = sy - h2;
-      // две пары лап — гнутые трубки с когтями-лампочками, загребают воздух
-      if (i === 1 || i === 6) {
-        for (let k = -1; k <= 1; k += 2) {
-          const sw = Math.round(Math.sin(this.animT * 0.12 + i + k) * 2);
-          const lx = sx + k * 4;
-          ctx.fillStyle = '#0b0616';
-          ctx.fillRect(lx - 1, T + sz - 1, 3, 7);
-          ctx.fillRect(lx - 1 + sw - 2, T + sz + 5, 7, 3);
-          ctx.fillStyle = W ? '#ffffff' : on ? c : '#4a3050';
-          ctx.fillRect(lx, T + sz, 1, 6);
-          ctx.fillRect(lx + sw - 2, T + sz + 6, 5, 1);
-          ctx.fillStyle = W ? '#ffffff' : '#f4ecd8';
-          ctx.fillRect(lx + sw - 2, T + sz + 7, 1, 1);
-          ctx.fillRect(lx + sw, T + sz + 7, 1, 1);
-          ctx.fillRect(lx + sw + 2, T + sz + 7, 1, 1);
-        }
-      }
-      // спинной гребень — неоновый плавник
-      ctx.fillStyle = '#0b0616';
-      ctx.fillRect(sx - 3, T - 4, 7, 4);
-      ctx.fillRect(sx - 1, T - 6, 3, 2);
-      ctx.fillStyle = W ? '#ffffff' : on ? c : '#3a2a4a';
-      ctx.fillRect(sx - 2, T - 3, 5, 1);
-      ctx.fillRect(sx - 1, T - 4, 3, 1);
-      ctx.fillRect(sx, T - 5, 1, 1);
-      // короб вывески: тёмная рамка, стекло со светлой верхней кромкой
-      ctx.fillStyle = '#0b0616';
-      ctx.fillRect(L - 1, T - 1, sz + 2, sz + 2);
-      ctx.fillStyle = '#1c1030';
-      ctx.fillRect(L, T, sz, sz);
-      ctx.fillStyle = '#2a1846';
-      ctx.fillRect(L + 1, T + 1, sz - 2, 2);
-      // неоновая трубка со скруглёнными углами
-      ctx.fillStyle = W ? '#ffffff' : on ? c : '#4a3050';
-      ctx.fillRect(L + 1, T, sz - 2, 1);
-      ctx.fillRect(L + 1, T + sz - 1, sz - 2, 1);
-      ctx.fillRect(L, T + 1, 1, sz - 2);
-      ctx.fillRect(L + sz - 1, T + 1, 1, sz - 2);
-      // разбитое стекло со второй фазы
-      if (this.phase >= 2 && noise(i, 3) < 0.45) {
-        ctx.fillStyle = '#8a7aa8';
-        const cx0 = L + 2 + Math.floor(noise(i, 4) * (sz - 6));
-        line(ctx, cx0, T + 2, cx0 + 3, T + 6);
-        line(ctx, cx0 + 3, T + 6, cx0 + 1, T + sz - 3);
-      }
-      const letter = this.letters[(this.letters.length - 1 - i + this.letters.length * 4) % this.letters.length]!;
-      SEG_TXT.color = W ? '#ffffff' : on ? c : '#4a3050';
-      drawText(ctx, letter, sx, sy - 5, SEG_TXT);
-      // кронштейн снизу
-      ctx.fillStyle = '#4a3a60';
-      ctx.fillRect(sx - 1, T + sz + 1, 3, 1);
+    ctx.lineCap='round';ctx.lineJoin='round';
+    ctx.lineWidth=3.1;ctx.strokeStyle='#0b0718';ctx.stroke();
+    ctx.lineWidth=1.6;ctx.strokeStyle='#675281';ctx.stroke();
+    ctx.lineWidth=.45;ctx.strokeStyle=cyan;ctx.stroke();
+    ctx.restore();
+    for(let i=this.segs.length-1;i>=0;i--){
+      const sx=this.signX(i,ox),sy=this.signY(i,oy),on=this.tubeOn(i),c=this.tubeColor(i),sz=this.segSize(i);
+      if(i===1||i===6)drawSerpentClaws(ctx,sx,sy,sz,on?c:'#4a3050',this.animT,i,W);
+      const letter=this.letters[(this.letters.length-1-i+this.letters.length*4)%this.letters.length]!;
+      drawSerpentSign(ctx,sx,sy,sz,letter,c,on,W,this.phase>=2&&noise(i,3)<.45);
     }
-    // ───── голова: череп-вывеска с неоновой трубкой по контуру
-    const f = this.vx2 >= 0 ? 1 : -1;
-    const stun = this.state === 4;
-    const hx = hx0;
-    const hy = hy0 + (stun ? 2 : 0);
-    const open = this.state === 2 ? 7 : this.windup > 0 || this.state === 1 ? 5 + (this.animT % 6 < 3 ? 1 : 0) : stun ? 3 : 1 + (Math.sin(this.animT * 0.1) > 0.6 ? 1 : 0);
-    const pink = this.phase === 3 ? '#ff2a5a' : '#ff3d8b';
-    const cyan = this.phase === 3 ? '#ffd23f' : '#3fe0d0';
-    const t = this.animT;
-    // тёмная подложка: неоновая голова не тонет в неоновом городе
-    halo(ctx, '#05020a', hx, hy - 2, 40, 1);
-    ctx.globalAlpha = 1;
-    // усы-провода тянутся назад
-    for (let i = 0; i < 14; i++) {
-      const wx = 18 - i * 2.4;
-      const wy = 2 + i * 0.9 + Math.sin(t * 0.15 - i * 0.5) * i * 0.25;
-      ctx.fillStyle = W ? '#ffffff' : i % 3 === 0 ? '#ffffff' : cyan;
-      fr(ctx, f, hx, Math.round(wx), Math.round(hy + wy + open * 0.5), 1, 1);
-    }
-    // рога-антенны с лампочками
-    for (let k = 0; k < 2; k++) {
-      const bx = k ? -2 : -8;
-      const tipX = bx - 9 + Math.round(Math.sin(t * 0.06 + k) * 1);
-      const tipY = hy - 26 + k * 2;
-      ctx.fillStyle = '#0b0616';
-      for (let j = 0; j <= 10; j++) fr(ctx, f, hx, Math.round(bx + ((tipX - bx) * j * j) / 100) - 1, Math.round(hy - 12 + ((tipY - hy + 12) * j) / 10) - 1, 3, 3);
-      ctx.fillStyle = W ? '#ffffff' : k ? cyan : mix2(cyan, '#1c1030');
-      for (let j = 0; j <= 10; j++) fr(ctx, f, hx, Math.round(bx + ((tipX - bx) * j * j) / 100), Math.round(hy - 12 + ((tipY - hy + 12) * j) / 10), 1, 1);
-      const lit = (t >> 4) % 2 === k || this.windup > 0;
-      ctx.fillStyle = '#0b0616';
-      fr(ctx, f, hx, tipX - 2, tipY - 2, 5, 5);
-      ctx.fillStyle = W ? '#ffffff' : lit ? '#ffffff' : pink;
-      fr(ctx, f, hx, tipX - 1, tipY - 1, 3, 3);
-    }
-    // гребень на затылке — три неоновых шипа
-    for (let k = 0; k < 3; k++) {
-      const sy0 = hy - 10 + k * 6 + Math.round(Math.sin(t * 0.1 + k) * 0.6);
-      for (let j = 0; j < 7; j++) {
-        const hh = Math.max(1, 6 - j);
-        ctx.fillStyle = '#0b0616';
-        fr(ctx, f, hx, -21 - j, sy0 - (hh >> 1) - 1, 1, hh + 2);
-        ctx.fillStyle = W ? '#ffffff' : j === 6 || j === 0 ? pink : '#2a1846';
-        fr(ctx, f, hx, -21 - j, sy0 - (hh >> 1), 1, hh);
-      }
-    }
-    // нижняя челюсть (позади черепа, отходит вниз)
-    ctx.fillStyle = '#0b0616';
-    rows(ctx, f, hx, hy + open, SERPENT_JAW, 1);
-    fr(ctx, f, hx, -17, hy + 2, 5, open + 4);
-    ctx.fillStyle = W ? '#ffffff' : '#1c1030';
-    rows(ctx, f, hx, hy + open, SERPENT_JAW);
-    ctx.fillStyle = W ? '#ffffff' : pink;
-    rim(ctx, f, hx, hy + open, SERPENT_JAW);
-    // пасть изнутри светится
-    if (open > 2 && !W) {
-      ctx.fillStyle = '#3a0a24';
-      fr(ctx, f, hx, -13, hy + 4, 28, open);
-      ctx.fillStyle = this.state === 2 ? '#ffd23f' : '#ff3d8b';
-      fr(ctx, f, hx, -11, hy + 4 + (open >> 1), 10, 1);
-    }
-    // зубы-лампочки: сверху вниз и снизу вверх
-    ctx.fillStyle = W ? '#ffffff' : '#f4ecd8';
-    for (let i = -10; i <= 12; i += 4) {
-      fr(ctx, f, hx, i, hy + 4, 2, 2);
-      fr(ctx, f, hx, i + 2, hy + 2 + open, 2, 2);
-    }
-    ctx.fillStyle = '#ffffff';
-    fr(ctx, f, hx, 15, hy + 4, 1, 4);
-    fr(ctx, f, hx, 1, hy + 4, 1, 3);
-    // череп
-    ctx.fillStyle = '#0b0616';
-    rows(ctx, f, hx, hy, SERPENT_HEAD, 1);
-    ctx.fillStyle = W ? '#ffffff' : '#120824';
-    rows(ctx, f, hx, hy, SERPENT_HEAD);
-    if (!W) {
-      ctx.fillStyle = '#1e1038';
-      for (let dy = -12; dy <= 2; dy += 3) rows(ctx, f, hx, hy, SERPENT_HEAD, 0, dy, dy);
-      ctx.fillStyle = '#2a1846';
-      rows(ctx, f, hx, hy, SERPENT_HEAD, 0, -13, -12);
-      // панель-вывеска на щеке с заклёпками
-      ctx.fillStyle = '#140a24';
-      fr(ctx, f, hx, -17, hy - 6, 12, 8);
-      ctx.fillStyle = '#4a3a66';
-      fr(ctx, f, hx, -17, hy - 6, 1, 1);
-      fr(ctx, f, hx, -6, hy - 6, 1, 1);
-      fr(ctx, f, hx, -17, hy + 1, 1, 1);
-      fr(ctx, f, hx, -6, hy + 1, 1, 1);
-      // молния-зигзаг на панели
-      ctx.fillStyle = cyan;
-      fr(ctx, f, hx, -15, hy - 4, 4, 1);
-      fr(ctx, f, hx, -12, hy - 3, 2, 1);
-      fr(ctx, f, hx, -11, hy - 2, 4, 1);
-      fr(ctx, f, hx, -8, hy - 1, 1, 1);
-    }
-    ctx.fillStyle = W ? '#ffffff' : pink;
-    rim(ctx, f, hx, hy, SERPENT_HEAD);
-    // бровь и ноздря
-    ctx.fillStyle = W ? '#ffffff' : cyan;
-    for (let i = 0; i < 16; i++) fr(ctx, f, hx, -4 + i, hy - 11 + (i >> 2), 1, 1);
-    fr(ctx, f, hx, 16, hy - 4, 2, 1);
-    // глаз: в оглушении — крестик, в ярости — белый
-    ctx.fillStyle = '#05020a';
-    fr(ctx, f, hx, 1, hy - 8, 9, 6);
-    if (stun) {
-      ctx.fillStyle = W ? '#ffffff' : '#ffd23f';
-      for (let i = 0; i < 5; i++) {
-        fr(ctx, f, hx, 3 + i, hy - 8 + i + 1, 1, 1);
-        fr(ctx, f, hx, 7 - i, hy - 8 + i + 1, 1, 1);
-      }
-    } else {
-      ctx.fillStyle = W ? '#ffffff' : this.phase === 3 ? '#ffffff' : '#ffd23f';
-      fr(ctx, f, hx, 2, hy - 7, 7, 4);
-      ctx.fillStyle = W ? '#ffffff' : '#ff8a3d';
-      fr(ctx, f, hx, 2, hy - 4, 7, 1);
-      ctx.fillStyle = this.phase === 3 ? '#ff2a5a' : '#05020a';
-      fr(ctx, f, hx, 6, hy - 7, 1, 4);
-      ctx.fillStyle = '#ffffff';
-      fr(ctx, f, hx, 3, hy - 7, 1, 1);
-    }
-    // искры из пасти при таране
-    if (this.state === 2 && this.animT % 2 === 0) p.parts.spawn(hx - f * 10, hy + 8, -f * p.rng.range(0.5, 1.5), p.rng.range(-0.4, 0.8), 14, '#ffd23f', 1, 0.05, PK.GLOW);
-    this.bang(ctx, hx - f * 4, hy - 30);
+    const stun=this.state===4;
+    const open=this.state===2?7:this.windup>0||this.state===1?5.5+.5*Math.sin(this.animT*Math.PI/3):stun?3:1+.5*(1+Math.sin(this.animT*.1));
+    halo(ctx,'#05020a',hx,hy-2,40,1);
+    ctx.globalAlpha=1;
+    drawSerpentHead(ctx,hx,hy,f,pink,cyan,open,this.animT,stun,W,this.state===2);
+    if(this.state===2&&this.animT%2===0)p.parts.spawn(hx-f*10,hy+8,-f*p.rng.range(.5,1.5),p.rng.range(-.4,.8),14,'#ffd23f',1,.05,PK.GLOW);
+    this.bang(ctx,hx-f*4,hy-30);
   }
   protected override glow(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const ox = x - this.x;
     const oy = y - this.y;
     const f = this.vx2 >= 0 ? 1 : -1;
-    const hx = Math.round(x + this.w / 2) + this.quake;
-    const hy = Math.round(y + this.h / 2) + (this.state === 4 ? 2 : 0);
+    const hx = x + this.w / 2 + this.quake;
+    const hy = y + this.h / 2 + (this.state === 4 ? 2 : 0);
     // вывески: ореол и повторная трубка — неон горит и в темноте
     for (let i = 0; i < this.segs.length; i++) {
       if (!this.tubeOn(i)) continue;
-      const s = this.segs[i]!;
       const c = this.tubeColor(i);
-      const sx = Math.round(s.x + ox);
-      const sy = Math.round(s.y + oy);
+      const sx = this.signX(i, ox);
+      const sy = this.signY(i, oy);
       const sz = this.segSize(i);
       // под головой вывеска не светится сквозь неё
       if (Math.abs(sx - hx) < 26 && Math.abs(sy - hy) < 20) continue;
-      // ореол и повторная трубка — один готовый спрайт на цвет и размер
-      const R = SEG_GLOW_R(sz);
       ctx.globalAlpha = 1;
-      ctx.drawImage(segGlow(c, sz), sx - R, sy - R, R * 2, R * 2);
+      drawSerpentSignGlow(ctx, sx, sy, sz, c);
     }
     const pink = this.phase === 3 ? '#ff2a5a' : '#ff3d8b';
     const W = this.white;
     halo(ctx, pink, hx, hy, 30, W ? 0.05 : 0.12);
-    ctx.globalAlpha = W ? 0.1 : 0.45;
-    ctx.fillStyle = '#ffb0d8';
-    rim(ctx, f, hx, hy, SERPENT_HEAD);
+    drawSerpentHeadGlow(ctx, hx, hy, f, pink, this.phase === 3 ? '#ffd23f' : '#3fe0d0', W);
     // глаз
     halo(ctx, this.phase === 3 ? '#ffffff' : '#ffd23f', hx + f * 5, hy - 5, 6 + (this.windup > 0 ? 4 : 0), 0.8);
     this.cue(hx + f * 5, hy - 5);
     // лампочки антенн
-    halo(ctx, '#3fe0d0', hx - f * 17, hy - 25, 5, 0.55);
+    halo(ctx, '#3fe0d0', hx - f * 19, hy - 27, 5, 0.55);
     // пасть
     const open = this.state === 2 ? 7 : this.windup > 0 || this.state === 1 ? 5 : 0;
     if (open) halo(ctx, this.state === 2 ? '#ffd23f' : '#ff3d8b', hx + f * 2, hy + 5 + (open >> 1), 12, 0.55);
@@ -1768,18 +1634,6 @@ export class Serpent extends Boss {
   }
 }
 
-/** Торс Дева: строки [dy, x0, x1] от верха плеч. */
-const DEV_TORSO = [
-  0, -9, 5, 1, -12, 8, 2, -14, 10, 3, -15, 12, 4, -16, 13, 5, -16, 13, 6, -16, 13, 7, -16, 13, 8, -16, 12, 9, -16, 12, 10, -16, 12, 11, -16, 12, 12, -16, 12, 13, -15, 12, 14, -15, 12, 15,
-  -15, 12, 16, -15, 12, 17, -15, 12, 18, -14, 11, 19, -14, 11, 20, -14, 11, 21, -14, 11, 22, -13, 10, 23, -13, 10, 24, -13, 10, 25, -13, 10,
-];
-/** Голова Дева: от темени. */
-const DEV_HEAD = [0, 3, 12, 1, 1, 15, 2, 0, 17, 3, 0, 17, 4, 0, 17, 5, 0, 19, 6, 0, 19, 7, 0, 19, 8, 0, 19, 9, 1, 19, 10, 1, 19, 11, 1, 19, 12, 2, 18, 13, 2, 18, 14, 4, 15];
-/** Рога: точки [dx, dy] от основания к острию — передний загнут вперёд, задний назад. */
-const DEV_HORN = [7, 1, 7, -1, 7, -3, 8, -5, 9, -7, 11, -9, 13, -10, 15, -11, 17, -11, 19, -10, 20, -9];
-const DEV_HORN_B = [4, 1, 3, -1, 2, -3, 0, -5, -2, -7, -4, -8, -6, -9, -8, -9, -10, -8, -11, -7, -12, -5];
-/** Жилы-трещины: [dx, dy, угол]. */
-const DEV_VEIN = [-6, 6, 0.8, 4, 12, 2.2, -10, 14, -0.6, 0, 4, 1.6, -3, 18, 0.3, 6, 8, 2.8];
 /** Поза Дева — общий объект, чтобы не создавать новый каждый кадр. */
 const DEV_POSE = { c: 0, lean: 0, fx: 0, fy: 0, bx: 0, by: 0, rock: false, rx: 0, ry: 0, head: 0 };
 
@@ -1803,6 +1657,21 @@ export class Dev extends Boss {
   private rolled = false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 30, 40, 46);
+  }
+  private onAuthoredBridge(p: Play): boolean {
+    return expedition && !p.rush && p.def.id === 'v_bridge';
+  }
+  override shouldWake(p: Play): boolean {
+    // The new 5-cell bridge has a real return shelf in front of the fight.
+    return this.onAuthoredBridge(p)
+      ? canWakeOnDevBridge(p.player, p.save.flags[CLIFF.crossing], atlas)
+      : super.shouldWake(p);
+  }
+  protected override grantVictoryCoins(p: Play): void {
+    // Persist the story reward in the same save as the defeat, so quitting
+    // before gathering physical coins cannot permanently forfeit 40.
+    if (this.onAuthoredBridge(p) && !atlas) p.save.coins += 40;
+    else super.grantVictoryCoins(p);
   }
   /** Сколько валунов в броске: по одному на фазу, на «нормальном» и выше — на один больше. */
   private rocks(p: Play): number {
@@ -1959,204 +1828,28 @@ export class Dev extends Boss {
     }
     return P;
   }
-  private devArm(ctx: CanvasRenderingContext2D, f: number, cx: number, yT: number, P: typeof DEV_POSE, ink: string, skin: string, dark: string, light: string): void {
-    const L = P.lean;
-    limbF(ctx, f, cx, 5 + L, yT + 9, P.fx + L, yT + P.fy, 8, ink);
-    limbF(ctx, f, cx, 5 + L, yT + 9, P.fx + L, yT + P.fy, 6, skin);
-    ctx.fillStyle = ink;
-    fr(ctx, f, cx, P.fx + L - 5, yT + P.fy - 4, 11, 10);
-    ctx.fillStyle = dark;
-    fr(ctx, f, cx, P.fx + L - 4, yT + P.fy - 3, 9, 8);
-    ctx.fillStyle = light;
-    fr(ctx, f, cx, P.fx + L - 3, yT + P.fy - 3, 7, 2);
-    // костяшки
-    ctx.fillStyle = ink;
-    fr(ctx, f, cx, P.fx + L + 3, yT + P.fy - 1, 1, 1);
-    fr(ctx, f, cx, P.fx + L + 3, yT + P.fy + 2, 1, 1);
-  }
   /** Сколько трещин-жил горит: со второй фазы тело раскалывается. */
   private get veins(): number {
     return this.phase === 1 ? 0 : this.phase === 2 ? 3 : 6;
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     this.mark(x, y);
-    const W = this.white;
-    const f = this.facing;
-    const P = this.devPose(p);
-    const cx = Math.round(x + this.w / 2) + this.quake;
-    const base = Math.round(y + this.h);
-    const t = this.animT;
-    const air = this.state === 1 && this.stateT > 36;
-    const breathe = this.state === 0 || this.state === 4 ? Math.round(Math.sin(t * 0.07)) : 0;
-    const yT = base - 36 + P.c - breathe;
-    const L = P.lean;
-    const skin = '#6a3424';
-    const skinL = '#9a5236';
-    const skinD = '#3e1c14';
-    const ink = '#140806';
-    const col = (c: string): string => (W ? '#ffffff' : c);
-    // тень на мосту
-    if (!air) {
-      ctx.globalAlpha = 0.45;
-      ctx.fillStyle = '#05020a';
-      ctx.fillRect(cx - 18, base - 1, 36, 2);
-      ctx.globalAlpha = 1;
+    const P=this.devPose(p),f=this.facing,t=this.animT;
+    const cx=x+this.w/2+this.quake,base=y+this.h;
+    const air=this.state===1&&this.stateT>36;
+    const breathe=this.state===0||this.state===4?Math.sin(t*.07):0;
+    const yT=base-36+P.c-breathe;
+    if(!air){
+      ctx.save();ctx.globalAlpha=.45;ctx.fillStyle='#05020a';
+      ctx.beginPath();ctx.ellipse(cx,base,18,1.25,0,0,Math.PI*2);ctx.fill();ctx.restore();
     }
-    // ── дальняя рука
-    limbF(ctx, f, cx, -11 + L, yT + 5, P.bx + L, yT + P.by, 7, ink);
-    limbF(ctx, f, cx, -11 + L, yT + 5, P.bx + L, yT + P.by, 5, col(skinD));
-    ctx.fillStyle = ink;
-    fr(ctx, f, cx, P.bx + L - 4, yT + P.by - 3, 9, 8);
-    ctx.fillStyle = col('#2e140e');
-    fr(ctx, f, cx, P.bx + L - 3, yT + P.by - 2, 7, 6);
-    // ── ноги: шаг ножницами, в прыжке поджаты
-    const step = this.state === 0 ? Math.round(Math.sin(t * 0.15) * 3) : 0;
-    const tuck = air ? 5 : 0;
-    for (let k = 0; k < 2; k++) {
-      const lx = (k ? 2 : -10) + (k ? -step : step);
-      const top = yT + 24;
-      const hgt = base - top - tuck;
-      ctx.fillStyle = ink;
-      fr(ctx, f, cx, lx - 1, top, 10, hgt + 1);
-      ctx.fillStyle = col(k ? skin : skinD);
-      fr(ctx, f, cx, lx, top, 8, hgt - 3);
-      // каменный наколенник на верёвке
-      ctx.fillStyle = col('#6a6058');
-      fr(ctx, f, cx, lx + 1, top + 4, 6, 4);
-      ctx.fillStyle = col('#8a8078');
-      fr(ctx, f, cx, lx + 1, top + 4, 6, 1);
-      // ступня с когтями
-      ctx.fillStyle = col('#2a1410');
-      fr(ctx, f, cx, lx - 1, base - 3 - tuck, 11, 3);
-      ctx.fillStyle = col('#e8dcc0');
-      fr(ctx, f, cx, lx + 9, base - 2 - tuck, 1, 1);
-      fr(ctx, f, cx, lx + 7, base - 1 - tuck, 1, 1);
-    }
-    // ── грива по спине
-    for (let i = 0; i < 9; i++) {
-      const sw = Math.round(Math.sin(t * 0.09 - i * 0.6) * (1 + i * 0.2));
-      ctx.fillStyle = ink;
-      fr(ctx, f, cx, -14 + L - i + sw, yT - 3 + i * 2, 4, 4);
-      ctx.fillStyle = col(i % 2 ? '#2a140e' : '#1a0c08');
-      fr(ctx, f, cx, -13 + L - i + sw, yT - 2 + i * 2, 3, 3);
-    }
-    // ── торс: контур, тело, светлая грудь, тень снизу
-    ctx.fillStyle = ink;
-    rows(ctx, f, cx + f * L, yT, DEV_TORSO, 1);
-    ctx.fillStyle = col(skin);
-    rows(ctx, f, cx + f * L, yT, DEV_TORSO);
-    if (!W) {
-      ctx.fillStyle = skinL;
-      fr(ctx, f, cx + f * L, -2, yT + 4, 11, 6);
-      fr(ctx, f, cx + f * L, -6, yT + 2, 6, 3);
-      ctx.fillStyle = '#b8683e';
-      fr(ctx, f, cx + f * L, 1, yT + 4, 7, 2);
-      ctx.fillStyle = skinD;
-      fr(ctx, f, cx + f * L, -2, yT + 11, 11, 1);
-      fr(ctx, f, cx + f * L, -14, yT + 17, 24, 3);
-      fr(ctx, f, cx + f * L, 3, yT + 13, 1, 4);
-      // шрамы и трещины-жилы
-      ctx.fillStyle = '#2a0a04';
-      for (let i = 0; i < this.veins; i++) crack(ctx, cx + f * (L + DEV_VEIN[i * 3]!), yT + DEV_VEIN[i * 3 + 1]!, DEV_VEIN[i * 3 + 2]!, 10, 30 + i);
-    }
-    // каменные наплечники на верёвках: «плата камнями»
-    ctx.fillStyle = ink;
-    fr(ctx, f, cx + f * L, -17, yT - 1, 11, 8);
-    ctx.fillStyle = col('#7a7068');
-    fr(ctx, f, cx + f * L, -16, yT, 9, 6);
-    ctx.fillStyle = col('#9a9088');
-    fr(ctx, f, cx + f * L, -15, yT, 6, 2);
-    ctx.fillStyle = col('#c8a040');
-    fr(ctx, f, cx + f * L, -12, yT + 6, 2, 3);
-    if (P.fy < 0) this.devArm(ctx, f, cx, yT, P, ink, col(skin), col(skinD), col(skinL));
-    // ── пояс с монетами и набедренная повязка
-    const by = yT + 20;
-    ctx.fillStyle = ink;
-    fr(ctx, f, cx, -15, by - 1, 29, 5);
-    ctx.fillStyle = col('#8a6a28');
-    fr(ctx, f, cx, -14, by, 27, 3);
-    ctx.fillStyle = col('#e8c050');
-    fr(ctx, f, cx, -14, by, 27, 1);
-    const flap = Math.round(Math.sin(t * 0.11) * 1.5 + (this.state === 3 && this.windup === 0 ? -2 : 0));
-    ctx.fillStyle = ink;
-    fr(ctx, f, cx, -1, by + 3, 10, 9);
-    ctx.fillStyle = col('#5a1a1a');
-    fr(ctx, f, cx, 0, by + 3, 8, 7);
-    fr(ctx, f, cx, 1 + flap, by + 10, 6, 1);
-    ctx.fillStyle = col('#8a3a2a');
-    fr(ctx, f, cx, 0, by + 5, 8, 1);
-    fr(ctx, f, cx, 0, by + 8, 8, 1);
-    // монеты-плата
-    for (let i = 0; i < 4; i++) {
-      const sw = Math.round(Math.sin(t * 0.13 + i) * 0.8);
-      ctx.fillStyle = col(i % 2 ? '#ffd46b' : '#c8a040');
-      fr(ctx, f, cx, -12 + i * 3 + sw, by + 3 + (i % 2), 2, 2);
-    }
-    // ── голова: склонена вперёд, тяжёлая бровь, бивни снизу
-    const hy = yT - 8 + P.head;
-    const hx = cx + f * (L - 3);
-    // рога: толстые у основания, светлеют к острию; в третьей фазе передний отколот
-    for (let k = 0; k < 2; k++) {
-      const H = k ? DEV_HORN_B : DEV_HORN;
-      const n = this.phase === 3 && k === 0 ? 6 : H.length / 2;
-      for (let pass = 0; pass < 2; pass++)
-        for (let i = 0; i < n; i++) {
-          const w = i < 3 ? 4 : i < 6 ? 3 : i < 9 ? 2 : 1;
-          const g = pass ? 0 : 1;
-          ctx.fillStyle = pass ? col(i < 2 ? '#8a7a60' : i % 3 === 0 ? '#c8b898' : i > 7 ? '#fff8e8' : '#e8dcc0') : ink;
-          fr(ctx, f, hx, H[i * 2]! - g, hy + H[i * 2 + 1]! - g, w + g * 2, w + g * 2);
-        }
-    }
-    ctx.fillStyle = ink;
-    rows(ctx, f, hx, hy, DEV_HEAD, 1);
-    ctx.fillStyle = col(skin);
-    rows(ctx, f, hx, hy, DEV_HEAD);
-    if (!W) {
-      ctx.fillStyle = skinL;
-      fr(ctx, f, hx, 3, hy + 1, 10, 2);
-      fr(ctx, f, hx, 16, hy + 7, 3, 2);
-      ctx.fillStyle = skinD;
-      fr(ctx, f, hx, 1, hy + 13, 16, 1);
-      fr(ctx, f, hx, 0, hy + 6, 3, 6);
-    }
-    // тяжёлая бровь и глаза под ней
-    const eye = this.windup > 0 ? '#ffffff' : this.phase === 3 ? '#ff5a2a' : '#ffb03d';
-    ctx.fillStyle = W ? '#ffffff' : ink;
-    fr(ctx, f, hx, 7, hy + 4, 13, 2);
-    fr(ctx, f, hx, 8, hy + 6, 11, 2);
-    ctx.fillStyle = col(eye);
-    fr(ctx, f, hx, 9, hy + 6, 3, 2);
-    fr(ctx, f, hx, 15, hy + 6, 3, 2);
-    ctx.fillStyle = col('#ffffff');
-    fr(ctx, f, hx, 10 + (f > 0 ? 1 : 0), hy + 6, 1, 1);
-    fr(ctx, f, hx, 16 + (f > 0 ? 1 : 0), hy + 6, 1, 1);
-    // ноздри, пасть с нижней челюстью вперёд, бивни
-    ctx.fillStyle = col('#2a0a04');
-    fr(ctx, f, hx, 17, hy + 9, 2, 1);
-    fr(ctx, f, hx, 7, hy + 11, 12, 1);
-    ctx.fillStyle = col('#f4ecd8');
-    fr(ctx, f, hx, 8, hy + 8, 2, 4);
-    fr(ctx, f, hx, 16, hy + 8, 2, 4);
-    ctx.fillStyle = col('#fff8e8');
-    fr(ctx, f, hx, 8, hy + 8, 1, 1);
-    fr(ctx, f, hx, 16, hy + 8, 1, 1);
-    // ── ближняя рука и кулак (поднятая над головой — позади головы)
-    if (P.fy >= 0) this.devArm(ctx, f, cx, yT, P, ink, col(skin), col(skinD), col(skinL));
-    if (P.rock) {
-      const rx = f > 0 ? cx + P.rx + L : cx - P.rx - L;
-      drawRock(ctx, rx, yT + P.ry, this.state === 5 ? 8 : 6, t * 0.05, '#c08a5a', 0, 0);
-    }
-    // пар из ноздрей
-    if (!W && (this.state === 4 || this.phase === 3 || t % 90 < 24)) {
-      ctx.fillStyle = '#d8d0c8';
-      for (let i = 0; i < 3; i++) {
-        const k = ((t + i * 8) % 24) / 24;
-        ctx.globalAlpha = 0.5 * (1 - k);
-        fr(ctx, f, hx, 19 + Math.round(k * 6), hy + 9 - Math.round(k * 7) - i, 2, 2);
-      }
-      ctx.globalAlpha = 1;
-    }
-    this.bang(ctx, hx + f * 6, hy - 14);
+    drawDevArt(ctx,cx,yT,f,{
+      pose:P,phase:this.phase,white:this.white,charge:this.windup>0,time:t,
+      feet:base-yT,step:this.state===0?Math.sin(t*.15)*3:0,tuck:air?5:0,
+      flap:Math.sin(t*.11)*1.5+(this.state===3&&this.windup===0?-2:0),
+      rolling:this.state===5,steam:this.state===4||this.phase===3||t%90<24,
+    });
+    this.bang(ctx,cx+f*(P.lean+3),yT-8+P.head-14);
   }
   /** Гибель: жилы раскаляются, по камню ползут трещины, куски откалываются и падают, пыль у ног. */
   protected override deathFx(ctx: CanvasRenderingContext2D, _p: Play, cx: number, cy: number, k: number): void {
@@ -2193,9 +1886,9 @@ export class Dev extends Boss {
   protected override glow(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = this.facing;
     const P = this.devPose(p);
-    const cx = Math.round(x + this.w / 2) + this.quake;
-    const base = Math.round(y + this.h);
-    const breathe = this.state === 0 || this.state === 4 ? Math.round(Math.sin(this.animT * 0.07)) : 0;
+    const cx = x + this.w / 2 + this.quake;
+    const base = y + this.h;
+    const breathe = this.state === 0 || this.state === 4 ? Math.sin(this.animT * 0.07) : 0;
     const yT = base - 36 + P.c - breathe;
     const L = P.lean;
     const hy = yT - 8 + P.head;
@@ -2209,7 +1902,7 @@ export class Dev extends Boss {
     if (this.veins) {
       ctx.globalAlpha = 0.55 + 0.35 * heat;
       ctx.fillStyle = this.phase === 3 ? '#ffd23f' : '#ff8a3d';
-      for (let i = 0; i < this.veins; i++) crack(ctx, cx + f * (L + DEV_VEIN[i * 3]!), yT + DEV_VEIN[i * 3 + 1]!, DEV_VEIN[i * 3 + 2]!, 10, 30 + i);
+      drawDevVeins(ctx, cx + f * L, yT, f, this.phase, heat);
       halo(ctx, '#ff6a2a', cx + f * L, yT + 10, 26, 0.12 * this.phase * heat);
     }
     const tellK = this.windup > 0 ? 1 - this.windup / 36 : 0;
@@ -2277,25 +1970,64 @@ export class Nahang extends Boss {
   vx2 = 0;
   vy2 = 0;
   private swirled = false;
+  private readonly deepArena: boolean;
+  private chargeY = 0;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty - 3, 44, 18, 24);
     this.flies = true;
+    this.deepArena = expedition && p.def.id === 'l_deep' && !p.rush;
+    if (this.deepArena) this.touchDamage = 0;
   }
   override shouldWake(p: Play): boolean {
-    // в воде нет «земли» — будим, как только герой отплыл от входа
+    if (this.deepArena) {
+      if (p.modal || p.player.state === 'dead' || !p.input.pressed('up') || !byNahangRope(p.player)) return false;
+      p.input.consume();
+      if (p.has('swim') && (atlas || nahangSignalReady(p.save.flags))) return true;
+      const lang = p.game.settings.lang;
+      p.toastMsg(lang === 'tg' ? 'Барои ин даъват садои занги кӯҳна лозим аст.'
+        : lang === 'en' ? 'The old bell must sound before you can make the call.'
+          : 'Для вызова сначала должен прозвучать старый колокол.', '#96d4ce');
+      return false;
+    }
+    // в классической воде нет «земли» — будим, как только герой отплыл от входа
     return p.player.cx > 100;
   }
   override idle(): void {
     this.y = this.homeY + Math.sin(this.animT * 0.03) * 4;
   }
+  private headInWater(p: Play): boolean {
+    return p.map.at(p.player.cx, p.player.body.y + 2) === T.WATER;
+  }
+  override retort(p: Play): void {
+    // The radial pressure burst must not reach a courier breathing above
+    // the copper lip, even if that burst had already been wound up.
+    if (!this.deepArena || this.headInWater(p)) super.retort(p);
+  }
   override fight(p: Play): void {
     const pl = p.player;
+    if (this.deepArena) {
+      // The copper bell is refuge, not a second combat plane. Stay submerged;
+      // no body hit, pull, or new projectile if the courier stops for air.
+      const below = this.headInWater(p);
+      // A physical ram is heavy. During a warning or its recovery the
+      // silhouette must be a useful counter window, not a second hitbox trap.
+      // The whirl, bubbles and accumulated pressure have separate hits.
+      this.touchDamage = below && this.state === 1 && this.stateT >= 40 ? 1 : 0;
+      if (!below) {
+        if (this.state !== 0) this.setState(0);
+        this.windup = this.stateT = 0;
+        this.vx2 *= 0.86;
+        this.vy2 *= 0.86;
+        return;
+      }
+    }
     const sp = 1 + this.phase * 0.25;
     switch (this.state) {
       case 0: {
         // кружит рядом, чуть ниже героя — достаётся и обычным ударом, и ударом вниз
         const tx = pl.cx + Math.sin(this.stateT * 0.03) * 80 - this.w / 2;
-        const ty = Math.max(90, Math.min(p.map.ph - 60, pl.cy + 4 - this.h / 2));
+        const ty = Math.max(this.deepArena ? N.highestSwimRow * TILE : 90,
+          Math.min(this.deepArena ? p.map.ph - 36 : p.map.ph - 60, pl.cy + 4 - this.h / 2));
         this.vx2 += (Math.sign(tx - this.x) * sp - this.vx2) * 0.04;
         this.vy2 += ((ty - this.y) * 0.05 - this.vy2) * 0.12;
         this.move(p, this.vx2, this.vy2);
@@ -2308,6 +2040,10 @@ export class Nahang extends Boss {
           } else {
             this.swirled = false;
             this.setState(p.rng.chance(0.55) ? 1 : 2);
+            if (this.deepArena && (this.state as number) === 1) {
+              this.facing = pl.cx < this.cx ? -1 : 1;
+              this.chargeY = this.cy;
+            }
             this.tell((this.state as number) === 1 ? 40 : 30, 0.5);
           }
         }
@@ -2348,13 +2084,14 @@ export class Nahang extends Boss {
       }
       case 1:
         // таран
-        this.facing = pl.cx > this.cx ? 1 : -1;
+        if (!this.deepArena) this.facing = pl.cx > this.cx ? 1 : -1;
         if (this.stateT >= 40) {
-          const [hx] = this.move(p, this.facing * (4.5 + this.phase * 0.5), (pl.cy - this.cy) * 0.03);
+          const [hx] = this.move(p, this.facing * (4.5 + this.phase * 0.5), this.deepArena ? 0 : (pl.cy - this.cy) * 0.03);
           if (this.stateT % 3 === 0) p.parts.spawn(this.cx - this.facing * 20, this.cy, 0, -0.5, 30, '#bff8ff', 1, -0.03, PK.SQUARE);
-          if (hx || this.stateT > 110) {
+          if (hx || this.stateT > (this.deepArena ? 70 : 110)) {
             if (hx) p.shake(5, 14);
             this.setState(3);
+            if (this.deepArena) this.touchDamage = 0;
           }
         }
         break;
@@ -2364,7 +2101,7 @@ export class Nahang extends Boss {
           const n = 3 + this.phase * 2 + (p.rules.fierce ? 2 : 0);
           for (let i = 0; i < n; i++) {
             const a = Math.atan2(pl.cy - this.cy, pl.cx - this.cx) + (i - (n - 1) / 2) * 0.22;
-            p.ents.push(new BossShot(this.cx + this.facing * 18, this.cy, Math.cos(a) * 1.8, Math.sin(a) * 1.8, '#bff8ff', 4, -0.004, true));
+            p.ents.push(new BossShot(this.cx + this.facing * 18, this.cy, Math.cos(a) * 1.8, Math.sin(a) * 1.8, '#bff8ff', 4, -0.004, true, 260, 0, this.deepArena));
           }
           sound.sfx('splash', 0.7);
         }
@@ -2372,17 +2109,39 @@ export class Nahang extends Boss {
         break;
       case 3:
         this.vx2 *= 0.9;
-        this.move(p, this.vx2, 0);
+        if (!this.deepArena) this.move(p, this.vx2, 0);
         if (this.stateT > (p.rules.fierce ? 30 : 45)) this.setState(0);
         break;
     }
   }
   override onPhase(p: Play): void {
     // свита рыб
+    if (this.deepArena && !p.player.inWater) return;
     for (let i = 0; i < this.phase - 1; i++) {
-      const C = new BossShot(this.cx, this.cy, (i ? 1 : -1) * 1.5, -1, '#5ef0e0', 3, 0, true, 200);
+      const C = new BossShot(this.cx, this.cy, (i ? 1 : -1) * 1.5, -1, '#5ef0e0', 3, 0, true, 200, 0, this.deepArena);
       p.ents.push(C);
     }
+  }
+  protected override grantVictoryCoins(p: Play): void {
+    if (this.deepArena && !atlas) p.save.coins += N.reward; // Boss.finish writes flag and coins together.
+    else super.grantVictoryCoins(p);
+  }
+  renderBack(ctx: CanvasRenderingContext2D, _p: Play, camX: number, camY: number): void {
+    if (!this.deepArena || this.state !== 1 || this.windup <= 0 || this.introT > 0) return;
+    const x0 = Math.round(this.cx + this.facing * 27 - camX);
+    const y = Math.round(this.chargeY - camY);
+    ctx.fillStyle = '#8ee2db';
+    ctx.globalAlpha = 0.28 + 0.38 * (1 - this.windup / 40);
+    for (let i = 0; i < 11; i++) {
+      const x = x0 + this.facing * (i * 14 + (Math.floor(this.animT / 2) % 14));
+      if (x + camX < (N.left + 1) * TILE || x + camX > N.right * TILE) break;
+      ctx.fillRect(x, y - 3, 2, 1);
+      ctx.fillRect(x + 2 * this.facing, y - 2, 2, 1);
+      ctx.fillRect(x + 4 * this.facing, y - 1, 2, 2);
+      ctx.fillRect(x + 2 * this.facing, y + 1, 2, 1);
+      ctx.fillRect(x, y + 2, 2, 1);
+    }
+    ctx.globalAlpha = 1;
   }
   override renderFx(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {
     super.renderFx(ctx, p, camX, camY);
@@ -2455,7 +2214,14 @@ export class Nahang extends Boss {
   private half(k: number): number {
     return k < 0.2 ? 7 + k * 35 : 14 - (k - 0.2) * 14.5;
   }
-  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if (this.deepArena && !this.awake && byNahangRope(p.player)) {
+      const ox = Math.round((N.ropeX + 0.5) * TILE - this.x + x);
+      const oy = Math.round((N.ropeY + 0.3) * TILE - this.y + y);
+      const lang = p.game.settings.lang;
+      prompt(p, ox, oy - 18, lang === 'tg' ? 'Наҳангро бихон'
+        : lang === 'en' ? 'Call Nahang' : 'Позвать Наҳанга');
+    }
     this.mark(x, y);
     const W = this.white;
     const f = this.facing;
@@ -2750,6 +2516,64 @@ const BRONZE_SWORD = { hx: 0, hy: 0, tx: 0, ty: 0, slash: false };
 
 // ─────────────────────────────────────────────────────────────
 // 4. Бронзовый страж — уязвим, только когда сердце освещено чирогом.
+// Independent 4x baked bronze parts. Drawn at the original world size so
+// hit flashes, shields, gaze telegraphs and all phase logic remain unchanged.
+let bronzeShieldHD: HTMLCanvasElement | undefined;
+let bronzeHelmetHD: HTMLCanvasElement | undefined;
+function bronzeShieldArt(): HTMLCanvasElement {
+  if (bronzeShieldHD) return bronzeShieldHD;
+  const c = makeCanvas(88,88);
+  const g = c.getContext('2d')!;
+  g.scale(4,4);
+  g.translate(11,11);
+  const circle = (r:number, fill:string|CanvasGradient) => {
+    g.fillStyle=fill;g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.fill();
+  };
+  const grad=g.createLinearGradient(-7,-8,7,9);
+  grad.addColorStop(0,'#f2c580');grad.addColorStop(.35,'#a86f39');grad.addColorStop(.67,'#704326');grad.addColorStop(1,'#b77d43');
+  circle(10.3,'#140a04');circle(9.5,grad);circle(8.1,'#543722');circle(7.45,'#34736a');circle(6.55,grad);
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6;
+    g.save();g.rotate(a);
+    g.fillStyle='#3d281a';
+    g.beginPath();g.moveTo(-.85,4);g.lineTo(0,6.2);g.lineTo(.85,4);g.closePath();g.fill();
+    g.fillStyle='#f0c88a';g.beginPath();g.arc(0,8.7,.5,0,Math.PI*2);g.fill();
+    g.restore();
+  }
+  circle(3.6,'#57351c');circle(2.85,'#e5b36c');circle(1.9,'#c58645');
+  g.fillStyle='#fff0b6';g.beginPath();g.ellipse(-.55,-.7,.65,.45,-.6,0,Math.PI*2);g.fill();
+  bronzeShieldHD=c;return c;
+}
+function bronzeHelmetArt(): HTMLCanvasElement {
+  if (bronzeHelmetHD) return bronzeHelmetHD;
+  const c=makeCanvas(64,64);
+  const g=c.getContext('2d')!;
+  g.scale(4,4);
+  const poly=(color:string|CanvasGradient,a:number[])=>{
+    g.fillStyle=color;g.beginPath();g.moveTo(a[0]!,a[1]!);
+    for(let i=2;i<a.length;i+=2)g.lineTo(a[i]!,a[i+1]!);
+    g.closePath();g.fill();
+  };
+  const grad=g.createLinearGradient(1,0,13,14);
+  grad.addColorStop(0,'#f3cd88');grad.addColorStop(.5,'#b37a43');grad.addColorStop(1,'#754627');
+  poly('#180e08',[0,2,2,0,12,0,15,2,15,13,12,15,3,15,0,12]);
+  poly(grad,[1,2.5,3,1,11.8,1,14,2.5,14,12.5,11.5,14,3.5,14,1,11.5]);
+  poly('#dfad68',[2,2.4,3.5,1.6,11,1.6,13,2.6,10.4,3.5,4,3.3]);
+  poly('#643d24',[2,5,4,5,4,11,6,13,3.2,12.7,2,10.8]);
+  poly('#6f482b',[10.7,8,13.7,7,13.4,12.3,11.4,13.5,9.6,13.5]);
+  poly('#cfa168',[5.3,8.4,8,7.9,9.3,9.5,8.2,13,6.2,13.4,5.3,11.2]);
+  poly('#315b56',[3,10,4,9,4.3,11.5,3.5,12]);
+  poly('#54877b',[11.1,2.1,12,2.1,13,3.2,12.2,3.6]);
+  g.strokeStyle='#f8d99d';g.lineWidth=.5;
+  g.beginPath();g.moveTo(2.6,3.6);g.lineTo(5.2,4.1);g.lineTo(8.1,3.5);g.lineTo(11.8,4.2);g.stroke();
+  for(const u of [3.6,11.5]){
+    g.fillStyle='#f3c987';g.beginPath();g.arc(u,12,.55,0,Math.PI*2);g.fill();
+  }
+  bronzeHelmetHD=c;return c;
+}
+
+const BRONZE_HEART_OPEN_T = 8;
+
 export class Bronze extends Boss {
   readonly bossId = 'bronze';
   /** Меч, щит о землю, таран и прыжок — тяжёлые удары. */
@@ -2758,6 +2582,9 @@ export class Bronze extends Boss {
   readonly sub = 'Его сердце видно только в свете';
   override readonly color = '#ffb03d';
   litT = 0;
+  private readonly authoredArena: boolean;
+  private heartOpening = 0;
+  private lastExposure = -Infinity;
   private gazed = false;
   private last = -1;
   /** Второй взмах связки уже был. */
@@ -2767,12 +2594,51 @@ export class Bronze extends Boss {
   private low = false;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 28, 48, 52);
+    this.authoredArena = expedition && !atlas && !p.rush && isExpeditionBronzeRoom(p.def);
+    if (this.authoredArena) this.touchDamage = 0;
   }
-  override onLit(_p: Play): void {
+  override shouldWake(p: Play): boolean {
+    return this.authoredArena
+      ? p.has('light') && onBronzeArenaFloor(p.player)
+      : super.shouldWake(p);
+  }
+  override update(p: Play): void {
+    if (this.authoredArena && this.awake && this.introT === 0 && !this.dyingT) {
+      this.touchDamage = 1;
+      if (this.litT > 0) this.litT--;
+      if (p.time - this.lastExposure > 1 && this.litT <= 0) this.heartOpening = 0;
+    }
+    super.update(p);
+  }
+  override onLit(p: Play): void {
+    if (this.authoredArena) {
+      // LightLayer is visual, and includes the passive Star outfit. Check the
+      // held, earned charog and active masonry/shutters to the actual heart.
+      if (!this.awake || this.introT || this.dyingT || !p.has('light') ||
+          !p.input.down('light') || this.lastExposure === p.time) return;
+      const x = p.player.cx + p.player.facing * 3, y = p.player.cy + 2;
+      const dx = this.cx - x, dy = this.y + this.h - 32 - y;
+      const steps = Math.ceil(Math.hypot(dx, dy) / 4);
+      for (let i = 1; i < steps; i++)
+        if (p.map.solidRect(x + dx * i / steps, y + dy * i / steps, 1, 1)) return;
+      this.lastExposure = p.time;
+      this.heartOpening = Math.min(BRONZE_HEART_OPEN_T, this.heartOpening + 1);
+      if (this.heartOpening < BRONZE_HEART_OPEN_T) return;
+    }
     this.litT = 90;
   }
   override shielded(_dir: number, kind: HitKind): boolean {
+    // The native reflected eye bolts still work on a closed chest.
     return this.litT <= 0 && kind !== 'light';
+  }
+  override finish(p: Play): void {
+    if (this.authoredArena && this.dead) return;
+    super.finish(p);
+  }
+  protected override grantVictoryCoins(p: Play): void {
+    // The win and purse reach autosave together, including an immediate reload.
+    if (this.authoredArena) p.save.coins += 40;
+    else super.grantVictoryCoins(p);
   }
   private crouch(on: boolean): void {
     if (on === this.low) return;
@@ -2790,7 +2656,7 @@ export class Bronze extends Boss {
   override fight(p: Play): void {
     const pl = p.player;
     const dx = pl.cx - this.cx;
-    if (this.litT > 0) this.litT--;
+    if (!this.authoredArena && this.litT > 0) this.litT--;
     this.gravity(p);
     const ground = this.onGround(p);
     switch (this.state) {
@@ -2820,9 +2686,11 @@ export class Bronze extends Boss {
         break;
       case 4: {
         // взор: луч по коленям через весь зал — перепрыгнуть; со второй фазы следом луч поверху — не прыгать
-        const floor = this.y + this.h;
-        if (this.stateT === 30) p.ents.push(new Beam(16, floor - 13, p.map.pw - 32, 9, '#ff6a2a', GAZE_TELL, 14));
-        if (this.stateT === 44 && this.phase >= 2) p.ents.push(new Beam(16, floor - 52, p.map.pw - 32, 16, '#ffd23f', GAZE_TELL + 44, 14));
+        const floor = this.authoredArena ? BRONZE_ARENA.floor : this.y + this.h;
+        const left = this.authoredArena ? BRONZE_ARENA.left : 16;
+        const right = this.authoredArena ? BRONZE_ARENA.right : p.map.pw - 16;
+        if (this.stateT === 30) p.ents.push(new Beam(left, floor - 13, right - left, 9, '#ff6a2a', GAZE_TELL, 14));
+        if (this.stateT === 44 && this.phase >= 2) p.ents.push(new Beam(left, floor - 52, right - left, 16, '#ffd23f', GAZE_TELL + 44, 14));
         if (this.stateT > (this.phase >= 2 ? 150 : 96)) this.setState(0);
         break;
       }
@@ -2876,7 +2744,9 @@ export class Bronze extends Boss {
           const sp = 4 + this.phase * 0.45;
           const [hx] = this.move(p, this.facing * sp, 0);
           if (this.stateT % 3 === 0) p.parts.spawn(this.cx - this.facing * 12, this.y + this.h - 1, -this.facing * 0.9, -0.7, 16, '#c8a878', 2, 0.08, PK.SQUARE);
-          const edge = this.facing > 0 ? this.x + this.w > p.map.pw - 20 : this.x < 20;
+          const left = this.authoredArena ? BRONZE_ARENA.left : 20;
+          const right = this.authoredArena ? BRONZE_ARENA.right : p.map.pw - 20;
+          const edge = this.facing > 0 ? this.x + this.w > right : this.x < left;
           if (hx || edge || this.stateT > 300) {
             this.crouch(false);
             p.shake(7, 16);
@@ -2895,7 +2765,9 @@ export class Bronze extends Boss {
       case 7:
         // прыжок: взлетает и падает туда, где стоял герой (достанет и на настиле); от удара бегут две волны
         if (this.stateT === 30) {
-          const aim = Math.max(40, Math.min(p.map.pw - 40, pl.cx));
+          const left = this.authoredArena ? BRONZE_ARENA.left + this.w / 2 : 40;
+          const right = this.authoredArena ? BRONZE_ARENA.right - this.w / 2 : p.map.pw - 40;
+          const aim = Math.max(left, Math.min(right, pl.cx));
           this.airVx = Math.max(-4.4, Math.min(4.4, (aim - this.cx) / 46));
           this.vy = -8.4;
           sound.sfx('jump', 0.4, 0.9);
@@ -2962,6 +2834,7 @@ export class Bronze extends Boss {
   private get doors(): number {
     if (this.dyingT > 0) return Math.min(1, this.dyingT / 18);
     const t = this.litT;
+    if (this.authoredArena) return t > 0 ? Math.min(1, t / 10) : this.heartOpening / BRONZE_HEART_OPEN_T;
     if (t <= 0) return 0;
     return Math.min(1, (90 - t) / 8, t / 10);
   }
@@ -3055,6 +2928,7 @@ export class Bronze extends Boss {
       }
       ctx.fillStyle = pat;
       ctx.fillRect(Math.round(wx(shx)) + 4, shy - 6, 2, 1);
+      ctx.drawImage(bronzeShieldArt(), wx(shx) - 11, shy - 11, 22, 22);
     }
     // ── ноги-постаменты: поножи и плиты-ступни
     for (let k = 0; k < 2; k++) {
@@ -3119,6 +2993,27 @@ export class Bronze extends Boss {
       fr(ctx, f, cx, -9, T + 12, 3, 2);
       fr(ctx, f, cx, 6, T + 4, 2, 3);
       fr(ctx, f, cx, -2, T + 19, 4, 1);
+      // Fine engraved ornament on the breastplate, behind the moving doors.
+      ctx.save();
+      ctx.translate(cx,T);
+      ctx.scale(f>0?1:-1,1);
+      ctx.lineWidth=.52;
+      for(const side of [-1,1]){
+        ctx.strokeStyle='#624226';
+        ctx.beginPath();
+        ctx.moveTo(side*10,3.2);ctx.quadraticCurveTo(side*7,6,side*9,9);
+        ctx.quadraticCurveTo(side*11,12,side*8,15.1);ctx.stroke();
+        ctx.strokeStyle='#f2c47f';
+        ctx.beginPath();
+        ctx.moveTo(side*10.7,3);ctx.quadraticCurveTo(side*7.8,6,side*9.7,9);
+        ctx.quadraticCurveTo(side*11.5,12,side*8.7,15);ctx.stroke();
+      }
+      ctx.strokeStyle='#edbd78';
+      for(let i=0;i<5;i++){
+        const u=-9+i*4.5;
+        ctx.beginPath();ctx.moveTo(u-1.1,17.7);ctx.lineTo(u,16.8);ctx.lineTo(u+1.1,17.7);ctx.lineTo(u,18.6);ctx.closePath();ctx.stroke();
+      }
+      ctx.restore();
       // трещины со второй фазы (горят в glow)
       ctx.fillStyle = '#1a0a02';
       for (let i = 0; i < this.cracks; i++) crack(ctx, wx(BRONZE_CRACK[i * 3]!), T + BRONZE_CRACK[i * 3 + 1]!, f > 0 ? BRONZE_CRACK[i * 3 + 2]! : Math.PI - BRONZE_CRACK[i * 3 + 2]!, 9, 50 + i);
@@ -3172,6 +3067,13 @@ export class Bronze extends Boss {
     fr(ctx, f, cx, -6, hb - 11, 2, 10);
     ctx.fillStyle = col(b1);
     fr(ctx, f, cx, -6, hb - 3, 13, 3);
+    if (!W) {
+      ctx.save();
+      ctx.translate(cx, hb);
+      ctx.scale(f > 0 ? 1 : -1, 1);
+      ctx.drawImage(bronzeHelmetArt(), -7, -14, 16, 16);
+      ctx.restore();
+    }
     // визор
     const eye = this.phase === 3 ? '#ff3a2a' : '#ff6a2a';
     const charge = this.state === 4 || this.state === 2 || this.windup > 0;
@@ -3201,6 +3103,14 @@ export class Bronze extends Boss {
     fr(ctx, f, cx, 9, T - 2, 9, 2);
     ctx.fillStyle = col(b1);
     fr(ctx, f, cx, 9, T + 3, 9, 1);
+    if (!W) {
+      ctx.save();ctx.translate(cx,T);ctx.scale(f>0?1:-1,1);
+      ctx.strokeStyle='#f2c47f';ctx.lineWidth=.6;
+      ctx.beginPath();ctx.moveTo(9.4,.4);ctx.quadraticCurveTo(13,-1.7,17.4,.4);
+      ctx.lineTo(17.4,2.2);ctx.quadraticCurveTo(13,4.8,9.4,2.2);ctx.closePath();ctx.stroke();
+      ctx.fillStyle='#46796c';ctx.beginPath();ctx.moveTo(13.5,-.1);ctx.lineTo(15.1,1.2);ctx.lineTo(13.5,2.5);ctx.lineTo(11.9,1.2);ctx.closePath();ctx.fill();
+      ctx.restore();
+    }
     // ── рука с мечом
     const S = this.sword();
     limbF(ctx, f, cx, 13, T + 4, S.hx, T + S.hy, 6, ink);
@@ -3367,26 +3277,54 @@ export class DarkHeart extends Boss {
   override readonly color = '#a88cff';
   tentacles: { x: number; t: number }[] = [];
   alpha = 1;
+  private readonly authoredExpedition: boolean;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty - 4, 26, 26, 36);
     this.flies = true;
     this.hidden = true;
+    this.authoredExpedition = expedition && !atlas && !p.rush && isAuthoredFannDark(p.def);
+    if (this.authoredExpedition) this.touchDamage=0;
   }
+  private combatFloor(p: Play): number {
+    return this.authoredExpedition ? DARK_ARENA.floor * TILE : p.map.ph - 32;
+  }
+
+  override shouldWake(p: Play): boolean {
+    return this.authoredExpedition ? darkWake(p.player,p.save.flags) : super.shouldWake(p);
+  }
+
+  override update(p: Play): void {
+    super.update(p);
+    if (this.authoredExpedition) {
+      // Zero-damage calls still stagger in Play. Suppress contact itself
+      // until the introduction ends and while the teleport is invisible.
+      this.touchDamage=!this.awake || this.introT>0 || this.dyingT>0 || this.alpha<.18 ? 0 : 1;
+    }
+  }
+
+  protected override grantVictoryCoins(p: Play): void {
+    // Don't orphan the original reward as drops if the player closes during victory.
+    if (this.authoredExpedition) p.save.coins += 40;
+    else super.grantVictoryCoins(p);
+  }
+
   override idle(): void {
     this.y = this.homeY + Math.sin(this.animT * 0.04) * 5;
   }
   override fight(p: Play): void {
     const pl = p.player;
+    const authored=this.authoredExpedition, floor=this.combatFloor(p), previous=p.ents.length;
     // щупальца
     for (const t of this.tentacles) {
       t.t++;
-      if (t.t > 40 && t.t < 70 && Math.abs(pl.cx - t.x) < 10 && pl.y + pl.body.h > p.map.ph - 32 - 44) p.damage(1, t.x);
+      if (t.t > 40 && t.t < 70 && Math.abs(pl.cx - t.x) < 10 && pl.y + pl.body.h > floor - 44) p.damage(1, t.x);
     }
     this.tentacles = this.tentacles.filter((t) => t.t < 80);
     switch (this.state) {
       case 0: {
-        const tx = pl.cx + Math.cos(this.stateT * 0.02) * 90;
-        const ty = 128 + Math.sin(this.stateT * 0.03) * 22;
+        const target = pl.cx + Math.cos(this.stateT * 0.02) * 90;
+        const tx = authored ? darkArenaX(target, this.w) : target;
+        const ty = (authored ? floor - 78 : 128) + Math.sin(this.stateT * 0.03) * 22;
         this.x += (tx - this.cx) * 0.02;
         this.y += (ty - this.cy) * 0.02;
         if (this.stateT > 100 - this.phase * 15) {
@@ -3416,7 +3354,12 @@ export class DarkHeart extends Boss {
       case 1:
         // щупальца из пола под героем
         if (this.stateT === 30) {
-          for (let i = 0; i < this.phase; i++) this.tentacles.push({ x: pl.cx + (i - (this.phase - 1) / 2) * 36, t: 0 });
+          for (let i = 0; i < this.phase; i++) {
+            const x=pl.cx + (i - (this.phase - 1) / 2) * 36;
+            const at=authored ? darkArenaX(x,22) : x;
+            if (!authored || !this.tentacles.some(t=>t.t===0 && Math.abs(t.x-at)<12))
+              this.tentacles.push({x:at,t:0});
+          }
           sound.sfx('growl', 0.5);
         }
         if (this.stateT > 60) this.setState(0);
@@ -3438,8 +3381,8 @@ export class DarkHeart extends Boss {
         this.alpha = Math.max(0, 1 - this.stateT / 20);
         if (this.stateT === 24) {
           this.x = pl.cx + (p.rng.chance(0.5) ? -1 : 1) * 110 - this.w / 2;
-          this.x = Math.max(20, Math.min(p.map.pw - 40, this.x));
-          this.y = pl.cy - 60;
+          this.x = authored ? darkArenaX(this.cx, this.w) - this.w/2 : Math.max(20, Math.min(p.map.pw - 40, this.x));
+          this.y = authored ? Math.max(TILE+9,Math.min(floor-60,pl.cy-60)) : pl.cy-60;
         }
         if (this.stateT > 24) this.alpha = Math.min(1, (this.stateT - 24) / 10);
         if (this.stateT === 40) for (let i = -1; i <= 1; i++) this.shotAt(p, this.cx, this.cy, 2.8, i * 0.2, 3);
@@ -3448,6 +3391,10 @@ export class DarkHeart extends Boss {
           this.setState(0);
         }
         break;
+    }
+    if (authored) for (let i=previous;i<p.ents.length;i++) {
+      const shot=p.ents[i];
+      if (shot instanceof BossShot) shot.horizontalBounds=DARK_SHOT_BOUNDS;
     }
   }
   /** Смена фазы обрывает приём — и телепорт тоже: проявиться, иначе он бьёт невидимым до следующего скачка. */
@@ -3462,7 +3409,7 @@ export class DarkHeart extends Boss {
     this.mark(x, y);
     const t = this.animT;
     // щупальца из пола: сначала трещина и глаза в ней, потом шипастое щупальце
-    const floor = p.map.ph - 32 + (y - this.y);
+    const floor = this.combatFloor(p) + (y - this.y);
     for (const tn of this.tentacles) {
       const tx = Math.round(tn.x + (x - this.x));
       const fy = Math.round(floor);
@@ -3481,6 +3428,19 @@ export class DarkHeart extends Boss {
           ctx.fillStyle = '#ff3d8b';
           ctx.fillRect(tx - 4, fy - 3, 2, 2);
           ctx.fillRect(tx + 2, fy - 3, 2, 2);
+        }
+        if (this.authoredExpedition) {
+          // Unlike the cracks in the rock behind it, the warning marks the
+          // actual 20px strike zone at the player's feet, even with no light.
+          ctx.fillStyle = '#261827';
+          ctx.fillRect(tx-11,fy-4,22,4);
+          ctx.fillStyle = '#ffcb82';
+          ctx.fillRect(tx-10,fy-2,20,1);
+          ctx.fillRect(tx-10,fy-6,2,5);
+          ctx.fillRect(tx+8,fy-6,2,5);
+          ctx.fillStyle = '#ffe5ac';
+          ctx.fillRect(tx-10,fy-6,2,1);
+          ctx.fillRect(tx+8,fy-6,2,1);
         }
         // камешки подпрыгивают
         ctx.fillStyle = '#3a2a4a';
@@ -3650,7 +3610,7 @@ export class DarkHeart extends Boss {
     const cx = Math.round(x + this.w / 2) + this.quake;
     const cy = Math.round(y + this.h / 2);
     // щупальца: телеграф светится из трещины, кончики — розовым
-    const floor = Math.round(p.map.ph - 32 + (y - this.y));
+    const floor = Math.round(this.combatFloor(p) + (y - this.y));
     for (const tn of this.tentacles) {
       const tx = Math.round(tn.x + (x - this.x));
       if (tn.t < 40) {
@@ -3723,7 +3683,7 @@ export class DarkHeart extends Boss {
   }
   override lights(p: Play): void {
     if (this.windup > 0) p.lightLayer.add(this.cx, this.cy, 40, this.color, 0.5);
-    for (const tn of this.tentacles) if (tn.t < 40) p.lightLayer.add(tn.x, p.map.ph - 34, 18 + tn.t * 0.4, '#a88cff', 0.4);
+    for (const tn of this.tentacles) if (tn.t < 40) p.lightLayer.add(tn.x, this.combatFloor(p)-2, 18 + tn.t * 0.4, '#a88cff', 0.4);
   }
 }
 
@@ -3747,8 +3707,25 @@ export class Leopard extends Boss {
   private landT = 0;
   /** Опорные точки последнего рисунка — для света, дыхания и следов когтей. */
   private an: LeoAnchors | null = null;
+  private readonly authoredPeak: boolean;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 40, 22, 46);
+    this.authoredPeak=expedition&&!atlas&&!p.rush&&isAuthoredPamirPeak(p.def);
+    if(this.authoredPeak)this.touchDamage=0;
+  }
+
+  override shouldWake(p: Play): boolean {
+    return this.authoredPeak ? pamirPeakWake(p.player,p.save) : super.shouldWake(p);
+  }
+
+  override update(p: Play): void {
+    super.update(p);
+    if(this.authoredPeak)this.touchDamage=!this.awake||this.introT>0||this.dyingT>0 ? 0 : 1;
+  }
+
+  protected override grantVictoryCoins(p: Play): void {
+    if(this.authoredPeak)p.save.coins+=40;
+    else super.grantVictoryCoins(p);
   }
   override fight(p: Play): void {
     const pl = p.player;
@@ -3828,8 +3805,11 @@ export class Leopard extends Boss {
       case 2:
         // ледяные иглы сверху
         if (this.stateT >= 30 && (this.stateT - 30) % 8 === 0 && this.stateT < 30 + 8 * (3 + this.phase * 2)) {
-          const x0 = p.map.clampX(pl.cx + p.rng.range(-90, 90), 8);
-          p.ents.push(new BossShot(x0, Math.max(20, p.map.ceilingAbove(x0, 8, pl.y) + 2), 0, 1, '#d8f8ff', 3, 0.15));
+          const aim = pl.cx + p.rng.range(-90, 90);
+          const x0 = this.authoredPeak ? pamirPeakShotX(aim) : p.map.clampX(aim, 8);
+          const spike = new BossShot(x0, Math.max(20, p.map.ceilingAbove(x0, 8, pl.y) + 2), 0, 1, '#d8f8ff', 3, 0.15);
+          if(this.authoredPeak)spike.horizontalBounds=PAMIR_PEAK_SHOT_BOUNDS;
+          p.ents.push(spike);
           sound.sfx('crystal', 1.5, 0.5);
         }
         // рёв: морозный выдох столбом вверх
@@ -4082,13 +4062,14 @@ export class GiantHand extends Entity {
     floor: number,
     readonly color: string,
     readonly tell = 52,
+    readonly battleBounds?: BattleSpan,
   ) {
     super();
-    this.avoidX = x;
+    this.avoidX = battleBounds ? battleClamp(battleBounds,x,18) : x;
     this.floor = floor;
     this.w = 34;
     this.h = 30;
-    this.x = x - 17;
+    this.x = this.avoidX - 17;
     this.y = -60;
     this.z = 3;
     this.touchDamage = 0;
@@ -4109,8 +4090,12 @@ export class GiantHand extends Entity {
       this.y = this.floor - this.h;
       p.shake(6, 16);
       sound.sfx('slam', 0.8);
-      p.ring(this.cx, this.floor, 70, this.color, 26);
-      for (const s of [-1, 1]) p.ents.push(new Shockwave(this.cx + s * 18 - 5, this.floor, s, 2.4, this.color));
+      p.ring(this.cx,this.floor,battleLight(this.battleBounds,this.cx,70),this.color,26);
+      for (const s of [-1,1]) {
+        const wx=this.cx+s*18-5;
+        const safeX=this.battleBounds ? battleClamp(this.battleBounds,wx+5,5)-5 : wx;
+        p.ents.push(new Shockwave(safeX,this.floor,s,2.4,this.color,this.battleBounds));
+      }
       p.parts.burst(this.cx, this.floor - 2, 18, '#2a1a30', 3, p.rng, 30, 0.12, 2);
     } else if (this.life > T0 + 16) {
       this.touchDamage = 0;
@@ -4119,9 +4104,11 @@ export class GiantHand extends Entity {
     if (this.life > T0 + 60) this.dead = true;
   }
   override lights(p: Play): void {
-    if (this.life < this.tell) p.lightLayer.add(this.avoidX, this.floor - 8, 30 + this.life * 0.5, this.color, 0.25 + (this.life / this.tell) * 0.4);
+    const r=battleLight(this.battleBounds,this.avoidX,30+this.life*.5);
+    if (this.life < this.tell && r>0) p.lightLayer.add(this.avoidX,this.floor-8,r,this.color,0.25+(this.life/this.tell)*0.4);
   }
   override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    beginBattleClip(ctx,this.battleBounds,x-this.x);
     const T0 = this.tell;
     const t = this.life;
     const cx = Math.round(x + this.w / 2);
@@ -4205,6 +4192,7 @@ export class GiantHand extends Entity {
       ctx.fillRect(vx, hy - 20 + pulse, 1, 3);
     }
     void p;
+    endBattleClip(ctx,this.battleBounds);
   }
 }
 
@@ -4352,10 +4340,55 @@ export class Shadow extends Boss {
   handT = 0;
   floorY = 0;
   private mirrored = false;
+  private readonly battleBounds?: BattleSpan;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 12, 22, 80);
     this.floorY = this.y + this.h;
+    if (expedition && !atlas && !p.rush && isAuthoredHisorThrone(p.def)) {
+      this.battleBounds=HISOR_THRONE_ARENA_X;
+      this.floorY=HISOR_THRONE_LAYOUT.arena.floor*TILE;
+      this.touchDamage=0;
+    }
   }
+
+  private focusX(p:Play):number {
+    return this.battleBounds ? HISOR_THRONE_LAYOUT.arena.focusX*TILE : p.map.pw/2;
+  }
+
+  override shouldWake(p:Play):boolean {
+    return this.battleBounds ? hisorShadowWake(p.player,p.save) : super.shouldWake(p);
+  }
+
+  override update(p:Play):void {
+    if(this.dead && this.battleBounds)return;
+    super.update(p);
+    if(this.battleBounds)this.touchDamage=this.awake&&!this.introT&&!this.dyingT&&!this.dead?1:0;
+  }
+
+  override move(p:Play,vx:number,vy:number):[boolean,boolean] {
+    const moved=super.move(p,vx,vy);
+    if(this.battleBounds){
+      const x=battleClamp(this.battleBounds,this.cx,this.w/2)-this.w/2;
+      if(this.x!==x){this.x=x;this.rx=0;moved[0]=true;}
+    }
+    return moved;
+  }
+
+  override shotAt(p:Play,x:number,y:number,speed:number,spread=0,r=3,grav=0,water=false):void {
+    const i=p.ents.length;
+    super.shotAt(p,this.battleBounds?battleClamp(this.battleBounds,x,r):x,y,speed,spread,r,grav,water);
+    const shot=p.ents[i];
+    if(this.battleBounds&&shot instanceof BossShot){
+      shot.horizontalBounds=this.battleBounds;
+      shot.clipToAperture=true;
+    }
+  }
+
+  private shock(p:Play,x:number,y:number,dir:number):void {
+    const at=this.battleBounds?battleClamp(this.battleBounds,x+5,5)-5:x;
+    p.ents.push(new Shockwave(at,y,dir,3,this.color,this.battleBounds));
+  }
+
   override onPhase(p: Play): void {
     if (this.phase === 2) {
       p.toastMsg('За тобой встаёт что-то большее.', '#ff3d8b');
@@ -4371,7 +4404,8 @@ export class Shadow extends Boss {
       this.rise = Math.min(1, this.rise + 0.006);
       if (this.handT > 0) this.handT--;
       else if (this.state !== 6 && this.rise > 0.6) {
-        p.ents.push(new GiantHand(Math.max(30, Math.min(p.map.pw - 30, pl.cx)), this.floorY, '#ff3d8b', this.phase === 3 ? 44 : 54));
+        const aim=this.battleBounds?pl.cx:Math.max(30,Math.min(p.map.pw-30,pl.cx));
+        p.ents.push(new GiantHand(aim,this.floorY,'#ff3d8b',this.phase===3?44:54,this.battleBounds));
         this.handT = this.phase === 3 ? 200 : 270;
       }
     }
@@ -4411,11 +4445,15 @@ export class Shadow extends Boss {
           this.vy = -3.6;
         }
         if (this.stateT === 30) {
-          const fromL = pl.cx > p.map.pw / 2;
-          p.ents.push(new Phantom(fromL ? 12 : p.map.pw - 12, this.floorY, fromL ? 1 : -1, 0, '#ff3d8b', TWIN_TELL));
+          const fromL=pl.cx>this.focusX(p);
+          const x=this.battleBounds
+            ? (fromL?this.battleBounds[0]+12:this.battleBounds[1]-12)
+            : (fromL?12:p.map.pw-12);
+          const dir=fromL?1:-1;
+          p.ents.push(new Phantom(x,this.floorY,dir,0,'#ff3d8b',TWIN_TELL,this.battleBounds));
           // все с дальней стороны и с ровным шагом: «прыжок — стой — прыжок»
-          if (this.phase >= 2) p.ents.push(new Phantom(fromL ? 12 : p.map.pw - 12, this.floorY, fromL ? 1 : -1, 30, '#a88cff', TWIN_TELL + TWIN_GAP));
-          if (this.phase === 3) p.ents.push(new Phantom(fromL ? 12 : p.map.pw - 12, this.floorY, fromL ? 1 : -1, 0, '#ff3d8b', TWIN_TELL + TWIN_GAP * 2));
+          if(this.phase>=2)p.ents.push(new Phantom(x,this.floorY,dir,30,'#a88cff',TWIN_TELL+TWIN_GAP,this.battleBounds));
+          if(this.phase===3)p.ents.push(new Phantom(x,this.floorY,dir,0,'#ff3d8b',TWIN_TELL+TWIN_GAP*2,this.battleBounds));
           sound.sfx('growl', 1.3, 0.6);
         }
         if (this.stateT > 30 + TWIN_TELL + (this.phase === 3 ? 80 : this.phase === 2 ? 40 : 6)) this.setState(0);
@@ -4445,7 +4483,7 @@ export class Shadow extends Boss {
         if (this.stateT > 26 && !airborne) {
           p.shake(4, 12);
           sound.sfx('slam', 1.1);
-          for (const s of [-1, 1]) p.ents.push(new Shockwave(this.cx + s * 8 - 5, this.y + this.h, s, 3, this.color));
+          for (const s of [-1,1]) this.shock(p,this.cx+s*8-5,this.battleBounds?this.floorY:this.y+this.h,s);
           this.setState(4);
         }
         break;
@@ -4473,8 +4511,13 @@ export class Shadow extends Boss {
         // фаза 3: всё сразу — дождь искр
         if (this.stateT >= 40 && this.stateT % 5 === 0 && this.stateT < 130) {
           // искры — из-под свода зала, а не из толщи потолка: оттуда они гасли, не успев упасть
-          const sx = p.rng.range(30, p.map.pw - 30);
-          p.ents.push(new BossShot(sx, Math.max(8, p.map.ceilingAbove(sx, 8, pl.y) + 2), 0, 1, '#a88cff', 3, 0.12));
+          const box=this.battleBounds;
+          const sx=box?p.rng.range(box[0]+12,box[1]-12):p.rng.range(30,p.map.pw-30);
+          // Sample the whole falling spark from a known clear row, not the hero's head under the vault.
+          const sy=box ? p.map.ceilingAbove(sx-3,6,this.floorY-32)+4 : p.map.ceilingAbove(sx,8,pl.y)+2;
+          const spark=new BossShot(sx,Math.max(8,sy),0,1,'#a88cff',3,0.12);
+          if(box){spark.horizontalBounds=box;spark.clipToAperture=true;}
+          p.ents.push(spark);
         }
         if (this.stateT > 140) this.setState(0);
         break;
@@ -4549,7 +4592,8 @@ export class Shadow extends Boss {
       ctx.fillRect(x1 - 1, y1 - 1, 2, 2);
     }
   }
-  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+  private renderLegacy(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+    beginBattleClip(ctx,this.battleBounds,x-this.x);
     this.mark(x, y);
     const ox = x - this.x;
     const oy = y - this.y;
@@ -4597,8 +4641,9 @@ export class Shadow extends Boss {
     fr(ctx, f, cx, 1, foot - 18 + S.crouch, 2, 1);
     fr(ctx, f, cx, 4, foot - 18 + S.crouch, 1, 1);
     this.bang(ctx, x + this.w / 2, y - 8 + S.crouch);
+    endBattleClip(ctx,this.battleBounds);
   }
-  protected override glow(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+  private glowLegacy(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
     const f = this.facing;
     const t = this.animT;
     const S = this.shadePose();
@@ -4645,10 +4690,91 @@ export class Shadow extends Boss {
     }
     void p;
   }
+  /** Read-only presentation state; never advance timers, trails, or simulation RNG here. */
+  private shadowFrame(): ShadowFrame {
+    return {
+      time:this.animT, attack:this.state, tick:this.stateT, windup:this.windup, phase:this.phase,
+      phaseFlash:this.phaseFlash, intro:this.introT, hurt:this.flashT, dying:this.dyingT,
+      retort:this.retortT, dx:this.x-this.px, vy:this.vy, white:this.white,
+    };
+  }
+
+  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+    if(!this.battleBounds){this.renderLegacy(ctx,x,y);return;}
+    beginBattleClip(ctx,this.battleBounds,x-this.x);
+    this.mark(x, y);
+    const ox = x - this.x;
+    const oy = y - this.y;
+    const f = this.facing;
+    for (const tr of this.trail)
+      drawShadowAfterimage(ctx,tr.x+ox+this.w/2,tr.y+oy+this.h,f,tr.t);
+    const s=this.shadowFrame(),pose=shadowPose(s);
+    const cx=Math.round(x+this.w/2)+this.quake;
+    const foot=Math.round(y+this.h);
+    drawShadow(ctx,cx,foot,f,s,pose);
+    // Same true telegraph, above the raised hood rather than through its crown.
+    this.bang(ctx,cx+f*pose.lean,foot-32+pose.sink);
+    endBattleClip(ctx,this.battleBounds);
+  }
+  override renderFx(ctx:CanvasRenderingContext2D,p:Play,camX:number,camY:number):void {
+    beginBattleClip(ctx,this.battleBounds,-camX);
+    super.renderFx(ctx,p,camX,camY);
+    endBattleClip(ctx,this.battleBounds);
+  }
+  protected override glow(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if(!this.battleBounds){this.glowLegacy(ctx,p,x,y);return;}
+    const f = this.facing;
+    const t = this.animT;
+    const s=this.shadowFrame(),pose=shadowPose(s);
+    const cx = Math.round(x + 6) + this.quake;
+    const foot = Math.round(y + 22);
+    const pink = this.phase === 3 ? '#ff7ab0' : '#ff3d8b';
+    // кайма и глаза
+    halo(ctx, pink, cx, foot - 11, 16, 0.1 + 0.04 * this.phase);
+    halo(ctx, pink, cx+f*(pose.lean+3), foot-19+pose.sink, this.windup > 0 ? 7 : 4, 0.8);
+    this.cue(cx+f*(pose.lean+3), foot-19+pose.sink);
+    // фонарь: тёмно-розовое пламя
+    const lx=cx+f*(pose.lean-5-Math.abs(Math.round(Math.sin(t*.16))));
+    halo(ctx,'#a88cff',lx,foot-7+pose.sink,5+Math.sin(t*.3),0.38*(1-pose.fall));
+    // свет в руке перед выстрелом
+    if (pose.palm && (this.state === 3 || this.state === 5 || (this.state === 1 && this.phase >= 2))) {
+      const px=cx+f*pose.front[0],py=foot+pose.front[1];
+      halo(ctx,'#ff3d8b',px,py,pose.palm===2?7:4,.54);
+      if(pose.palm===2)halo(ctx,'#ffffff',px,py,2,.87);
+    }
+    // дождь искр: столб в небо из поднятых рук
+    if (this.state === 6) {
+      const k = Math.min(1, this.stateT / 40);
+      ctx.globalAlpha = 0.3 * k;
+      ctx.fillStyle = '#a88cff';
+      ctx.fillRect(cx - 1, 0, 3, foot - 22);
+      halo(ctx, '#a88cff', cx, foot - 24, 14, 0.5 * k);
+    }
+    // рывок: линия, куда понесётся
+    if (this.state === 1 && this.windup > 0) {
+      const k = 1 - this.windup / 22;
+      ctx.fillStyle = '#ff3d8b';
+      const ph = (t * 4) % 12;
+      for (let i = 0; i < 9; i++) {
+        ctx.globalAlpha = (0.2 + k * 0.6) * (1 - i / 9);
+        fr(ctx, f, cx, 8 + i * 12 + ph, foot - 11, 6, 1);
+      }
+    }
+    // прыжок с ударом вниз: метка на полу под ней
+    if (this.state === 2 && this.stateT > 22 && this.vy !== 0) {
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = '#ff3d8b';
+      const fy = Math.round(this.floorY - this.y + y);
+      ctx.fillRect(cx - 10, fy - 1, 21, 1);
+      ctx.fillRect(cx - 4, fy - 2, 9, 1);
+    }
+    void p;
+  }
   override lights(p: Play): void {
-    p.lightLayer.add(this.cx, this.cy, 26, this.color, 0.3);
+    const r=battleLight(this.battleBounds,this.cx,26);
+    if(r>0)p.lightLayer.add(this.cx,this.cy,r,this.color,0.3);
     if (this.rise > 0) {
-      const gx = p.map.pw / 2;
+      const gx = this.focusX(p);
       const gy = this.floorY + 10 - 210 * this.rise + 52;
       p.lightLayer.add(gx - 16, gy, 34, '#ff3d8b', 0.45 * this.rise);
       p.lightLayer.add(gx + 16, gy, 34, '#ff3d8b', 0.45 * this.rise);
@@ -4662,10 +4788,11 @@ export class Shadow extends Boss {
    */
   renderBack(ctx: CanvasRenderingContext2D, p: Play, camX: number, camY: number): void {
     if (this.rise <= 0) return;
+    beginBattleClip(ctx,this.battleBounds,-camX);
     const r = this.rise;
     const t = this.animT;
     const B = greatShadow();
-    const gx = Math.round(p.map.pw / 2 - camX);
+    const gx = Math.round(this.focusX(p) - camX);
     const base = Math.round(this.floorY - camY + 10);
     // выходит из-под пола: верх силуэта — на высоте 210 при полном подъёме; дышит на пиксель-два
     const br = Math.round(Math.sin(t * 0.04) * 1.5);
@@ -4674,6 +4801,7 @@ export class Shadow extends Boss {
     const top = base - Math.round(210 * r) + br + Math.round(die * die * 150);
     const X = gx - GS_OX;
     const Y = top - GS_OY;
+    if(this.battleBounds)drawShadowSeal(ctx,gx,top+45,t,r,this.phase,this.dyingT);
     // ореол, силуэт со снегом на гребнях, раскалённая кайма — три готовых слоя
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 0.18 * r;
@@ -4695,7 +4823,7 @@ export class Shadow extends Boss {
       ctx.fillRect(Math.round(gx + s * (P[j]! + 2 + k * 6)), Math.round(top + P[j + 1]! - k * 20), 1, 1);
     }
     // глаза: смотрят на героя, моргают; в третьей фазе — белые
-    const look = Math.round(Math.max(-6, Math.min(6, (p.player.cx - p.map.pw / 2) / 30)));
+    const look = Math.round(Math.max(-6, Math.min(6, (p.player.cx-this.focusX(p))/30)));
     const ey = top + 50;
     const eye = this.phase === 3 ? '#ffffff' : '#ff3d8b';
     if (t % 240 >= 6) {
@@ -4721,10 +4849,11 @@ export class Shadow extends Boss {
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+    endBattleClip(ctx,this.battleBounds);
   }
   /** Гибель Тени: общий свет и лучи, плюс сбой рвёт кадр розовыми и бирюзовыми полосами. */
   protected override deathFx(ctx: CanvasRenderingContext2D, p: Play, cx: number, cy: number, k: number): void {
-    super.deathFx(ctx, p, cx, cy, k);
+    super.deathFx(ctx,p,cx,cy,k);
     const t = this.dyingT;
     for (let i = 0; i < 9; i++) {
       if (noise(i, t >> 1) > 0.35 + k * 0.4) continue;
@@ -4737,8 +4866,20 @@ export class Shadow extends Boss {
     }
     this.pop(ctx, cx, cy, k, 0.88, '#ff3d8b', '#3fe0d0', 120);
   }
+
+  protected override grantVictoryCoins(p:Play):void {
+    if(this.battleBounds)p.save.coins+=Math.round(40*coinLuck());
+    else super.grantVictoryCoins(p);
+  }
+
+  override finish(p:Play):void {
+    if(this.battleBounds&&(this.dead||hisorShadowWon(p.save)))return;
+    super.finish(p);
+  }
+
   override onDefeated(p: Play): void {
-    p.startEnding();
+    // The authored Shadow only records victory; a fresh Keeper interaction is a different action.
+    if(!this.battleBounds)p.startEnding();
   }
 }
 
@@ -4753,7 +4894,29 @@ export const BOSS_TYPES: Record<string, new (p: Play, tx: number, ty: number) =>
 };
 
 export function spawnBoss(p: Play, id: string, tx: number, ty: number): Boss | null {
-  if (p.save.flags['boss:' + id]) return null;
+  if(id==='tigran'&&expedition&&!atlas&&!p.rush&&isAuthoredUnderStage(p.def)){
+    const [x,y]=UNDER_STAGE_LAYOUT.boss;
+    if(tx!==x||ty!==y||underStageWon(p.save))return null;
+    const C=BOSS_TYPES.tigran;
+    return C?new C(p,tx,ty):null;
+  }
+  if(id==='khurshed'&&expedition&&!atlas&&!p.rush&&isAuthoredAshtFold(p.def)){
+    const [x,y]=ASHT_FOLD_LAYOUT.boss;
+    if(tx!==x||ty!==y||ashtFoldKhurshedWon(p.save))return null;
+    const C=BOSS_TYPES.khurshed;
+    return C?new C(p,tx,ty):null; // Malformed negative raw flags must not suppress the optional fight.
+  }
+  const authoredDark = id==='dark' && expedition && !atlas && !p.rush && isAuthoredFannDark(p.def);
+  const authoredPeak = id==='leopard' && expedition && !atlas && !p.rush && isAuthoredPamirPeak(p.def);
+  const authoredShadow = id==='shadow' && expedition && !atlas && !p.rush && isAuthoredHisorThrone(p.def);
+  const authoredBoar=id==='boar'&&expedition&&!atlas&&!p.rush&&isAuthoredTugaiDen(p.def);
+  const authoredAlbasty=id==='albasty'&&expedition&&!atlas&&!p.rush&&isAuthoredTugaiHeart(p.def);
+  if (authoredAlbasty?tugaiAlbastyWon(p.save):authoredBoar?tugaiBoarWon(p.save):authoredDark ? darkWon(p.save.flags,p.save.bosses)
+    : authoredPeak ? pamirLeopardWon(p.save) : authoredShadow ? hisorShadowWon(p.save)||hasHisorThroneEnding(p.save) : p.save.flags['boss:' + id]) return null;
+  // Direct room reloads and list-only older Expedition slots agree, even
+  // when the constructor migration has not rehydrated the equivalent flag.
+  if (expedition && !atlas && p.save.bosses.includes(id) &&
+      ((id === 'nahang' && p.def.id === 'l_deep') || (id === 'bronze' && !p.rush && isExpeditionBronzeRoom(p.def)))) return null;
   const C = BOSS_TYPES[id];
   return C ? new C(p, tx, ty) : null;
 }

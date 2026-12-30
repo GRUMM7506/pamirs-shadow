@@ -7,7 +7,7 @@ import { Pix } from './pixels';
 import { ByteBudgetCache, canvasBytes, MiB } from './resource-cache';
 
 export type StoryProp =
-  | 'winch' | 'lantern' | 'icePin' | 'watchDesk' | 'lever' | 'mast'
+  | 'pulley' | 'winch' | 'lantern' | 'icePin' | 'watchDesk' | 'lever' | 'mast'
   | 'window' | 'ledger' | 'clothBench' | 'afterWindow' | 'pedal'
   | 'threshold' | 'crank' | 'booth' | 'relayReceiver' | 'relay'
   | 'switchboard' | 'riverBrake' | 'gauge' | 'brace'
@@ -368,6 +368,17 @@ function paint(kind: StoryProp, state: number): Art {
       }
       break;
     }
+    case 'pulley': {
+      a.circle(0,0,6,OUT);
+      a.circle(0,0,5,BRASS,false);
+      a.circle(0,0,4,IRON);
+      for(let i=0;i<4;i++) {
+        const angle = Math.PI*(i/2+state/8);
+        a.line(0,0,4*Math.cos(angle),4*Math.sin(angle),i===0 ? GOLD:IRON_L);
+      }
+      a.bolt(0,0,true);
+      break;
+    }
     case 'pedal': {
       a.shadow(0, 0, 38);
       a.stone(-19, -5, 38, 6);
@@ -376,6 +387,9 @@ function paint(kind: StoryProp, state: number): Art {
       a.bolt(-14, -7 + state, true); a.bolt(14, -7 + state, true);
       a.line(-13, -3, -10, -7 + state, IRON_L);
       a.line(13, -3, 10, -7 + state, IRON_L);
+      a.rect(-7,-4,14,3,OUT);
+      for(let i=0;i<3;i++) a.rect(i*4-5,-3,3,1,state===4?'#6cf1ce':GOLD);
+      for(const x of [-18,18]) a.bolt(x,-3);
       break;
     }
     case 'threshold': {
@@ -400,6 +414,10 @@ function paint(kind: StoryProp, state: number): Art {
     }
     case 'crank': {
       a.wood(-6, -49, 12, 49, true);
+      a.metal(-10,-3,20,5);
+      for(const x of [-7,7]) a.bolt(x,-1,true);
+      a.metal(-6,-48,12,5,true);
+      a.rect(-3,-47,5,2,on ? TEAL : RED);
       a.metal(-7, -29, 14, 14);
       a.circle(0, -22, 9, OUT, false);
       a.circle(0, -22, 8, BRASS, false);
@@ -432,7 +450,16 @@ function paint(kind: StoryProp, state: number): Art {
       a.wood(-32, -13, 64, 6);
       a.metal(-25, -8, 8, 8); a.metal(18, -8, 8, 8);
       a.rect(-22, -12, 12, 2, PAPER);
+      for(const x of [-25,25]){
+        a.line(x,-47,x,-15,IRON_L);
+        a.bolt(x,-45,true);
+        a.bolt(x,-16,true);
+      }
+      a.metal(-13,on?-40:-19,25,4,true);
+      a.rect(-6,on?-39:-18,12,2,OUT);
       a.circle(22, -50, 2, state & 2 ? TEAL : GOLD);
+      a.line(-25,-51,-10,-51,BRASS);
+      for(let i=0;i<3;i++) a.rect(-23+i*5,-52,3,3,state&2?'#93f2c4':on?GOLD:RED);
       break;
     }
     case 'relayReceiver': {
@@ -446,7 +473,12 @@ function paint(kind: StoryProp, state: number): Art {
       a.line(-1, -27, 11, -27, BRASS);
       a.dot(5, -25, GOLD);
       a.line(-7, -27, state === 2 ? 0 : -13, state === 2 ? -23 : -20, '#cc9967', 2);
-      if (state) a.dot(3, -32, '#eddfa4');
+      for(let i=-1;i<=1;i++) a.line(5+i*4,-34+Math.abs(i),5+i*3,-32+Math.abs(i),OUT);
+      a.line(5,-28,state===0?1:state===1?5:9,state===1?-34:-32,RED);
+      a.bolt(5,-28,true);
+      for(let i=0;i<3;i++) a.rect(-6+5*i,-16,3,3,state===2?'#95eed4':state===1?GOLD:'#623d3d');
+      a.metal(-7,-10,14,4);
+      a.line(-3,-9,3,-9,OUT);
       break;
     }
     case 'relay': {
@@ -459,37 +491,69 @@ function paint(kind: StoryProp, state: number): Art {
       a.line(0, -10, state ? 6 : -5, state ? -20 : -14, '#aa9985', 2);
       a.metal(state ? 4 : -8, state ? -22 : -16, 5, 3, true);
       a.dot(-1, -12, GOLD);
+      a.bolt(0,-10,true);
+      for(let i=0;i<3;i++) {
+        a.rect(-5+i*4,-23,3,4,OUT);
+        a.rect(-5+i*4,-22,2,2,state===2?'#8bffcf':state?GOLD:'#a75b42');
+      }
+      a.metal(-7,-5,14,5);
+      for(let i=0;i<3;i++) a.line(-4+i*4,-3,-2+i*4,-3,OUT);
       a.bolt(-9, -26); a.bolt(9, -7);
       break;
     }
     case 'switchboard': {
       if (state & 6) {
         const duty = !!(state & 2);
-        a.shadow(0, 0, 64);
-        a.wood(-34, -26, 68, 7, true);
-        a.wood(-30, -19, 7, 19, true); a.wood(25, -19, 7, 19, true);
-        a.wood(-24, -10, 49, 3, true);
-        a.rect(-20, -30, 21, 4, PAPER);
-        a.line(-18, -29, -5, -29, '#a47863');
-        if (duty) {
-          a.wood(-27, -52, 36, 21, true);
-          a.rect(-23, -49, 28, 14, '#35303d');
-          for (let i = 0; i < 3; i++) {
-            a.line(-21, -46 + 4 * i, 2, -46 + 4 * i, '#735e52');
-            a.dot(-3 + i * 2, -46 + 4 * i, on ? TEAL : '#b68867');
+        // The right-hand cable terminates at the socket by Seda's left hand.
+        a.desk(-34,-21,68,21);
+        const top = duty ? -47 : -53;
+        a.wood(-24,top,44,-top-20,true);
+        a.metal(-22,top+2,40,-top-24);
+        a.rect(-20,top+4,36,-top-28,'#292330');
+        for(let i=0;i<6;i++){
+          const x=-17+i*6;
+          a.rect(x-1,top+6,3,2,on || i===0 ? (i===0?GOLD:'#76ddc3') : '#68424a');
+          for(let y=top+11;y<=-26;y+=6){
+            a.circle(x,y,2,'#886046');
+            a.circle(x,y,1,OUT);
           }
-        } else {
-          a.wood(-22, -58, 57, 31, true);
-          a.rect(-18, -54, 49, 24, '#706272');
-          a.rect(-17, -52, 47, 19, '#533f52');
-          a.line(-11, -36, 1, -42, '#926978', 3);
-          a.line(2, -42, 12, -37, '#775c71', 2);
-          a.wood(4, -54, 3, 24);
-          a.wood(-25, -30, 63, 5);
-          a.circle(24, -35, 2, on ? TEAL : GOLD);
         }
-        a.metal(11, -34, 12, 8);
-        a.line(13, -34, 22, -34, '#b08971', 2);
+        for(let i=0;i<3;i++){
+          const x=-17+i*6,y=top+11;
+          const wire = i===0 ? '#cf6c57' : i===1 ? BRASS : '#599e9d';
+          a.line(x,y,x+1,y+7,wire);
+          a.line(x+1,y+7,x+14,y+10,wire);
+          a.line(x+14,y+10,x+18,y+6,wire);
+          a.dot(x,y,GOLD);
+        }
+        // Hinged reading lamp, porcelain handset and a coiled lead.
+        a.line(-30,-21,-32,-43,IRON_L,2);
+        a.line(-32,-43,-22,top-6,BRASS,2);
+        a.bolt(-32,-43,true);
+        a.ellipse(-21,top-5,6,3,'#48756a');
+        a.line(-26,top-4,-16,top-4,GOLD);
+        a.line(-24,top-3,-18,top-3,'#ffebb5');
+        a.metal(21,-29,12,9);
+        a.line(22,-30,31,-30,OUT,3);
+        a.line(23,-31,30,-31,'#827384');
+        for(const x of [22,31]) a.circle(x,-29,2,OUT);
+        for(let i=0;i<9;i++) a.circle(32+i%2,-27+i,1,'#412c39',false);
+        a.metal(17,-18,19,6);
+        for(let i=0;i<4;i++) {
+          const x=20+i*4;
+          a.line(x,-15,x+(on?1:-1),-18,BRASS);
+          a.dot(x,-15,on?TEAL:GOLD);
+        }
+        a.bolt(34,-15,true);
+        a.rect(-19,-24,22,4,PAPER);
+        a.line(-16,-23,-6,-23,'#956855');
+        a.dot(0,-22,RED);
+        a.line(-18,-16,-12,-6,OUT,2);
+        a.line(-12,-6,9,-5,OUT,2);
+        a.line(9,-5,19,-14,OUT,2);
+        a.line(-18,-16,-12,-6,'#866058');
+        a.line(-12,-6,9,-5,'#866058');
+        a.line(9,-5,19,-14,'#866058');
         break;
       }
       a.shadow(0, 0, 101);
@@ -515,6 +579,16 @@ function paint(kind: StoryProp, state: number): Art {
       a.line(26, -48, 36, -48, '#aa9b83', 3);
       a.rect(24, -47, 4, 9, '#35353d'); a.rect(35, -47, 4, 9, '#35353d');
       a.line(36, -38, 33, -23, '#7f776a');
+      // A broken horizontal bus when idle. The patched line joins the receiver.
+      for(let i=0;i<8;i++) {
+        const x=-37+7*i;
+        a.line(x,-45,x,-41,on?'#63ccac':'#775b51');
+        a.line(x,-41,x+(on||i!==4?7:2),-41,on?'#63ccac':'#775b51');
+        a.dot(x,-45,on?'#d0ffbd':GOLD);
+      }
+      a.line(19,-41,23,-41,on?TEAL:RED);
+      a.line(23,-41,23,-30,on?TEAL:RED);
+      a.circle(23,-30,2,on?'#9af4d4':'#ad5a44');
 
       break;
     }
@@ -860,6 +934,17 @@ function paint(kind: StoryProp, state: number): Art {
       a.wood(-34, -7, 68, 7); a.wood(-32, -38, 4, 36, true); a.wood(28, -38, 4, 36, true);
       a.wood(-32, -38, 64, 4);
       a.line(-28, -28, 28, -29, '#705b53');
+      if (state & 2) {
+        // Rings left by the cups, and one upright cup still within a child's reach.
+        a.ellipse(-17, -28, 4, 1, '#b19172');
+        a.ellipse(-6, -28, 4, 1, '#b99c80');
+        a.ellipse(5, -28, 4, 1, '#aa8e76');
+        a.rect(15, -34, 8, 5, '#c29172');
+        a.ellipse(19, -34, 4, 2, '#dcc4a2');
+        a.line(17, -34, 21, -34, '#604b52');
+        a.circle(24, -32, 2, '#b37f64', false);
+        a.line(16, -30, 22, -30, '#8b505b');
+      }
       a.line(-28, -25, 28, -26, '#443c43');
       a.ellipse(-20, -12, 9, 8, '#3b3334'); a.ellipse(-20, -13, 8, 7, '#9b6651');
       a.ellipse(-20, -19, 6, 2, '#bb906b'); a.ellipse(-20, -20, 4, 1, '#56413b');
@@ -892,6 +977,16 @@ function paint(kind: StoryProp, state: number): Art {
       break;
     }
     case 'markedJamb': {
+      if (state & 2) {
+        // A new, freestanding growth board on the Bell deck; the old frame stays in the house.
+        a.wood(-9, -45, 18, 43, true);
+        a.wood(-13, -4, 26, 4);
+        a.bolt(0, -40); a.bolt(0, -6);
+        a.line(-8, -20, 2, -20, PAPER);
+        a.line(-8, -31, 5, -31, TEAL);
+        a.dot(5, -29, TEAL);
+        break;
+      }
       a.wood(-18, -45, 9, 45, true); a.wood(10, -45, 7, 45, true);
       a.wood(-20, -48, 39, 6);
       a.rect(-9, -40, 19, 40, '#352b36');

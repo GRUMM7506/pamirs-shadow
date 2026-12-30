@@ -11,24 +11,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  bundle:
+    uses: ./.github/workflows/release-bundle.yml
+    permissions: {contents: read}
+  preflight:
+    uses: ./.github/workflows/release-checks.yml
+    permissions: {contents: read}
+  public_cases:
+    name: Public games, saves, editor and other active modes
+    needs: bundle
+    uses: ./.github/workflows/release-cases.yml
+    permissions: {contents: read}
+    with:
+      population: public
+      artifact: ${{ needs.bundle.outputs.artifact }}
+      digest: ${{ needs.bundle.outputs.digest }}
+  archive_diagnostics:
+    name: Historical 169-room snapshot (visible non-blocking diagnostics)
+    needs: [bundle, public_cases]
+    if: ${{ !cancelled() && needs.bundle.result == 'success' }}
+    uses: ./.github/workflows/release-cases.yml
+    permissions: {contents: read}
+    with:
+      population: archive169
+      artifact: ${{ needs.bundle.outputs.artifact }}
+      digest: ${{ needs.bundle.outputs.digest }}
+  # Keep the original required PR check and make its dependencies explicit.
   check:
+    if: always()
+    needs: [bundle, preflight, public_cases]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run validate
-      - run: npm run check
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-results
-          path: test-results
-          if-no-files-found: ignore
-          retention-days: 7
+      - name: Require every declared gate to have actually succeeded
+        env:
+          BUNDLE: ${{ needs.bundle.result }}
+          STATIC_AND_WORLDS: ${{ needs.preflight.result }}
+          PUBLIC: ${{ needs.public_cases.result }}
+        run: |
+          test "$BUNDLE" = success
+          test "$STATIC_AND_WORLDS" = success
+          test "$PUBLIC" = success

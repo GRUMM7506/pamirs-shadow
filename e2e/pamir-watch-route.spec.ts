@@ -1,3 +1,4 @@
+import { beginArchiveSlot, expectArchiveIsolation } from './fixtures/archive-slot';
 import { expect, test } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
@@ -8,13 +9,12 @@ interface GameWindow {
 }
 
 test('Памир: от Ледяного желоба через дежурный пост до святилища', async ({ page }) => {
-  await page.goto('/?room=p_wind&tx=23&ty=14&ab=dash,pogo,wall,swim,light,double&hd=1');
+  await beginArchiveSlot(page, '/?world=archive169&room=p_wind&tx=23&ty=14&ab=dash,pogo,wall,swim,light,double&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
     const p = d.play()!;
-    p.slot = 0;
     const step = (keys: string, n = 1) => d.drive([[keys, n]]);
     const fail = (label: string): never => {
       throw new Error(
@@ -102,7 +102,7 @@ test('Памир: от Ледяного желоба через дежурный
     if (p.def.id !== 'p_shrine') enter('jump', 'p_shrine');
     at(282);
     go('right+jump', () => p.has('hook'), 'Взять нить света', 42);
-    const flags = JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}').flags;
+    const flags = JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0') ?? '{}').flags;
     return {
       westClosed,
       closed,
@@ -130,12 +130,13 @@ test('Памир: от Ледяного желоба через дежурный
     hook: true,
     saved: [1, 1, 1],
   });
+  await expectArchiveIsolation(page);
 });
 
 test('Сохранение из святилища перед получением нити света не запирает старый проход', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem(
-      'pamir_shadow_slot_0',
+      'archive169:pamir_shadow_slot_0',
       JSON.stringify({
         version: 3,
         room: 'p_wind',
@@ -145,9 +146,9 @@ test('Сохранение из святилища перед получение
         flags: {},
       }),
     );
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -168,7 +169,7 @@ test('Сохранение из святилища перед получение
 });
 
 test('Ручка не открывает верхний проход до разговора с Мадиной', async ({ page }) => {
-  await page.goto('/?room=p_watch_board&tx=25&ty=8&ab=dash,pogo,wall,swim,light,double&hd=1');
+  await page.goto('/?world=archive169&room=p_watch_board&tx=25&ty=8&ab=dash,pogo,wall,swim,light,double&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;

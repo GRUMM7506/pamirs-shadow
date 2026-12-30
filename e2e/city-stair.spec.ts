@@ -14,7 +14,7 @@ interface W {
 }
 
 test('лестница фонарщиков: настил держит, спуск и обратный прыжок работают без новых умений', async ({ page }) => {
-  await page.goto('/?room=c_underpass&hd=1');
+  await page.goto('/?world=archive169&room=c_underpass&hd=1');
   await page.waitForFunction(() => !!(window as unknown as W).__dev);
   const events = await page.evaluate(() => {
     const w = window as unknown as W;
@@ -32,7 +32,7 @@ test('лестница фонарщиков: настил держит, спус
 });
 
 test('верхние мостки: есть безопасная награда за прыжок с рывком', async ({ page }) => {
-  await page.goto('/?room=c_lantern_stair&ab=dash&hd=1');
+  await page.goto('/?world=archive169&room=c_lantern_stair&ab=dash&hd=1');
   await page.waitForFunction(() => !!(window as unknown as W).__dev);
   const result = await page.evaluate(() => {
     const w = window as unknown as W;
@@ -48,7 +48,7 @@ test('верхние мостки: есть безопасная награда 
 });
 
 test('промах без рывка не отнимает здоровье и не даёт награду', async ({ page }) => {
-  await page.goto('/?room=c_lantern_stair&hd=1');
+  await page.goto('/?world=archive169&room=c_lantern_stair&hd=1');
   await page.waitForFunction(() => !!(window as unknown as W).__dev);
   const result = await page.evaluate(() => {
     const w = window as unknown as W;

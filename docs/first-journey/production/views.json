@@ -1,0 +1,422 @@
+[
+  {
+    "zone": "city",
+    "room": "c_roof",
+    "names": [
+      "Душанбе",
+      "Душанбе",
+      "Dushanbe"
+    ],
+    "album": true,
+    "focusX": [
+      29,
+      70
+    ],
+    "wide": "Горы над крышами",
+    "close": "Буква на рукаве",
+    "recall": "Лестница и накренённая буква",
+    "event": "Подъехавшая машина, свёрток у окна",
+    "revisit": "След чистого стекла",
+    "lines": [
+      {
+        "id": "view.city.01",
+        "who": "rafik",
+        "ru": "Какой сегодня день?",
+        "tg": "Имрӯз кадом рӯз аст?",
+        "en": "What day is it?"
+      },
+      {
+        "id": "view.city.02",
+        "who": "hero",
+        "ru": "Среда.",
+        "tg": "Чоршанбе.",
+        "en": "Wednesday."
+      },
+      {
+        "id": "view.city.03",
+        "who": "rafik",
+        "ru": "Вот. А клиент написал «буду в Душанбе». Я ему в понедельник и привёз.",
+        "tg": "Муштарӣ навишта буд, ки «Душанбе мешавам». Ман ҳам рӯзи душанбе бурдам.",
+        "en": "He wrote \"Dushanbe\". Means Monday, right? So I brought it on Monday."
+      },
+      {
+        "id": "view.city.04",
+        "who": "hero",
+        "ru": "И сколько сняли?",
+        "tg": "Чандто гирифтанд?",
+        "en": "How much did they take off?"
+      },
+      {
+        "id": "view.city.05",
+        "who": "rafik",
+        "ru": "За перевод или за доставку?",
+        "tg": "Барои тарҷума ё барои расондан?",
+        "en": "For my translation or the delivery?"
+      }
+    ]
+  },
+  {
+    "zone": "varzob",
+    "room": "v_foot",
+    "names": [
+      "Варзоб",
+      "Варзоб",
+      "Varzob"
+    ],
+    "album": true,
+    "focusX": [
+      74,
+      31
+    ],
+    "wide": "Река на повороте",
+    "close": "Зеркало Насибы",
+    "recall": "Трещина в зеркале",
+    "event": "Насиба перекладывает сумку",
+    "revisit": "Остановку теперь видно с фонаря",
+    "lines": [
+      {
+        "id": "view.varzob.01",
+        "who": "nasiba",
+        "ru": "К окну садись. Первый раз же.",
+        "tg": "Назди тиреза шин. Бори аввалат-ку.",
+        "en": "Have the window seat. It's your first time."
+      },
+      {
+        "id": "view.varzob.02",
+        "who": "hero",
+        "ru": "А откуда вы знаете?",
+        "tg": "Шумо аз куҷо медонед?",
+        "en": "How can you tell?"
+      },
+      {
+        "id": "view.varzob.03",
+        "who": "nasiba",
+        "ru": "Местные вон с той стороны сидят. Там солнце в глаза не бьёт.",
+        "tg": "Маҳаллиҳо он тараф мешинанд. Офтоб ба чашм намезанад.",
+        "en": "Locals sit on that side. No sun in your eyes."
+      }
+    ]
+  },
+  {
+    "zone": "lake",
+    "room": "l_shore",
+    "names": [
+      "Искандеркуль",
+      "Искандаркӯл",
+      "Iskanderkul"
+    ],
+    "album": true,
+    "focusX": [
+      76,
+      27
+    ],
+    "wide": "Выход реки",
+    "close": "Щепка у берега",
+    "recall": "Мокрый борт",
+    "event": "Щепка уходит за камень",
+    "revisit": "Ставня отражается в положении из сохранения",
+    "lines": [
+      {
+        "id": "view.lake.01",
+        "who": "zebo",
+        "ru": "Ты всё на середину смотришь. А ты за щепкой.",
+        "tg": "Ту фақат ба миёна нигоҳ мекунӣ. Чӯбчаро бин.",
+        "en": "You keep looking at the middle. Watch that chip of wood."
+      },
+      {
+        "id": "view.lake.02",
+        "who": "hero",
+        "ru": "Ушла.",
+        "tg": "Рафт.",
+        "en": "It's gone."
+      },
+      {
+        "id": "view.lake.03",
+        "who": "zebo",
+        "ru": "Вот. Теперь послушай, куда.",
+        "tg": "Ана. Акнун гӯш кун, ки ба куҷо рафт.",
+        "en": "There. Now listen for where it went."
+      }
+    ]
+  },
+  {
+    "zone": "ruins",
+    "room": "r_frescoes",
+    "names": [
+      "Панджакент",
+      "Панҷакент",
+      "Panjakent"
+    ],
+    "album": true,
+    "focusX": [
+      28,
+      65
+    ],
+    "wide": "Дом целиком",
+    "close": "Лист кальки",
+    "recall": "Палец на кальке",
+    "event": "Лист поднимают, контур уходит вместе с ним",
+    "revisit": "Чужая дверь в кадр не попадает",
+    "lines": [
+      {
+        "id": "view.ruins.01",
+        "who": "sogdian",
+        "ru": "Сядь сюда. Так удобнее.",
+        "tg": "Ин ҷо шин. Аз ин ҷо осонтар.",
+        "en": "Sit here. It's easier."
+      },
+      {
+        "id": "view.ruins.02",
+        "who": "hero",
+        "ru": "Картину смотреть?",
+        "tg": "Расмро дидан?",
+        "en": "To see the painting?"
+      },
+      {
+        "id": "view.ruins.03",
+        "who": "sogdian",
+        "ru": "За соседом следить. Он у меня полблюда утащил, пока я на картину смотрел.",
+        "tg": "Ҳамсояро поидан. То ман расмро дидам, вай нисфи табақро хӯрд.",
+        "en": "To watch your neighbour. He took half my dinner while I was looking at the art."
+      }
+    ]
+  },
+  {
+    "zone": "caves",
+    "room": "k_entry",
+    "names": [
+      "Фанские горы",
+      "Кӯҳҳои Фон",
+      "Fann Mountains"
+    ],
+    "album": true,
+    "focusX": [
+      60,
+      24
+    ],
+    "wide": "Перевал",
+    "close": "Фонарь на тропе",
+    "recall": "Две насечки на камне",
+    "event": "Проводница исчезает за гребнем",
+    "revisit": "После помощи Вадиму насечки подписаны",
+    "lines": [
+      {
+        "id": "view.caves.01",
+        "who": "spelunker",
+        "ru": "У меня мама этот вид на заставку поставила.",
+        "tg": "Очаам ҳамин манзараро ба экрани телефонаш монд.",
+        "en": "Mum put this view on her phone."
+      },
+      {
+        "id": "view.caves.02",
+        "who": "hero",
+        "ru": "Красиво.",
+        "tg": "Зебост.",
+        "en": "Lovely."
+      },
+      {
+        "id": "view.caves.03",
+        "who": "spelunker",
+        "ru": "Я ей прислал, где я работаю. Она увеличила. Говорит, шапку не вижу.",
+        "tg": "Фиристодам, ки ҷои корамро бинад. Калон карда, мегӯяд, ки кулоҳам наметобад.",
+        "en": "I sent it to show her where I work. She zoomed in. Says she can't see my hat."
+      }
+    ]
+  },
+  {
+    "zone": "pamir",
+    "room": "p_road",
+    "names": [
+      "Памир",
+      "Помир",
+      "Pamir"
+    ],
+    "album": true,
+    "focusX": [
+      33,
+      73
+    ],
+    "wide": "Звёзды над дорогой",
+    "close": "Машина с другой дверью",
+    "recall": "Чужая дверь на машине",
+    "event": "Второй водитель перехватывает колесо",
+    "revisit": "Рукавицы на просушке после спасения",
+    "lines": [
+      {
+        "id": "view.pamir.01",
+        "who": "chopon",
+        "ru": "Как думаешь, когда он до нас доедет?",
+        "tg": "Ба фикрат, кай ба ин ҷо мерасад?",
+        "en": "When do you reckon he'll get here?"
+      },
+      {
+        "id": "view.pamir.02",
+        "who": "hero",
+        "ru": "Минут через пять?",
+        "tg": "Баъди панҷ дақиқа?",
+        "en": "Five minutes?"
+      },
+      {
+        "id": "view.pamir.03",
+        "who": "chopon",
+        "ru": "Тогда успеем поесть.",
+        "tg": "Пас хӯрок хӯрда мерасем.",
+        "en": "Time for a meal, then."
+      },
+      {
+        "id": "view.pamir.04",
+        "who": "chopon",
+        "ru": "И ещё раз успеем.",
+        "tg": "Боз як бор ҳам мерасем.",
+        "en": "And another."
+      }
+    ]
+  },
+  {
+    "zone": "hisor",
+    "room": "h_gate",
+    "names": [
+      "Хисор",
+      "Ҳисор",
+      "Hisor"
+    ],
+    "album": true,
+    "focusX": [
+      55,
+      23
+    ],
+    "wide": "Обе башни",
+    "close": "Семья за краем кадра",
+    "recall": "Край телефона",
+    "event": "Бабушка показывает свой снимок",
+    "revisit": "Свет рамы виден только после знака",
+    "lines": [
+      {
+        "id": "view.hisor.01",
+        "who": "guard",
+        "ru": "С площади все умеют. Ты отсюда попробуй.",
+        "tg": "Аз майдон ҳама метавонанд. Аз ин ҷо як бор кӯшиш кун.",
+        "en": "Anyone can do it from the square. Try it from here."
+      }
+    ]
+  },
+  {
+    "zone": "tugai",
+    "room": "t_survey_lookout",
+    "names": [
+      "Тигровая балка",
+      "Бешаи палангон",
+      "Tigrovaya Balka"
+    ],
+    "album": true,
+    "focusX": [
+      28,
+      64
+    ],
+    "wide": "Полоса леса",
+    "close": "Прежнее русло",
+    "recall": "Старая отметка воды",
+    "event": "Движение ушей за камышом",
+    "revisit": "Арзу снимает прошлогодний лист с карты",
+    "lines": [
+      {
+        "id": "view.tugai.01",
+        "who": "hero",
+        "ru": "Я не успел.",
+        "tg": "Дер кардам.",
+        "en": "I missed it."
+      },
+      {
+        "id": "view.tugai.02",
+        "who": "arzu",
+        "ru": "Я успела. Дай посмотреть, что у тебя.",
+        "tg": "Ман дидам. Канӣ, ту чиро гирифтӣ?",
+        "en": "I saw it. Let's see what you got."
+      },
+      {
+        "id": "view.tugai.03",
+        "who": "hero",
+        "ru": "Тут ничего.",
+        "tg": "Ҳеҷ чиз нест.",
+        "en": "There's nothing there."
+      },
+      {
+        "id": "view.tugai.04",
+        "who": "arzu",
+        "ru": "Как ничего? Тут вода. У меня в прошлом году с этого места один песок.",
+        "tg": "Чӣ хел ҳеҷ чиз? Об ҳаст. Соли гузашта аз ҳамин ҷо фақат рег дида мешуд.",
+        "en": "Nothing? There's water. Last year all I got from here was sand."
+      }
+    ]
+  },
+  {
+    "zone": "asht",
+    "room": "a_orchard",
+    "names": [
+      "Ашт",
+      "Ашт",
+      "Asht"
+    ],
+    "album": true,
+    "focusX": [
+      70,
+      32
+    ],
+    "wide": "Сад в полдень",
+    "close": "Тюбетейка на ветке",
+    "recall": "Поднос с абрикосами",
+    "event": "Ягнёнок тянет за тесёмку",
+    "revisit": "При работающем кране слышна вода за кадром",
+    "lines": [
+      {
+        "id": "view.asht.01",
+        "who": "umed",
+        "ru": "Бабушка говорит, мы половину урожая теряем из-за птиц.",
+        "tg": "Бибиам мегӯяд, ки нисфи ҳосилро парандаҳо мехӯранд.",
+        "en": "Grandma says we lose half the crop to birds."
+      },
+      {
+        "id": "view.asht.02",
+        "who": "hero",
+        "ru": "А вторую?",
+        "tg": "Нисфи дигараш чӣ?",
+        "en": "And the other half?"
+      },
+      {
+        "id": "view.asht.03",
+        "who": "umed",
+        "ru": "А вторую мы высушим.",
+        "tg": "Дигарашро хушк мекунем.",
+        "en": "We'll dry that half."
+      }
+    ]
+  },
+  {
+    "zone": "under",
+    "room": "x_hall",
+    "names": [
+      "Изнанка",
+      "Паси саҳна",
+      "Behind the scenes"
+    ],
+    "album": false,
+    "focusX": [
+      50,
+      50
+    ],
+    "wide": "",
+    "close": "",
+    "recall": "Край декорации",
+    "event": "Курьер обходит камеру",
+    "revisit": "Не появляется в альбоме",
+    "lines": [
+      {
+        "id": "view.under.01",
+        "who": "hero",
+        "ru": "Ты чего там? С этой стороны интереснее.",
+        "tg": "Он ҷо чӣ кор мекунӣ? Ин тараф шавқовартар аст.",
+        "en": "What are you doing over there? It's better on this side."
+      }
+    ]
+  }
+]

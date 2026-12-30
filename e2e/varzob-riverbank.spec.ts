@@ -1,3 +1,4 @@
+import { beginArchiveSlot, expectArchiveIsolation } from './fixtures/archive-slot';
 import { expect, test } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import type { MapView } from '../src/ui/mapview';
@@ -8,13 +9,12 @@ import type { TouchControls } from '../src/ui/touch';
 interface GameWindow { __dev: DevApi; __loop: Loop; __game: { render(alpha: number): void } }
 
 test('Варзоб перед Девом: заслонка, два отскока открывают настоящий вход на мост без проверки у рейки', async ({ page }, info) => {
-  await page.goto('/?room=v_gorge&ab=dash,pogo&hd=1');
+  await beginArchiveSlot(page, '/?world=archive169&room=v_gorge&ab=dash,pogo&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(async (capture) => {
     const { __dev: d, __loop: loop, __game: game } = window as unknown as GameWindow;
     loop.stop();
     const p = d.play()!;
-    p.slot = 0;
     d.flag('boss:serpent');
     const step = (keys: string, n = 1) => d.drive([[keys, n]]);
     const enter = (keys: string, room: string) => {
@@ -92,7 +92,7 @@ test('Варзоб перед Девом: заслонка, два отскок�
     step('', 170);
     const reset = catchRing.x === 256 && !p.save.flags.v_cliff_braced;
     p.autosave();
-    const stored = () => JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}').flags ?? {};
+    const stored = () => JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0') ?? '{}').flags ?? {};
     const notSavedHalfway = !stored().v_cliff_tension && !stored().v_cliff_braced;
     strikeFirst();
     step('right', 9);
@@ -159,10 +159,11 @@ test('Варзоб перед Девом: заслонка, два отскок�
     reversed: true, side: true, moved: true, reset: true, notSavedHalfway: true, braced: 1, savedBrace: 1, safeCliff: true,
     gauge: expect.stringContaining('Путь к мосту открыт'), crossing: 1, gateOpen: true, room: 'v_bridge',
   });
+  await expectArchiveIsolation(page);
 });
 
 test('Варзоб после Дева: цепкие руки, верхний фонарь, короткий спуск и загрузка', async ({ page }) => {
-  await page.goto('/?room=v_spring&ab=dash,pogo,wall&hd=1');
+  await page.goto('/?world=archive169&room=v_spring&ab=dash,pogo,wall&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -205,11 +206,11 @@ test('Варзоб после Дева: цепкие руки, верхний ф
     until('', () => p.def.id === 'v_top', 'короткий спуск');
     d.tp('v_pass', 6, 11);
     const open = !p.map.solidRect(2 * 16, 9 * 16, 8, 8);
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
     return { closed, channel, lit, open };
   });
   expect(result).toEqual({ closed: true, channel: 'v_upper_channel', lit: 1, open: true });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const persisted = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -225,13 +226,13 @@ test('Варзоб после Дева: цепкие руки, верхний ф
 
 test('Старый слот с побеждённым Девом и плаванием не закрывается на обратном пути', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'v_camp', abilities: ['dash', 'pogo', 'wall', 'swim'],
       coins: 62, flags: { 'boss:dev': 1 }, bosses: ['dev'],
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -249,12 +250,12 @@ test('Старый слот с побеждённым Девом и плаван
 
 test('Слот с ранее открытым мостом загружается без обязательного повторного ремонта', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'v_ledge', abilities: ['dash', 'pogo'], coins: 56, flags: { v_river_sluice: 1, v_river_crossing: 1 },
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -271,13 +272,13 @@ test('Слот с ранее открытым мостом загружаетс�
 
 test('Слот 3.13.5 с закреплённой скобой не требует подходить к рейке', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'v_cliff', abilities: ['dash', 'pogo'], coins: 61,
       flags: { v_river_sluice: 1, v_cliff_braced: 1 },
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   expect(await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -292,7 +293,7 @@ test('Тач: цепкие руки проводят от подножия ст�
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   try {
     const page = await context.newPage();
-    const url = new URL('/?room=v_upper_beacon&tx=17&ty=14&ab=dash,pogo,wall&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`);
+    const url = new URL('/?world=archive169&room=v_upper_beacon&tx=17&ty=14&ab=dash,pogo,wall&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`);
     await page.goto(url.href);
     await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
     const jump = await page.evaluate(() => {

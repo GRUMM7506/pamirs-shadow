@@ -1,3 +1,6 @@
+import { TILE } from '../config';
+import { HISOR_DUNGEON_LAYOUT,isAuthoredHisorDungeon } from '../world/expedition-hisor-dungeon';
+import type { RoomDef } from '../world/room';
 import { hash2 } from '../engine/rng';
 
 /** Сырцовые арки и дерево в пристройках, отдельно от коллизии старой крепости. */
@@ -81,5 +84,28 @@ export function hisorArchitecture(id: string): ((c: CanvasRenderingContext2D) =>
         for (let d = -35; d < 0; d += 5) px('#5f4347', x, y + d, 2, 2);
       }
     }
+  };
+}
+
+
+/** A bracket under the intake lintel, mounted against the actual side wall. */
+export function hisorDungeonIntakeArchitecture(def:RoomDef):((c:CanvasRenderingContext2D)=>void)|undefined {
+  if(!isAuthoredHisorDungeon(def))return;
+  const [tx,ty]=HISOR_DUNGEON_LAYOUT.intakeLamp;
+  const x=tx*TILE,y=ty*TILE;
+  return c=>{
+    c.fillStyle='#694a42';
+    c.fillRect(x-1,y+5,8,3);
+    c.fillRect(x,y+7,2,10);
+    c.fillStyle='#956749';
+    c.fillRect(x,y+5,8,1);
+    c.fillStyle='#563039';
+    c.fillRect(x+5,y+5,7,11);
+    c.fillStyle='#dc9e5b';
+    c.fillRect(x+6,y+7,5,7);
+    c.fillStyle='#fff0b2';
+    c.fillRect(x+7,y+8,2,4);
+    c.fillStyle='#a66d44';
+    c.fillRect(x+5,y+15,7,1);
   };
 }

@@ -2,12 +2,20 @@ import { expect, test } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
 import type { TouchControls } from '../src/ui/touch';
+import {continueClassic} from './fixtures/classic-continue';
 
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
 test('Хисор: пробная щель, узкий луч, смена Сафара и дорога к финальной арене', async ({ page }) => {
-  await page.goto('/?room=h_gate&ab=dash,pogo,wall,swim,light,double,hook&hd=1');
-  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('archive169:pamir_shadow_slot_0')) {
+      localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
+        version:3,room:'h_gate',saveId:'h_gate',abilities:['dash','pogo','wall','swim','light','double','hook'],visited:['h_gate'],flags:{},
+      }));
+      localStorage.setItem('archive169:pamir_shadow_last','0');
+    }
+  });
+  await continueClassic(page, 'archive169');
   const route = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
@@ -52,7 +60,7 @@ test('Хисор: пробная щель, узкий луч, смена Саф�
     enter('', 'h_wall');
     const open = seen('watch_kept');
     const safe = p.hp === hp;
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
     return { upstairs, beforeTrial, trial, duringHeld, pressure, controlled, name, decision, early, open, safe, ending: p.save.ending };
   });
   expect(route).toMatchObject({
@@ -61,12 +69,12 @@ test('Хисор: пробная щель, узкий луч, смена Саф�
     decision: expect.stringContaining('Теперь сам подержу'), early: false, open: true, safe: true, ending: null,
   });
 
-  await page.goto('/?hd=1');
-  await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
+  const raw = await page.evaluate(()=>JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0')!));
+  expect(raw.flags).toMatchObject({hisor_pressure_seen:1,hisor_watch_kept:1});
+  await continueClassic(page, 'archive169');
   const loaded = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
-    d.drive([['', 70], ['confirm', 1], ['', 30], ['confirm', 1], ['', 60]]);
     const p = d.play()!;
     d.tp('h_dungeon', 26, 14);
     d.drive([['right', 35]]);
@@ -76,7 +84,7 @@ test('Хисор: пробная щель, узкий луч, смена Саф�
 });
 
 test('Без опыта с пробным затвором Сафар не оставляет пост открытым', async ({ page }) => {
-  await page.goto('/?room=h_watch_change&ab=light&hd=1');
+  await page.goto('/?world=archive169&room=h_watch_change&ab=light&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -91,13 +99,13 @@ test('Без опыта с пробным затвором Сафар не ос�
 
 test('Старый пройденный слот сохраняет финал и доступ к Тронному залу', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'h_gate', abilities: ['dash', 'pogo', 'wall', 'swim', 'light', 'double', 'hook'],
       coins: 84, flags: { 'boss:shadow': 1, h_hatch: 1 }, bosses: ['shadow'], ending: 'true',
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const state = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -115,7 +123,7 @@ test('Тач: затвор не принимает прежнее удержан
   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   try {
     const page = await context.newPage();
-    await page.goto(new URL('/?room=h_seal_test&tx=20&ty=14&ab=light&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`).href);
+    await page.goto(new URL('/?world=archive169&room=h_seal_test&tx=20&ty=14&ab=light&hd=1', `http://localhost:${process.env.E2E_PORT ?? 4173}`).href);
     await page.waitForFunction(() => (window as unknown as GameWindow).__dev?.play()?.player.onGround);
     const light = await page.evaluate(() => {
       const touch = (window as unknown as { __touch: TouchControls }).__touch;

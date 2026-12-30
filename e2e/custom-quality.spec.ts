@@ -86,8 +86,19 @@ async function tapRow(page: Page, label: string, position: 'label' | 'left' | 'r
   const s = await state(page);
   const index = s.rows.indexOf(label);
   expect(index).toBeGreaterThanOrEqual(0);
+  if (s.page === 'main') {
+    // Main settings use the visible two-column phone layout. Do not select the
+    // row programmatically: the actual touch must open Graphics in both orientations.
+    const box = await page.evaluate(i =>
+      ((window as unknown as Runtime).__dev.play()!.modal as PauseMenu).settings!.optionBox(i), index);
+    expect(box.w).toBeGreaterThan(0);
+    expect(box.h).toBeGreaterThan(0);
+    await tapUi(page, box.x + 18, box.y + box.h / 2);
+    return;
+  }
+  // Graphics and its category pages intentionally retain their eight-row list.
   const x = position === 'left' ? 365 : position === 'right' ? 425 : 110;
-  await tapUi(page, x, 35 + (index - s.scroll) * (s.page === 'main' ? 14 : 20));
+  await tapUi(page, x, 35 + (index - s.scroll) * 20);
 }
 
 test('клавиатура: отдельный эффект включает custom, пресеты помнят его после перезагрузки', async ({ page }) => {

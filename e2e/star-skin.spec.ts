@@ -10,13 +10,14 @@ import type { TouchControls } from '../src/ui/touch';
 interface Runtime { __dev: DevApi; __loop: Loop; __game: Game; __touch: TouchControls }
 test.use({ serviceWorkers: 'block' });
 
-async function start(page: Page, unlocked = true, room = 'c_market'): Promise<void> {
-  await page.addInitScript((unlocked) => {
-    localStorage.setItem('pamir_shadow_ach', JSON.stringify(unlocked ? ['allstars'] : []));
-    localStorage.setItem('pamir_shadow_skin', 'star');
-    localStorage.setItem('pamir_shadow_settings', JSON.stringify({ quality: 1, fullscreen: false }));
-  }, unlocked);
-  await page.goto(`/?room=${room}&hd=1&water=canvas`);
+async function start(page: Page, unlocked = true, room = 'c_market', world: 'classic' | 'archive169' = 'classic'): Promise<void> {
+  await page.addInitScript(({ unlocked, world }) => {
+    const key = world === 'archive169' ? 'archive169:' : '';
+    localStorage.setItem(key + 'pamir_shadow_ach', JSON.stringify(unlocked ? ['allstars'] : []));
+    localStorage.setItem(key + 'pamir_shadow_skin', 'star');
+    localStorage.setItem(key + 'pamir_shadow_settings', JSON.stringify({ quality: 1, fullscreen: false }));
+  }, { unlocked, world });
+  await page.goto(`/?world=${world}&room=${room}&hd=1&water=canvas`);
   await page.waitForFunction(() => !!(window as unknown as Runtime).__dev?.play());
   await page.evaluate(() => (window as unknown as Runtime).__loop.stop());
 }
@@ -83,7 +84,7 @@ test('звёздный восстанавливает свет с нуля, бу
 });
 
 test('постоянный звёздный чароғ не блокирует повторное направление света в пробном затворе', async ({ page }) => {
-  await start(page, true, 'h_seal_test');
+  await start(page, true, 'h_seal_test', 'archive169');
   const result = await page.evaluate(() => {
     const { __dev: d } = window as unknown as Runtime;
     const p = d.play()!;
@@ -101,7 +102,7 @@ test('постоянный звёздный чароғ не блокирует �
 });
 
 test('звёздный читает меловые метки ореолом, поворачивает зеркало и направляет луч на две насечки', async ({ page }) => {
-  await start(page, true, 'k_trail_marks');
+  await start(page, true, 'k_trail_marks', 'archive169');
   const result = await page.evaluate(() => {
     const { __dev: d, __touch: touch } = window as unknown as Runtime;
     const p = d.play()!;

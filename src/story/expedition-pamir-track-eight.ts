@@ -1,0 +1,32 @@
+export const TRACK_SHADOW_WORDS={
+  ru:{
+    start:'Отследить тень настила',
+    armed:'Тень на нижнем снегу выдаёт положение настила. Дождись его у ближнего края.',
+    boarded:'Настил держит. Дождись движения к дальнему берегу.',
+    riding:'Настил несёт тебя. Сойди прыжком у дальней кромки.',
+    miss:'Настил ушёл из-под ног. Нижняя полка держит, вернись к тени.',
+    earned:'Контур настила проступил на дальнем тенте.',
+    read:'Осмотреть контур на тенте',
+    done:'В тени отмечали не время и не номер рейса, а число людей, которым ещё предстояло перейти. Последний контур оставляли тому, кто возвращался за отставшим.',
+  },
+  tg:{
+    start:'Сояи тахтаро пайгирӣ кун',
+    armed:'Соя дар барфи поён ҷойи тахтаро нишон медиҳад. Наздики канор онро мунтазир шав.',
+    boarded:'Тахта устувор аст. Ҳаракат ба канори дурро мунтазир шав.',
+    riding:'Тахта туро мебарад. Назди канори дур биҷаҳ.',
+    miss:'Тахта аз зери пой рафт. Рафи поён устувор аст, назди соя баргард.',
+    earned:'Тарҳи тахта дар хаймаи дур намудор шуд.',
+    read:'Тарҳи тахтаро дар хайма бин',
+    done:'Дар соя на вақт ва на рақами сафар, балки шумораи касонеро нишон медоданд, ки ҳанӯз бояд мегузаштанд. Тарҳи охиринро барои касе мегузоштанд, ки ба назди ақибмонда бармегашт.',
+  },
+  en:{
+    start:'Follow the deck shadow',
+    armed:'The shadow on the snow below reveals the deck. Wait for it near the nearer edge.',
+    boarded:'The deck holds. Wait for movement towards the far bank.',
+    riding:'The deck is carrying you. Jump off near the far edge.',
+    miss:'The deck slipped away below your feet. The lower shelf holds; return to the shadow.',
+    earned:'The outline of the deck appeared on the far awning.',
+    read:'Examine the outline on the awning',
+    done:'The marks were not for times or crossing numbers, but for the people who still had to cross. The last outline was for the one who went back for a straggler.',
+  },
+} as const;

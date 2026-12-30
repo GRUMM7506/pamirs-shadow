@@ -6,16 +6,16 @@ interface GameWindow { __dev: DevApi; __loop: Loop }
 
 test('Вес слова: две пробы, удар сверху, повторное взвешивание и открытый прилавок после загрузки', async ({ page }) => {
   await page.addInitScript(() => {
-    if (localStorage.getItem('pamir_shadow_slot_0')) return;
-    localStorage.setItem('pamir_shadow_last', '0');
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    if (localStorage.getItem('archive169:pamir_shadow_slot_0')) return;
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'r_market',
       abilities: ['dash', 'pogo', 'wall', 'swim', 'light'],
       flags: { 'boss:bronze': 1 }, coins: 83,
       visited: ['r_market', 'r_boss'],
     }));
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -126,9 +126,9 @@ test('Вес слова: две пробы, удар сверху, повтор�
 
 test('Проба слева сохраняется отдельно, порядок проб не важен', async ({ page }) => {
   await page.addInitScript(() => {
-    if (localStorage.getItem('pamir_shadow_slot_0')) return;
-    localStorage.setItem('pamir_shadow_last', '0');
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    if (localStorage.getItem('archive169:pamir_shadow_slot_0')) return;
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'r_market', abilities: ['dash', 'pogo', 'wall', 'swim', 'light'],
       flags: { 'q:market_measure': 1, r_sogd_shutters: 1 },
       visited: ['r_market'],
@@ -154,7 +154,7 @@ test('Проба слева сохраняется отдельно, поряд�
       };
     }, tile);
   };
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   expect(await useCup(7)).toEqual({ quest: 1, left: 1, right: 0, sample: 1, closed: true, shutters: 1 });
   await page.reload();
   expect(await useCup(21)).toEqual({ quest: 1, left: 1, right: 1, sample: 2, closed: false, shutters: 1 });

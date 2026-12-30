@@ -10,9 +10,11 @@ test('Автосохранение длинной сессии сохраняе�
   const original = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
     loop.stop();
+    // Writable Play.enter must create a GhostTrail; setting slot after preview does not.
+    d.newGame(0);
+    d.tp('c_teahouse', 5, 14);
     const p = d.play()!;
     const g = p.trail!;
-    p.slot = 0;
     const time = 6 * 60 * 60 * 60;
     for (let t = 0; t <= time; t += 10) g.record(t, 'c_teahouse', 80 + t % 400, 240, 'run', 1);
     p.save.room = 'c_teahouse';

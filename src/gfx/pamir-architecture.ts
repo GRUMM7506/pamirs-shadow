@@ -1,6 +1,13 @@
 /** Средний план памирских помещений. Размеры опор привязаны к настилам и проёмам комнаты. */
 import { TILE } from '../config';
 import { CELL_H, CELL_W } from '../world/room';
+import { isAuthoredReliefShelter,RELIEF_SHELTER_LAYOUT as S } from '../world/expedition-relief-shelter';
+import { isAuthoredReturnVane,RETURN_VANE_LAYOUT as V } from '../world/expedition-return-vane';
+import { isAuthoredReliefWinch, RELIEF_WINCH_LAYOUT as R } from '../world/expedition-relief-winch';
+import { KISHLAK_TREADS } from '../world/expedition-kishlak';
+import { isAuthoredWindLedge, WIND_LEDGE_TREADS, WIND_LEDGE_VAULT_TREADS } from '../world/expedition-wind-ledge';
+import { isAuthoredWatchBoard, WATCH_BOARD_LAYOUT as B } from '../world/expedition-watch-board';
+import type { RoomDef } from '../world/room';
 import { hash2 } from '../engine/rng';
 import { Pix } from './pixels';
 import type { RoomGlow } from './tiles';
@@ -16,8 +23,10 @@ type Material = readonly [shadow: string, face: string, edge: string];
 type RoomArt = (art: Architecture) => void;
 
 class Architecture {
-  readonly p = new Pix(CELL_W * TILE, CELL_H * TILE);
-  constructor(private readonly glows: RoomGlow[]) {}
+  readonly p: Pix;
+  constructor(private readonly glows: RoomGlow[], height = CELL_H * TILE, width = CELL_W * TILE) {
+    this.p = new Pix(width, height);
+  }
 
   glow(x: number, y: number, r: number, color: string, a: number, flicker = 0): void {
     this.glows.push({ x, y, r, color, a, flicker });
@@ -166,6 +175,134 @@ function watchBoard(a: Architecture): void {
   a.lamp(428, 93);
 }
 
+/** Back the actual one-way braces at both bends. No decorations in the
+ * covered cache, beyond the ice wall, or at an unbuilt shrine shaft. */
+export function expeditionWindLedgeArchitecture(d: RoomDef): ((ctx: CanvasRenderingContext2D, glows: RoomGlow[]) => void) | undefined {
+  if (!isAuthoredWindLedge(d)) return undefined;
+  return (ctx, glows) => {
+    const a = new Architecture(glows, 65 * TILE, d.w * CELL_W * TILE);
+    const x = (t: number) => t * TILE;
+    for (const [l, r, f] of WIND_LEDGE_TREADS) {
+      const floor = x(f), left = x(l) + 5, guide = x(r + 1) - 6;
+      if (f >= 36) {
+        const footing = x(48);
+        a.beam(left, floor + 2, left + 5, footing, 5, iron);
+        a.beam(left + 5, footing - 7, guide, floor + 3, 3, iron);
+        a.footing(left + 5, footing, iron);
+      } else {
+        const west = l < 40;
+        const anchor = x(west ? 31 : 53);
+        a.beam(west ? guide : left, floor + 4, anchor, floor + 39, 4, iron);
+        a.beam(anchor, floor + 24, anchor, floor + 43, 5, iron);
+        a.bolt(anchor, floor + 38);
+      }
+      a.bolt(left, floor + 4);
+      a.bolt(guide, floor + 4);
+    }
+    // The old concealed vault has a backed service stair rather than
+    // floating steps and an outdoor sky seen through solid mountain.
+    a.poly('#293047', [[x(16),x(49)],[x(28),x(49)],[x(28),x(64)],[x(12),x(64)],[x(12),x(58)],[x(16),x(57)]]);
+    for (let y=x(50);y<x(64);y+=9) {
+      const start = y < x(58) ? x(16) : x(12);
+      a.p.line(start,y,x(28),y,'#38405a');
+      a.p.line(start,y+1,x(28),y+1,'#242b40');
+      for (let xx=start+4+(y%19);xx<x(28)-4;xx+=32)
+        a.p.line(xx,y,xx+1,y+8,'#242b40');
+    }
+    const upright=x(24)-4;
+    a.beam(upright,x(50),upright,x(64),5);
+    a.footing(upright,x(64));
+    for (const [l,r,f] of WIND_LEDGE_VAULT_TREADS) {
+      const y=x(f),left=x(l)+5,right=x(r+1)-6;
+      a.beam(left,y+4,upright,y+21,4);
+      a.bolt(left,y+4);
+      a.bolt(right,y+4);
+    }
+    // Cold glaze stops at the sheltered rim; a small protected lamp
+    // gives the player a destination without pointing to the roof variant.
+    a.beam(x(12), x(12), x(30), x(12), 3);
+    a.lamp(x(12) + 4, x(10), '#dfb484');
+    ctx.drawImage(a.p.toCanvas(), 0, 0);
+  };
+}
+
+/** The larger Expedition post is bolted to its own live walkways, not to
+ * the legacy one-screen floor. Only the occupied upper strip needs paint. */
+export function expeditionWatchBoardArchitecture(d: RoomDef): ((ctx: CanvasRenderingContext2D, glows: RoomGlow[]) => void) | undefined {
+  if (!isAuthoredWatchBoard(d)) return undefined;
+  return (ctx, glows) => {
+    const f = B.rest[1] * TILE;
+    const a = new Architecture(glows, f + TILE, d.w * CELL_W * TILE);
+    const p = a.p;
+    const x = (t: number) => t * TILE;
+    a.planks(x(6), x(21), x(18), x(7));
+    a.beam(x(6), x(21), x(6), f, 9);
+    a.beam(x(23) + 5, x(21), x(23) + 5, f, 9);
+    a.beam(x(6), x(21), x(23) + 5, x(21), 9);
+    a.beam(x(6), x(23), x(8), x(21), 5);
+    a.beam(x(21), x(21), x(23) + 5, x(23), 5);
+    a.footing(x(6), f);
+    a.footing(x(23) + 5, f);
+    // An empty peg and the absent guard’s mittens are legible beside the book.
+    a.beam(x(10), f - 56, x(13), f - 56, 4);
+    for (const px of [x(10) + 8, x(11) + 5]) {
+      p.rect(px + 2, f - 56, 3, 7, '#a07a66');
+      p.set(px + 2, f - 54, '#c0a691');
+      p.rect(px, f - 52, 8, 12, '#754951');
+      p.rect(px - 3, f - 48, 5, 5, '#754951');
+      p.rect(px, f - 42, 8, 3, '#a47570');
+    }
+    p.set(x(12) + 10, f - 54, '#d4aa7e');
+    const pipeLeft = x(B.ledger[0]) + 8 - 40;
+    a.beam(pipeLeft, x(21), pipeLeft, f - 83, 6, copper);
+    a.bolt(pipeLeft, f - 85);
+    // Low waiting bench over the main floor; never looks like a climbable ledge.
+    a.beam(x(8), f - 9, x(13), f - 9, 4);
+    a.beam(x(8) + 4, f - 9, x(8) + 4, f, 3);
+    a.beam(x(13) - 4, f - 9, x(13) - 4, f, 3);
+    a.lamp(x(19) + 4, f - 28);
+    for (const [l,r,step] of [B.westStair, B.upper, B.eastStair]) {
+      const left = x(l) + 7, right = x(r + 1) - 7, top = x(step);
+      a.trestle(left, right, top - 2, f, iron);
+    }
+    const hx = x(B.handle[0]) + 8, head = x(B.upper[2]);
+    // The handle visibly links into the ceiling rather than pulling empty air.
+    a.beam(hx + 26, head - 95, hx + 26, head - 16, 6, copper);
+    a.beam(hx + 5, head - 16, hx + 26, head - 16, 5, copper);
+    a.bolt(hx + 26, head - 71);
+    a.lamp(hx + 54, head - 34);
+    ctx.drawImage(p.toCanvas(), 0, 0);
+  };
+}
+
+/** Fixed truss and receiving deck behind the actual moving sled. */
+export function expeditionReliefWinchArchitecture(d: RoomDef): ((ctx: CanvasRenderingContext2D, glows: RoomGlow[]) => void) | undefined {
+  if (!isAuthoredReliefWinch(d)) return undefined;
+  return (ctx, glows) => {
+    const a = new Architecture(glows, d.h * CELL_H * TILE, d.w * CELL_W * TILE);
+    const x = (t: number) => t * TILE;
+    const crankX=x(R.crank[0]), floor=x(R.crank[1]+1), pulleyX=crankX+103, pulleyY=x(R.crank[1])-134;
+    const receiving=x(R.arrival[2]);
+    a.planks(x(22),x(22),x(22),x(3));
+    a.beam(x(21),x(23),x(44),x(23),8,iron);
+    for (const tx of [21,30,44]) {
+      const height = tx < 40 ? floor : receiving;
+      a.beam(x(tx), x(23), x(tx), height, 8);
+      a.footing(x(tx), height);
+      a.beam(x(tx)-14, x(23), x(tx), x(23)+15, 4);
+    }
+    a.beam(pulleyX, x(13), pulleyX, pulleyY+10, 9, iron);
+    a.beam(x(35), x(14), pulleyX, pulleyY-9, 5, iron);
+    a.p.circle(pulleyX,pulleyY,9,'#242532');
+    a.p.circle(pulleyX,pulleyY,6,'#966d54',false);
+    a.bolt(pulleyX,pulleyY);
+    a.rail(x(34),x(44),receiving,iron);
+    a.lamp(x(37),receiving-29);
+    a.lamp(crankX-34,floor-33);
+    ctx.drawImage(a.p.toCanvas(), 0, 0);
+  };
+}
+
 function reliefLedge(a: Architecture): void {
   const p = a.p;
   // Галереи прижаты к склону. Посты нижних настилов несут ферму верхнего люка.
@@ -228,6 +365,31 @@ function reliefWinch(a: Architecture): void {
   }
 }
 
+/** Kept separate from the archive room: the stove is really below the grating. */
+export function expeditionReliefShelterArchitecture(d:RoomDef):((ctx:CanvasRenderingContext2D,glows:RoomGlow[])=>void)|undefined {
+  if(!isAuthoredReliefShelter(d))return undefined;
+  return (ctx,glows)=>{
+    const a=new Architecture(glows,d.h*CELL_H*TILE,d.w*CELL_W*TILE),x=(t:number)=>t*TILE;
+    const [left,right,deck]=S.hatch,l=x(left),r=x(right+1),top=x(deck),floor=x(S.stove[1]+1);
+    a.beam(l-3,top,l-3,floor,6,iron);
+    a.beam(r+3,top,r+3,x(20),6,iron);
+    for(const f of [11,14,17,20,23]){
+      a.beam(l-3,x(f)+14,l+19,x(f)+5,3,iron);
+      a.bolt(l-2,x(f)+12);
+    }
+    a.rail(x(28),l,top,iron);a.rail(r,x(47),top,iron);
+    a.planks(x(42),x(21),x(12),x(5));
+    for(const t of [42,53.6]){
+      a.beam(x(t),x(21),x(t),floor,6);
+      a.footing(x(t),floor);
+    }
+    a.beam(x(42),x(21),x(53.6),x(21),5);
+    a.beam(x(43.1),x(21),x(43.1),x(22.3),3,iron);
+    a.lamp(x(43.1),x(22.45),'#dcb985');
+    ctx.drawImage(a.p.toCanvas(),0,0);
+  };
+}
+
 function reliefShelter(a: Architecture): void {
   const p = a.p;
   // Тамбур слева, печь в середине и нары у дальней стены.
@@ -267,6 +429,25 @@ function reliefShelter(a: Architecture): void {
     p.rect(x - 3, 196, 7, 10, '#65566a');
   }
   a.lamp(82, 167, '#c5b0a4');
+}
+
+/** The rebuilt ledge uses the actual two banks, not the old room's phantom decks. */
+export function expeditionReturnVaneArchitecture(d:RoomDef):((ctx:CanvasRenderingContext2D,glows:RoomGlow[])=>void)|undefined {
+  if(!isAuthoredReturnVane(d))return undefined;
+  return (ctx,glows)=>{
+    const a=new Architecture(glows,d.h*CELL_H*TILE,d.w*CELL_W*TILE),x=(t:number)=>t*TILE;
+    a.rail(x(5),x(16),x(11),iron);
+    a.rail(x(32),x(33.8),x(9),iron);
+    a.rail(x(37),x(41),x(9),iron);
+    const [wl,wr,wf]=V.westBrace,[el,er,ef]=V.eastBrace;
+    a.beam(x(wr+.7),x(wf)+3,x(wl)-3,x(wf+2),4,iron);
+    a.bolt(x(wl)-3,x(wf+2)-3);
+    a.beam(x(el)+5,x(ef)+3,x(er+1.12),x(ef+1.5),4,iron);
+    a.bolt(x(er+1.12)-2,x(ef+1.5));
+    a.lamp(x(14),x(11)-34);
+    a.lamp(x(39),x(9)-39);
+    ctx.drawImage(a.p.toCanvas(),0,0);
+  };
 }
 
 function returnVane(a: Architecture): void {
@@ -449,6 +630,36 @@ function watchSaddle(a: Architecture): void {
   }
 }
 
+function kishlakTrestles(a: Architecture): void {
+  const posts: Material = ['#282c3e', '#494257', '#6d677b'];
+  const rock = 29 * TILE;
+  for (const [l, r, row] of KISHLAK_TREADS) {
+    const y = row * TILE + 11;
+    const left = l * TILE + 10, right = (r + 1) * TILE - 8;
+    if (row === 26) {
+      // The bottom staging rests on the valley floor.
+      a.trestle(left + 3, right - 3, y, 28 * TILE, posts);
+    } else if (row === 8) {
+      // The shop stands on a timber porch bolted to the stone terrace.
+      const shoulder = l * TILE - 4;
+      a.beam(shoulder, y, right + 5, y, 5, posts);
+      a.beam(shoulder, y + 19, right, y, 5, posts);
+      a.bolt(right - 2, y);
+    } else if (row === 14) {
+      // The highest long shelf bears onto the stepped left cliff.
+      const bedrock = 20 * TILE + 11;
+      a.beam(bedrock, y + 18, right - 8, y, 5, posts);
+      a.beam(bedrock, y, right, y, 5, posts);
+      a.bolt(left, y + 2);
+    } else {
+      a.beam(left, y, rock + 2, y, 5, posts);
+      a.beam(left + 7, y, rock + 2, y + 27, 4, posts);
+      a.bolt(left + 8, y + 1);
+      a.bolt(rock - 3, y + 22);
+    }
+  }
+}
+
 const rooms: Record<string, RoomArt> = {
   p_watch_gully: watchGully,
   p_watch_board: watchBoard,
@@ -462,11 +673,12 @@ const rooms: Record<string, RoomArt> = {
   p_star_beacon: starBeacon,
 };
 
-export function pamirArchitecture(id: string): ((ctx: CanvasRenderingContext2D, glows: RoomGlow[]) => void) | undefined {
-  const paint = rooms[id];
+export function pamirArchitecture(id: string, expedition = false): ((ctx: CanvasRenderingContext2D, glows: RoomGlow[]) => void) | undefined {
+  const village = expedition && id === 'p_kishlak';
+  const paint = village ? kishlakTrestles : rooms[id];
   if (!paint) return undefined;
   return (ctx, glows) => {
-    const art = new Architecture(glows);
+    const art = new Architecture(glows, CELL_H * TILE * (village ? 2 : 1));
     paint(art);
     ctx.drawImage(art.p.toCanvas(), 0, 0);
   };

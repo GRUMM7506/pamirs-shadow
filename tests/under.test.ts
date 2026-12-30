@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { BOSS_IDS, completion, HIDDEN_BOSSES, HIDDEN_ZONES, OPTIONAL_BOSSES, roomsSeen } from '../src/game/completion';
 import { NPCS } from '../src/game/lore';
 import { newSave } from '../src/game/save';
+import { SHARIF } from '../src/world/rooms/sharif';
 import { NEWS } from '../src/ui/news';
 import { allRooms } from '../src/world/world';
 import { ZONE_ORDER } from '../src/world/zones';
@@ -17,10 +18,12 @@ describe('изнанка', () => {
     s.visited = allRooms()
       .filter((r) => !HIDDEN_ZONES.includes(r.zone))
       .map((r) => r.id);
-    expect(roomsSeen(s)).toEqual([allRooms().length - 3, allRooms().length - 3]);
+    // пилотные комнаты Шарифа тоже вне счёта (см. completion.ts)
+    const counted = allRooms().length - hidden.length - SHARIF.length;
+    expect(roomsSeen(s)).toEqual([counted, counted]);
     const base = completion(s);
     s.visited.push(...hidden.map((r) => r.id));
-    expect(roomsSeen(s)[0]).toBe(allRooms().length - 3);
+    expect(roomsSeen(s)[0]).toBe(counted);
     expect(completion(s)).toBe(base);
   });
   it('тот, кто там стоит, не нужен ни для песни, ни для процентов', () => {

@@ -9,14 +9,14 @@ interface GameWindow { __dev: DevApi; __game: Game }
 /** Старый слот проходит обычные «Нажми кнопку» → «Продолжить». */
 async function loadLegacy(page: Page, saved: Partial<SaveData>): Promise<void> {
   await page.addInitScript((save) => {
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify(save));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify(save));
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   }, {
     version: 3, room: 'k_entry', abilities: ['dash', 'pogo', 'wall', 'swim', 'light', 'double'],
     coins: 73, flags: { 'song:dark': 1 }, bosses: [], visited: ['k_entry', 'k_root', 'k_boss'],
     ...saved,
   });
-  await page.goto('/?hd=1');
+  await page.goto('/?world=archive169&hd=1');
   await page.waitForFunction(() => {
     const g = (window as unknown as GameWindow).__game;
     return g?.scene?.id === 'Title' && (g.scene as Title).t > 20;

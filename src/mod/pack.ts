@@ -1,3 +1,4 @@
+import { expedition } from '../world/expedition-mode';
 /**
  * Набор игры — один JSON-файл с правками поверх встроенной игры: сюжет, комнаты, числа, облик.
  * Его делает редактор (отдельный закрытый репозиторий, только у разработчика), а игра применяет при запуске (`load.ts`).
@@ -24,7 +25,7 @@ import { ABILITY_INFO } from '../story/abilities';
 import { BOSS_NAMES } from '../story/bosses';
 import { FIT_TALK, roomTextEntries, speakerIds, talkEntries, textEntries, type Fit, type TalkEntry } from '../story/catalog';
 import { checkCond, condRefs, COUNTERS, parseCond, type Node } from '../story/cond';
-import { CELL_H, CELL_W, checkRoomShape, DEFAULT_LEGEND, TILE_CHARS, type EntDef, type RoomDef } from '../world/room';
+import { CELL_H, CELL_W, ownsCell, checkRoomShape, DEFAULT_LEGEND, TILE_CHARS, type EntDef, type RoomDef } from '../world/room';
 import { allRooms, putRoom } from '../world/world';
 import { ZONES, type ZoneId } from '../world/zones';
 import { valueEntries, valueIssue, type Value } from './values';
@@ -77,11 +78,54 @@ export function packSize(p: GamePack): number {
 /** Типы сущностей, которые умеет ставить игра (`game/spawn.ts`, `game/spawnextra.ts`). */
 export const ENT_TYPES = new Set([
   'start', 'save', 'coins', 'heart', 'vessel', 'shrine', 'anchor', 'crystal', 'sign', 'enemy', 'neon', 'gate', 'lamp', 'lever', 'current', 'rocks', 'platform',
-  'addressPlate', 'ashtWater', 'caveBrace', 'lakeEcho', 'floodRecord', 'floodMachinery', 'millBrake', 'millCargo', 'millDrive', 'millScenery', 'songEcho', 'sogdEvacuation', 'sogdMemory', 'sogdRail', 'threshold', 'sogdDaylight', 'marketMeasure', 'tugaiSurvey', 'rafikRating', 'floodedHome', 'homeRaft', 'cityName', 'roadToVarzob', 'roadCarriage', 'echoDial', 'rescueAnchor', 'reliefReturnAnchor', 'rescueWinch', 'rescueShelter', 'sealTrial', 'hisorLedger', 'hisorAfterwatch', 'watchRelief', 'finaleKeeper', 'dispatchBoard', 'lastCall', 'dispatchPad', 'dispatchSprint', 'riverBrake', 'riverSignal', 'cliffBrace', 'cliffStep', 'fannTrail', 'observatory', 'pamirWatchRoute', 'returnVane', 'returnWindow', 'watchSaddle', 'lakeGuide',
+  'cloth', 'marketLift', 'addressPlate', 'ashtWater', 'caveBrace', 'lakeEcho', 'floodRecord', 'floodMachinery', 'millBrake', 'millCargo', 'millDrive', 'millScenery', 'songEcho', 'sogdEvacuation', 'sogdMemory', 'sogdRail', 'threshold', 'sogdDaylight', 'marketMeasure', 'tugaiSurvey', 'rafikRating', 'floodedHome', 'homeRaft', 'cityName', 'roadToVarzob', 'roadCarriage', 'echoDial', 'rescueAnchor', 'reliefReturnAnchor', 'rescueWinch', 'rescueShelter', 'sealTrial', 'hisorLedger', 'hisorAfterwatch', 'watchRelief', 'finaleKeeper', 'dispatchBoard', 'lastCall', 'dispatchPad', 'dispatchSprint', 'riverBrake', 'riverSignal', 'cliffBrace', 'cliffStep', 'fannTrail', 'observatory', 'pamirWatchRoute', 'returnVane', 'returnWindow', 'watchSaddle', 'lakeGuide',
+  'dryerBelt', 'dryerGear', 'dryerLadder', 'vaneMeasure', 'vaneWeight', 'vaneCounterweight', 'nestLedgeLantern',
+  'fifthRating', 'potterBowls', 'waterlineMark', 'tugaiRework',
   'spring', 'bubbles', 'seal', 'whisper', 'secret', 'hint', 'lightbolt', 'shade', 'boss', 'npc', 'fresco', 'merchant', 'sheep', 'lamb', 'qitem', 'flagspot', 'pen',
+  // Authored Expedition actors imported through packs: recognised type does
+  // not imply an arbitrary placement is legal (spawn guards still decide).
+  // This registry drives diagnostics only, not the editor's palette.
+  'ashSamples', 'ashWorkbench', 'ashtClosetTrial', 'ashtWheelTrial', 'beachSafety', 'beachShoreWindow',
+  'bellowsHaulRail', 'birdLookout', 'chalkEcho', 'clayMatrix', 'cloudLookout', 'cottonBaleTrial',
+  'dyeRoute', 'dyeTable', 'fabricSail', 'fannAirBubbles', 'fannBellows', 'fannChainTrial',
+  'fannGlassTrial', 'fannOiler', 'fannOilerBell', 'fannPaperTrial', 'fannPipeTrial', 'fannSaltCage',
+  'fannSaltCall', 'fannToolsSort', 'fannWavesTrial', 'flumeDrive', 'flumeLowerShaft', 'frameView',
+  'galleryEcho', 'gullyReliefVent', 'hisorThroneHatchLever', 'hisorThroneKeeper', 'hornCall', 'kilnTrial',
+  'lakeChimeTrial', 'lakeDoorHook', 'lakeDoorTrial', 'lakeHornEcho', 'lensShaftShutter', 'lensShaftSignal',
+  'lensShutterControl', 'lineSighting', 'millRoofRig', 'moorFare', 'pamirCampCloth', 'pamirCopperTrial',
+  'pamirMailbagTrial', 'pamirRoadTruck', 'pamirTrackContinuous', 'pamirTrackGlove', 'pamirTrackGust', 'pamirTrackIceRebound',
+  'pamirTrackLee', 'pamirTrackOverhang', 'pamirTrackRings', 'pamirTrackShadow', 'pamirTrackSnow', 'pamirTrackTrial',
+  'postBasket', 'postBasketLever', 'potterRest', 'reedHeavyBundle', 'reedLightBundle', 'reedRustle',
+  'retakeTrace', 'riggerFloatPost', 'riggerKnot', 'rimCloudCacheSeam', 'rimCloudCacheTrial', 'rimCloudEndKeeper',
+  'rimCloudRoadTrial', 'rimCourtCacheClaim', 'rimCourtCacheSeam', 'rimCourtEndTrial', 'rimCourtRoadTrial', 'rimEchoCacheSeam',
+  'rimEchoCacheTrial', 'rimEchoEndTrial', 'rimEchoRoadTrial', 'rimKilnCacheTrial', 'rimKilnEndTrial', 'rimKilnRoadTrial',
+  'rimMirrorCacheTrial', 'rimMirrorEndTrial', 'rimMirrorRoadTrial', 'rimNeonCacheClaim', 'rimNeonCacheSeam', 'rimNeonEndKeeper',
+  'rimNeonRoadTrial', 'rimRidgeBoss', 'rimRidgeCacheClaim', 'rimRidgeCacheSeam', 'rimRidgeTrial', 'rimRiverCacheClaim',
+  'rimRiverCacheSeam', 'rimRiverEndFerryman', 'rimRiverRoadTrial', 'rimShiftCacheClaim', 'rimShiftCacheSeam', 'rimShiftGul',
+  'rimShiftRoadTrial', 'rimWindCacheClaim', 'rimWindCacheSeam', 'rimWindEndTrial', 'rimWindRoadTrial', 'ruinsCoinTrial',
+  'ruinsPalmTrial', 'saltStudy', 'sharifWorkshop', 'shearsYard', 'shelterRibbons', 'shepherdSatchel',
+  'sillEchoes', 'splitRootCurrent', 'splitShoreMark', 'spyLens', 'teaRest', 'tugaiMoorTrial',
+  'tugaiNestBoar', 'tugaiNestPerch', 'tugaiNestTwigs', 'tugaiNetTrial', 'tugaiSpoorBoar', 'tugaiWaves',
+  'tugaiWhisperTrial', 'turnDeck', 'turnPedal', 'underCutRecords', 'underLampTrial', 'underNegativeTrial',
+  'underWavesTrial', 'upperPierCrane', 'upperPierWinch', 'varzobLinenTrial', 'vaultWorkshop', 'watchGullyFlap',
+  'watchSaddleBasket', 'waterGaugeRope', 'windWhistlePost', 'windWhistleVeil', 'woolYarn',
 ]);
 /** Самая большая комната — столько клеток карты в ширину и высоту. */
 export const ROOM_MAX = 6;
+
+// Long, masked expedition shafts and galleries in the atlas exceed the
+// square editor preset. Bound the backing canvas independently of aspect.
+export function roomLimits(r: Pick<RoomDef, 'w' | 'h' | 'footprint'>) {
+  return expedition && Array.isArray(r.footprint)
+    ? { width: Math.min(8, Math.floor(60 / r.h)), height: Math.min(17, Math.floor(60 / r.w)) }
+    : { width: ROOM_MAX, height: ROOM_MAX };
+}
+
+function validRoomSize(r: RoomDef): boolean {
+  if (!Number.isInteger(r.w) || !Number.isInteger(r.h) || r.w < 1 || r.h < 1) return false;
+  const limit = roomLimits(r);
+  return r.w <= limit.width && r.h <= limit.height;
+}
 
 export interface Issue {
   /** error — набор не применится; warn — применится, но стоит посмотреть. */
@@ -201,6 +245,14 @@ export function readRoom(v: unknown, lost: string[] = []): RoomDef | null {
   if (typeof v.x !== 'number' || typeof v.y !== 'number' || typeof v.w !== 'number' || typeof v.h !== 'number') return null;
   if (!Array.isArray(v.rows) || !v.rows.every((r) => typeof r === 'string')) return null;
   const r: RoomDef = { id: v.id, zone: v.zone as ZoneId, x: Math.round(v.x), y: Math.round(v.y), w: Math.round(v.w), h: Math.round(v.h), rows: [...(v.rows as string[])] };
+  for (const k of ['platformRating', 'puzzleRating'] as const) {
+    if (v[k] !== undefined && typeof v[k] !== 'number') return null;
+    if (typeof v[k] === 'number') r[k] = v[k];
+  }
+  if (v.footprint !== undefined) {
+    if (!Array.isArray(v.footprint) || !v.footprint.every(row => typeof row === 'string')) return null;
+    r.footprint = [...v.footprint];
+  }
   if (Array.isArray(v.ents)) {
     r.ents = v.ents.map((e) => readEnt(e, true)).filter((e): e is EntDef => !!e);
     if (r.ents.length !== v.ents.length) lost.push(`сущности без типа или без места (${v.ents.length - r.ents.length})`);
@@ -306,8 +358,10 @@ export function checkPack(p: GamePack): Issue[] {
     if (r.sceneryDensity !== undefined && !(r.sceneryDensity >= 0 && r.sceneryDensity <= 2)) err(at, 'sceneryDensity: число от 0 до 2');
     if (r.foreground !== undefined && typeof r.foreground !== 'boolean') err(at, 'foreground: нужно да или нет');
     if (r.foregroundOffset !== undefined && !(Number.isInteger(r.foregroundOffset) && r.foregroundOffset >= -64 && r.foregroundOffset <= 64)) err(at, 'foregroundOffset: целое число от -64 до 64');
-    const sized = Number.isInteger(r.w) && Number.isInteger(r.h) && r.w >= 1 && r.h >= 1 && r.w <= ROOM_MAX && r.h <= ROOM_MAX;
-    if (!sized) err(at, `размер комнаты — от 1×1 до ${ROOM_MAX}×${ROOM_MAX} клеток карты`);
+    const sized = validRoomSize(r);
+    if (!sized) err(at, expedition && r.footprint
+      ? 'размер маски от 1×1 до 8×17, не более 60 клеток в прямоугольнике'
+      : `размер комнаты — от 1×1 до ${ROOM_MAX}×${ROOM_MAX} клеток карты`);
     else for (const e of checkRoomShape(r)) err(at, e.replace(`${r.id}: `, ''));
     world.set(id, r);
     if (!sized) continue;
@@ -342,9 +396,10 @@ export function checkPack(p: GamePack): Issue[] {
   }
   const cells = new Map<string, string>();
   for (const r of world.values()) {
-    if (!Number.isInteger(r.w) || !Number.isInteger(r.h) || r.w > ROOM_MAX || r.h > ROOM_MAX) continue;
+    if (!validRoomSize(r)) continue;
     for (let y = 0; y < r.h; y++) {
       for (let x = 0; x < r.w; x++) {
+        if (!ownsCell(r,x,y)) continue;
         const k = `${r.x + x},${r.y + y}`;
         const other = cells.get(k);
         if (other === undefined) cells.set(k, r.id);

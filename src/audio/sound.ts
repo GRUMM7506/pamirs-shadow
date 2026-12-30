@@ -1,5 +1,6 @@
 /** Фасад звука. Реализация синтезатора подключается в audio/engine.ts. */
 export interface SoundApi {
+  score?(): {tick(t:number):void;stop():void} | undefined;
   unlock(): void;
   sfx(name: string, pitch?: number, vol?: number): void;
   /**

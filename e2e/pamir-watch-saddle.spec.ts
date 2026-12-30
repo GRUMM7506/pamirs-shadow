@@ -1,3 +1,4 @@
+import { beginArchiveSlot, expectArchiveIsolation } from './fixtures/archive-slot';
 import { expect, test } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { BIT } from '../src/engine/input';
@@ -9,7 +10,7 @@ import type { Enemy } from '../src/game/entities/enemies';
 interface GameWindow { __dev: DevApi; __loop: Loop }
 
 test('Дозорное седло: донесение, две волны через верхнее кольцо, одноразовая награда и выход', async ({ page }, info) => {
-  await page.goto('/?room=p_return_vane&tx=26&ty=14&ab=dash,pogo,wall,swim,light,double,hook&hd=1');
+  await beginArchiveSlot(page, '/?world=archive169&room=p_return_vane&tx=26&ty=14&ab=dash,pogo,wall,swim,light,double,hook&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev?.play());
   const route = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -85,7 +86,7 @@ test('Дозорное седло: донесение, две волны чер�
     at(200);
     step('up');
     const completed = snapshot();
-    const persisted = JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}');
+    const persisted = JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0') ?? '{}');
     return { gateClosed, quiet, wolves, waitForRing, stayedGrounded, hook, eagles, done, reward,
       noRepeat: !enemies().length && p.save.coins - coins === reward,
       persisted: persisted.flags?.p_watch_saddle_done === 1 && persisted.coins === p.save.coins,
@@ -100,6 +101,7 @@ test('Дозорное седло: донесение, две волны чер�
     gateClosed: true, quiet: 0, wolves: ['wolf', 'wolf'], waitForRing: true, stayedGrounded: true,
     hook: 312, eagles: ['eagle', 'eagle'], done: 1, reward: 20, noRepeat: true, persisted: true,
   });
+  await expectArchiveIsolation(page);
 });
 
 test('Дозорное седло: живой тач запускает и бросает волны, возврат безопасен', async ({ browser, baseURL }) => {
@@ -108,7 +110,7 @@ test('Дозорное седло: живой тач запускает и бр�
   try {
     const page = await context.newPage();
     await auditTouches(page);
-    await page.goto(new URL('/?room=p_watch_saddle&tx=12&ty=14&ab=dash,pogo,wall,swim,light,double,hook&hd=1', baseURL).href);
+    await page.goto(new URL('/?world=archive169&room=p_watch_saddle&tx=12&ty=14&ab=dash,pogo,wall,swim,light,double,hook&hd=1', baseURL).href);
     const state = () => page.evaluate(() => {
       const p = (window as unknown as FannWindow).__dev.play()!;
       return { room: p.def.id, foes: p.ents.filter((e) => e.enemy && !e.dead).length, coin: p.save.coins, done: !!p.save.flags.p_watch_saddle_done, text: p.toast?.text };

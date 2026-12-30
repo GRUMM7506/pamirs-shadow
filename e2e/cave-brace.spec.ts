@@ -1,3 +1,4 @@
+import { beginArchiveSlot, expectArchiveIsolation } from './fixtures/archive-slot';
 import { expect, test } from '@playwright/test';
 import type { DevApi } from '../src/dev';
 import type { Loop } from '../src/engine/loop';
@@ -6,7 +7,7 @@ import { CAVE_BRACE } from '../src/world/cave-brace';
 interface W { __dev: DevApi; __loop: Loop; __game: { render(a: number): void } }
 
 test('Капель: ворот можно отпустить, а после защёлки настил несёт и камни больше не падают', async ({ page }, info) => {
-  await page.goto('/?room=k_drip&tx=8&ty=14&ab=dash,pogo,wall,swim,light&hd=1');
+  await beginArchiveSlot(page, '/?world=archive169&room=k_drip&tx=8&ty=14&ab=dash,pogo,wall,swim,light&hd=1');
   await page.waitForFunction(() => (window as unknown as W).__dev?.play()?.player.onGround);
   const shot = () => (window as unknown as W).__game.render(1);
   if (process.env.CAVE_BRACE_SHOTS) {
@@ -59,10 +60,11 @@ test('Капель: ворот можно отпустить, а после за
     go('left+jump', () => p.player.cx <= 294, 'запрыгнуть справа');
     go('left', () => p.player.cx <= 236, 'пройти стык обратно');
     const feetBack = p.player.bottom;
-    const stored = JSON.parse(localStorage.getItem('pamir_shadow_slot_0') ?? '{}');
+    const stored = JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0') ?? '{}');
     return { feet, feetBack, deck, sameHp: oldHp === newHp, saved: stored.flags?.[flag] };
   }, CAVE_BRACE);
   expect(crossing).toEqual({ feet: 192, feetBack: 192, deck: 192, sameHp: true, saved: 1 });
+  await expectArchiveIsolation(page);
 });
 
 test('старый слот у озера: обратный ворот работает с экрана телефона', async ({ browser }) => {
@@ -70,13 +72,13 @@ test('старый слот у озера: обратный ворот рабо�
   try {
     const page = await context.newPage();
     await page.addInitScript(() => {
-      localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+      localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
         version: 3, room: 'k_pool', coins: 71, abilities: ['dash', 'wall', 'pogo', 'swim', 'light'],
         visited: ['k_drip', 'k_pool'], flags: { 'boss:bronze': 1 },
       }));
-      localStorage.setItem('pamir_shadow_last', '0');
+      localStorage.setItem('archive169:pamir_shadow_last', '0');
     });
-    await page.goto('/');
+    await page.goto('/?world=archive169');
     await page.waitForFunction(() => (window as unknown as W).__dev);
     const original = await page.evaluate(() => {
       const w = window as unknown as W;

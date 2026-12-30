@@ -1,3 +1,4 @@
+import './helpers/archive169';
 import { describe, expect, it } from 'vitest';
 import { wrapText } from '../src/gfx/font';
 import { newSave } from '../src/game/save';

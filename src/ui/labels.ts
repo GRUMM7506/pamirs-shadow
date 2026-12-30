@@ -91,8 +91,8 @@ export function promptLabel(p: Play, cx: number, y: number, text: string, key: s
   p.label((c) => {
     hudLayout(p);
     // подписи рисуются в кадре HUD (без вырезов экрана)
-    cx -= FRAME.il;
-    y -= FRAME.it;
+    cx = cx * p.cam.zoom - FRAME.il;
+    y = y * p.cam.zoom - FRAME.it;
     const kw = key ? Math.max(9, textWidth(key) + 4) + 3 : 0;
     const w = textWidth(text) + kw + 8;
     const h = 13;
@@ -116,8 +116,8 @@ export function markLabel(p: Play, cx: number, y: number, glyph: string, color: 
   p.label((c) => {
     hudLayout(p);
     // подписи рисуются в кадре HUD (без вырезов экрана)
-    cx -= FRAME.il;
-    y -= FRAME.it;
+    cx = cx * p.cam.zoom - FRAME.il;
+    y = y * p.cam.zoom - FRAME.it;
     const w = Math.max(11, textWidth(glyph) + 6);
     const h = 12;
     const pos = place(cx - w / 2, y - 1, w, h + 3);
@@ -141,8 +141,8 @@ export function signLabel(p: Play, cx: number, bottom: number, lines: readonly s
   p.label((c) => {
     hudLayout(p);
     // подписи рисуются в кадре HUD (без вырезов экрана)
-    cx -= FRAME.il;
-    bottom -= FRAME.it;
+    cx = cx * p.cam.zoom - FRAME.il;
+    bottom = bottom * p.cam.zoom - FRAME.it;
     const h = lines.length * 11 + 6;
     const pos = place(cx - w / 2, bottom - h, w, h + 3);
     const moved = pos.moved;

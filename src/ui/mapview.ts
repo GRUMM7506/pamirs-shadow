@@ -1,10 +1,15 @@
+import { routeGuidanceEnabled } from '../game/route-guidance';
+import { expedition } from '../world/expedition-mode';
+import { cityRoute } from '../game/city-route';
 /**
  * Экран карты: «светящаяся» карта мира на тёмной кальке. Комнаты в цвете своей зоны с мягким свечением,
  * подписи зон, значки (чайхана, страж, лавка, фреска, святилище, тайник, монеты), пульсирующий герой.
  * Выбор — приблизить/отдалить, стрелки — плавно двигать приближенную карту. Легенда — внизу.
  */
+import { mapAnchor } from '../world/room';
 import { UI_H as VIEW_H, UI_W as VIEW_W } from '../config';
 import { fillFrame } from './viewframe';
+import { phoneUI } from './phone-menu';
 import { drawText, textWidth } from '../gfx/font';
 import { makeCanvas } from '../gfx/canvas';
 import { drawGlow } from '../gfx/light';
@@ -12,8 +17,8 @@ import type { Play } from '../game/play';
 import { ZONE_ORDER, ZONES, type ZoneId } from '../world/zones';
 import type { Modal } from './modal';
 import { UI } from './frame';
-import { drawRooms, known, MAP_DOOR, MAP_NEW, MAP_SECRET, roomInfos, worldBounds } from './worldmap';
-import { completion, secretsFound } from '../game/completion';
+import { drawRooms, droppedCoinsMapCell, known, MAP_DOOR, MAP_NEW, MAP_SECRET, roomInfos, worldBounds } from './worldmap';
+import { completion, roomsSeen, secretsFound } from '../game/completion';
 import { t } from './i18n';
 import { SONG, songCount } from '../game/lore';
 import { sound } from '../audio/sound';
@@ -136,12 +141,13 @@ export function drawGoal(
   /** Занятый угол (тач-крестовина): цель под ним считается «за краем», стрелка его обходит. */
   avoid?: MapRect,
 ): void {
-  const g = whereNext(p.save);
+  if(routeGuidanceEnabled(!!p.rush))return;
+  const g = whereNext(p.save, p.def.id);
   if (!g.room) return;
   const d = roomInfos().get(g.room)?.def;
   if (!d) return;
-  const gx = v.ox + (d.x + d.w / 2) * v.cw;
-  const gy = v.oy + (d.y + d.h / 2) * v.ch;
+  const gx = v.ox + (d.x + mapAnchor(d)[0]) * v.cw;
+  const gy = v.oy + (d.y + mapAnchor(d)[1]) * v.ch;
   const pulse = 0.5 + 0.5 * Math.sin(time * 0.12);
   const m = 12;
   const cx = r.x + r.w / 2;
@@ -245,6 +251,10 @@ export function drawWorldMap(ctx: CanvasRenderingContext2D, p: Play, r: MapRect,
     const z = ZONES[d.zone];
     ctx.globalAlpha = 0.09;
     ctx.fillStyle = z.accent;
+    if (d.footprint) {
+      d.footprint.forEach((row,j)=>[...row].forEach((v,i)=>{if(v==='1')ctx.fillRect(ox+(d.x+i)*cw,oy+(d.y+j)*ch,cw,ch);}));
+      continue;
+    }
     ctx.fillRect(ox + d.x * cw - 2, oy + d.y * ch - 2, d.w * cw + 4, d.h * ch + 4);
   }
   ctx.globalAlpha = 1;
@@ -259,9 +269,9 @@ export function drawWorldMap(ctx: CanvasRenderingContext2D, p: Play, r: MapRect,
     const x = ox + d.x * cw;
     const y = oy + d.y * ch;
     const w = d.w * cw;
-    const h = d.h * ch;
-    const cx = x + w / 2;
-    const cy = y + h / 2;
+    const [ax,ay]=mapAnchor(d);
+    const cx = x + ax*cw;
+    const cy = y + ay*ch;
     let main: IconName | null = null;
     let dim = false;
     if (d.boss) {
@@ -283,7 +293,7 @@ export function drawWorldMap(ctx: CanvasRenderingContext2D, p: Play, r: MapRect,
     const corner: IconName[] = [];
     if (info.merchant) corner.push('shop');
     if (info.fresco.some((f) => !p.save.frescoes.includes(f))) corner.push('fresco');
-    if (p.save.flags['map:secrets'] && info.secrets.some((k) => !p.save.collected.includes(k))) corner.push('secret');
+    if (p.save.flags['map:secrets'] && info.hintedSecrets.some((k) => !p.save.collected.includes(k))) corner.push('secret');
     corner.forEach((ic, i) => {
       if (big) drawIcon(ctx, ic, x + w - 7 - i * 11, y + 7);
       else {
@@ -295,19 +305,16 @@ export function drawWorldMap(ctx: CanvasRenderingContext2D, p: Play, r: MapRect,
     });
   }
   // монеты-тень
-  const dr = p.save.dropped;
-  if (dr) {
-    const ri = all.get(dr.room);
-    if (ri) {
-      const cx = ox + (ri.def.x + 0.5) * cw;
-      const cy = oy + (ri.def.y + 0.72) * ch;
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.5;
-      drawGlow(ctx, '#c8a0ff', cx, cy, 8);
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
-      drawIcon(ctx, 'coins', cx, cy);
-    }
+  const drop = droppedCoinsMapCell(p, 0.72);
+  if (drop) {
+    const cx = ox + drop[0] * cw;
+    const cy = oy + drop[1] * ch;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.5;
+    drawGlow(ctx, '#c8a0ff', cx, cy, 8);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    drawIcon(ctx, 'coins', cx, cy);
   }
   // герой: кольцо расходится, точка в центре
   const [hx, hy] = heroCell(p);
@@ -400,6 +407,8 @@ function zoneLabels(ctx: CanvasRenderingContext2D, p: Play, r: MapRect, ox: numb
 const AREA: MapRect = { x: 16, y: 24, w: VIEW_W - 32, h: 178 };
 /** Тач-крестовина карты: центр в 26 px от правого нижнего угла, кнопки ±19, радиус 8. */
 const PAD_C = 26;
+const PHONE_PAD_C = 37;
+const phonePadBox: MapRect = {x: AREA.x+AREA.w-74,y: AREA.y+AREA.h-74,w:74,h:74};
 const PAD_BOX: MapRect = { x: AREA.x + AREA.w - PAD_C - 28, y: AREA.y + AREA.h - PAD_C - 28, w: PAD_C + 28, h: PAD_C + 28 };
 
 export class MapView implements Modal {
@@ -475,10 +484,29 @@ export class MapView implements Modal {
     ctx.globalAlpha = 1;
     ctx.restore();
     const v = drawWorldMap(ctx, p, AREA, this.cw, this.ch, this.cam, this.t);
-    drawGoal(ctx, p, AREA, v, this.t, p.input.device === 'touch' ? PAD_BOX : undefined);
+    drawGoal(ctx, p, AREA, v, this.t, p.input.device === 'touch' ? (phoneUI()?phonePadBox:PAD_BOX) : undefined);
     ctx.globalAlpha = 0.55;
     ctx.drawImage(compass(), AREA.x + AREA.w - 26, AREA.y + 4);
     ctx.globalAlpha = 1;
+    // A pencilled sole on the binding, away from room cells and touch controls.
+    if (p.def.id === 'k_sharif_shop' && p.save.flags.fj_sharif_map) {
+      ctx.save();
+      ctx.translate(10, 116);
+      ctx.strokeStyle = '#e3c18b';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-2, 9);
+      ctx.quadraticCurveTo(-1, 4, -3, -3);
+      ctx.bezierCurveTo(-5, -14, 4, -15, 4, -6);
+      ctx.bezierCurveTo(4, -1, 2, 3, 3, 9);
+      ctx.quadraticCurveTo(0, 13, -2, 9);
+      ctx.moveTo(-2, 6);
+      ctx.lineTo(3, 6);
+      ctx.moveTo(-2, -3);
+      ctx.lineTo(3, -5);
+      ctx.stroke();
+      ctx.restore();
+    }
     // строка состояния
     const z = ZONES[p.def.zone];
     const iy = AREA.y + AREA.h + 3;
@@ -488,14 +516,15 @@ export class MapView implements Modal {
     ctx.fillRect(18, iy + 3, 4, 4);
     drawText(ctx, z.name + (p.def.name ? ' · ' + p.def.name : ''), 26, iy, { color: z.accent });
     const [sn, st] = secretsFound(p.save);
-    drawText(ctx, `Песня ${songCount(p.save)}/${SONG.length} · Тайники ${sn}/${st} · ${t('Пройдено')}: ${completion(p.save)}%`, VIEW_W - 18, iy, { align: 'right', color: UI.dim });
+    const summary = expedition ? `Комнаты ${roomsSeen(p.save).join('/')} · Тайники ${sn}/${st}` : `Песня ${songCount(p.save)}/${SONG.length} · Тайники ${sn}/${st} · ${t('Пройдено')}: ${completion(p.save)}%`;
+    drawText(ctx, summary, VIEW_W - 18, iy, { align: 'right', color: UI.dim });
     // легенда
     const hy = this.legend(ctx, p, iy + 14);
     // зоны, отмеченные картографом
     const mapped = ZONE_ORDER.filter((zz) => p.save.flags['map:' + zz]).length;
-    if (mapped === 0 && this.t < 400) {
-      ctx.globalAlpha = Math.min(1, (400 - this.t) / 40);
-      drawText(ctx, 'Картограф Зухра у озера дорисует остальное.', VIEW_W / 2, AREA.y + AREA.h - 14, { align: 'center', color: '#b0a0d0', outline: K.ink });
+    if (expedition || (mapped === 0 && this.t < 400)) {
+      ctx.globalAlpha = expedition ? 1 : Math.min(1, (400 - this.t) / 40);
+      drawText(ctx, expedition ? (routeGuidanceEnabled(!!p.rush)?t('Карта отмеченных комнат'):cityRoute(p.save).text) : 'Картограф Зухра у озера дорисует остальное.', VIEW_W / 2, AREA.y + AREA.h - 14, { align: 'center', color: '#b0a0d0', outline: K.ink });
       ctx.globalAlpha = 1;
     }
     if (p.input.device === 'touch') this.touchPad(ctx);
@@ -522,11 +551,19 @@ export class MapView implements Modal {
       [MAP_DOOR, 'проход'],
       [MAP_NEW, 'не разведано'],
     ];
+    if (expedition) {
+      const infos = [...roomInfos().values()];
+      const absent = new Set<string>(['boss']);
+      if (!infos.some((i) => i.merchant)) absent.add('shop');
+      if (!infos.some((i) => i.fresco.length)) absent.add('fresco');
+      for (let i = items.length - 1; i >= 0; i--) if (absent.has(items[i]![0])) items.splice(i, 1);
+    }
     if (p.save.flags['map:secrets']) items.splice(5, 0, ['secret', 'тайник']);
     // о тайных ходах легенда молчит, пока не найден первый
     if (Object.keys(p.save.flags).some((k) => k.startsWith('pass:'))) items.push([MAP_SECRET, 'тайный ход']);
     // в одну строку или в две — сколько влезет
-    const iw = (l: string): number => 13 + textWidth(l) + 8;
+    const sc=phoneUI()?1.3:1, lineH=phoneUI()?15:12;
+    const iw = (l: string): number => 13 + textWidth(l,sc) + 8;
     const rows: (typeof items)[] = [[]];
     let acc = 0;
     for (const it of items) {
@@ -541,41 +578,42 @@ export class MapView implements Modal {
       let w = 0;
       for (const [, l] of row) w += iw(l);
       let x = Math.round((VIEW_W - w + 8) / 2);
-      const yy = y + r * 12;
+      const yy = y + r * lineH;
       for (const [ic, l] of row) {
         if (ic.startsWith('#')) {
           ctx.fillStyle = ic;
           ctx.fillRect(x + 1, yy + 4, 8, 3);
         } else drawIcon(ctx, ic as IconName, x + 5, yy + 5);
-        drawText(ctx, l, x + 13, yy, { color: UI.dim, shadow: null });
+        drawText(ctx, l, x + 13, yy, { scale:sc, color: UI.dim, shadow: null });
         x += iw(l);
       }
     });
-    return y + rows.length * 12 + 1;
+    return y + rows.length * lineH + 1;
   }
   /** Тач: крестовина двигает приближенную карту, кнопка в центре — масштаб. */
   private touchPad(ctx: CanvasRenderingContext2D): void {
-    const cx = AREA.x + AREA.w - PAD_C;
-    const cy = AREA.y + AREA.h - PAD_C;
+    const phone=phoneUI(), c=phone?PHONE_PAD_C:PAD_C, radius=phone?12:8, gap=phone?25:19;
+    const cx = AREA.x + AREA.w - c;
+    const cy = AREA.y + AREA.h - c;
     const btn = (x: number, y: number, label: string, sel: boolean, on: boolean): void => {
       ctx.globalAlpha = on ? 0.85 : 0.35;
       ctx.fillStyle = 'rgba(13,7,22,0.85)';
       ctx.beginPath();
-      ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = sel ? K.sel : '#8a7aa8';
       ctx.lineWidth = 1;
       ctx.stroke();
-      drawText(ctx, label, x, y - 5, { align: 'center', color: sel ? K.sel : '#c8bfd8', shadow: null });
+      drawText(ctx, label, x, y - (phone?7:5), { scale:phone?1.4:1, align: 'center', color: sel ? K.sel : '#c8bfd8', shadow: null });
       ctx.globalAlpha = 1;
-      addTap({ x0: x - 9, x1: x + 9, y0: y - 9, y1: y + 9, ax: x, ay: y, sel, noConfirm: !sel });
+      addTap({ x0: x - radius-1, x1: x + radius+1, y0: y - radius-1, y1: y + radius+1, ax: x, ay: y, sel, noConfirm: !sel });
     };
     const z = this.zoomed;
     btn(cx, cy, z ? '-' : '+', true, true);
-    btn(cx, cy - 19, '↑', false, z);
-    btn(cx, cy + 19, '↓', false, z);
-    btn(cx - 19, cy, '←', false, z);
-    btn(cx + 19, cy, '→', false, z);
+    btn(cx, cy - gap, '↑', false, z);
+    btn(cx, cy + gap, '↓', false, z);
+    btn(cx - gap, cy, '←', false, z);
+    btn(cx + gap, cy, '→', false, z);
   }
 }
 

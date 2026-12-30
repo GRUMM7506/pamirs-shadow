@@ -1,5 +1,12 @@
+import {MADINA_LETTER_WORDS} from '../../story/expedition-pamir-road';
+import {MADINA_LETTER,isAuthoredPamirRoad,madinaLetterResolved,pamirRoadCacheEntered} from '../../world/pamir-road-letter';
+import { isAuthoredMine,mineCacheEntered,MINE_CACHE } from '../../world/mine-hatch';
+import { MINE_HATCH_COPY } from '../../story/expedition-old-mine';
 /** Предметы поручений: письма из сумки Рафика, поплавок рыбака и каменные туры под флажки Мадины. */
 import { TILE } from '../../config';
+import { local } from '../../story/lost-address';
+import { courtLetterToast, ZUHRA_LETTER } from '../../story/expedition-court';
+import { atlas, expedition } from '../../world/expedition-mode';
 import { sound } from '../../audio/sound';
 import { Pix } from '../../gfx/pixels';
 import { PK } from '../../gfx/particles';
@@ -101,6 +108,7 @@ export class QuestItem extends Entity {
     tx: number,
     ty: number,
     readonly id: string,
+    private readonly concealed = false,
   ) {
     super();
     this.kind = id.startsWith('let_') ? 'letter' : 'float';
@@ -110,7 +118,7 @@ export class QuestItem extends Entity {
     this.y = ty * TILE + 3;
   }
   override update(p: Play): void {
-    if (this.t % 26 === 0)
+    if (!this.concealed && this.t % 26 === 0)
       p.parts.spawn(
         this.cx + p.vrng.range(-6, 6),
         this.cy + p.vrng.range(-5, 5),
@@ -124,8 +132,16 @@ export class QuestItem extends Entity {
         0.98,
       );
   }
+  private isMineLetter(p:Play):boolean {
+    return expedition&&!atlas&&!p.rush&&this.id===MINE_CACHE.letter.id&&isAuthoredMine(p.def);
+  }
+  private isMadinaLetter(p:Play):boolean {
+    return expedition&&!atlas&&!p.rush&&this.id===MADINA_LETTER&&isAuthoredPamirRoad(p.def);
+  }
   override onTouch(p: Play): void {
-    if (this.dead) return;
+    const mine=this.isMineLetter(p),road=this.isMadinaLetter(p);
+    if(this.dead||(mine&&!mineCacheEntered(p.player))||
+      (road&&(!pamirRoadCacheEntered(p.player)||madinaLetterResolved(p.save.flags))))return;
     this.dead = true;
     p.save.flags['qi:' + this.id] = 1;
     sound.sfx('chest');
@@ -142,7 +158,19 @@ export class QuestItem extends Entity {
       1,
       PK.GLOW,
     );
-    if (this.kind === 'letter') {
+    if(road)p.toastMsg(MADINA_LETTER_WORDS[p.game.settings.lang].found,'#fff4d8');
+    else if(mine)p.toastMsg(MINE_HATCH_COPY[p.game.settings.lang].letter,'#fff4d8');
+    else if (expedition && !atlas && p.def.id === 'v_pass' && this.id === 'let_baliqchi') {
+      p.toastMsg(local('Письмо для рыбака Ҳамида.', 'Мактуб барои моҳигир Ҳамид.', 'A letter for Hamid the fisherman.'), '#fff4d8');
+    } else if (expedition && !atlas && p.def.id === 'l_village' && this.id === 'let_sogdian') {
+      p.toastMsg(local('Старое письмо для Нанай-вандака.','Мактуби кӯҳна барои Нанай-вандак.','An old letter for Nanai-Vandak.'),'#fff4d8');
+    } else if (expedition && !atlas && p.def.id === 'r_court' && this.id === ZUHRA_LETTER) {
+      p.toastMsg(courtLetterToast(), '#fff4d8');
+    } else if (expedition&&!atlas&&!p.rush&&this.id==='let_kampir') {
+      p.toastMsg(local('Открытка из Варзоба для Бибигул.','Открытка аз Варзоб барои Бибигул.','A postcard from Varzob for Bibigul.'),'#fff4d8');
+    } else if (expedition&&!atlas&&!p.rush&&this.id==='let_astronom') {
+      p.toastMsg(local('Письмо из академии для Фархода.','Мактуб аз академия барои Фарҳод.','A letter from the academy for Farhod.'),'#fff4d8');
+    } else if (this.kind === 'letter') {
       const l = LETTERS.find((x) => 'let_' + x.to === this.id);
       p.toastMsg(
         `Письмо (${lettersFound(p.save)} из ${LETTERS.length}): ${l?.who ?? '?'} — ${l?.from ?? ''}. Отнеси адресату.`,
@@ -151,7 +179,9 @@ export class QuestItem extends Entity {
     } else p.toastMsg('Счастливый поплавок! Красный, с зазубриной. Отнеси рыбаку Ҳамиду.', '#ff9a7a');
     p.autosave();
   }
-  override render(ctx: CanvasRenderingContext2D, _p: Play, x: number, y: number): void {
+  override render(ctx: CanvasRenderingContext2D, p: Play, x: number, y: number): void {
+    if((this.isMineLetter(p)&&!mineCacheEntered(p.player))||
+      (this.isMadinaLetter(p)&&!pamirRoadCacheEntered(p.player)))return;
     const bob = Math.round(Math.sin(this.t * 0.07) * 2);
     const s = sprite(this.kind);
     ctx.drawImage(
@@ -161,6 +191,7 @@ export class QuestItem extends Entity {
     );
   }
   override lights(p: Play): void {
+    if (this.concealed) return;
     p.lightLayer.add(this.cx, this.cy, 34, this.kind === 'letter' ? '#fff4d8' : '#ff7a5a', 0.45, 0.2);
   }
 }
@@ -173,6 +204,7 @@ export class FlagSpot extends Entity {
     tx: number,
     ty: number,
     readonly id: string,
+    readonly silentWithoutQuest=false,
   ) {
     super();
     this.w = 16;
@@ -190,7 +222,7 @@ export class FlagSpot extends Entity {
   override onTouch(p: Play): void {
     if (this.planted(p)) return;
     if (p.save.flags['q:flags'] !== 1) {
-      if (!this.told) p.toastMsg('Каменный тур. Кто-то отметил высоту — а флажка нет.', '#bff8ff');
+      if (!this.told&&!this.silentWithoutQuest)p.toastMsg('Каменный тур. Кто-то отметил высоту — а флажка нет.','#bff8ff');
       this.told = true;
       return;
     }
@@ -200,9 +232,15 @@ export class FlagSpot extends Entity {
     p.ring(this.cx, this.cy, 34, '#ff9ab8', 24);
     p.parts.burst(this.cx, this.y, 16, '#ff9ab8', 2, p.rng, 40, 0, 1, PK.GLOW);
     p.toastMsg(
-      n >= FLAG_SPOTS.length
-        ? 'Третий флажок! Мадина видит все три в бинокль.'
-        : `Флажок поставлен: ${n} из ${FLAG_SPOTS.length}`,
+      this.silentWithoutQuest
+        ? n>=FLAG_SPOTS.length
+          ? local('Третий флажок! Мадина видит все три в бинокль.',
+            'Парчами сеюм! Мадина ҳар серо бо дурбин мебинад.','Third flag! Madina can see all three through the binoculars.')
+          : local(`Флажок поставлен: ${n} из ${FLAG_SPOTS.length}`,
+            `Парчам гузошта шуд: ${n} аз ${FLAG_SPOTS.length}`,`Flag planted: ${n} of ${FLAG_SPOTS.length}`)
+        : n >= FLAG_SPOTS.length
+          ? 'Третий флажок! Мадина видит все три в бинокль.'
+          : `Флажок поставлен: ${n} из ${FLAG_SPOTS.length}`,
       '#ff9ab8',
     );
     p.autosave();

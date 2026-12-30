@@ -15,7 +15,7 @@ interface GameWindow {
 }
 
 test('память вывески появляется на выходе после победы над Змеем', async ({ page }) => {
-  await page.goto('/?room=c_boss&hd=1');
+  await page.goto('/?world=archive169&room=c_boss&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: dev, __game: game, __loop: loop } = window as unknown as GameWindow;
@@ -37,13 +37,13 @@ test('память вывески появляется на выходе пос�
 });
 
 test('с восточного выхода тоже видна Манижа; табло на Телебашне требует настоящего рывка', async ({ page }, info) => {
-  await page.goto('/?room=c_boss&hd=1');
+  await page.goto('/?world=archive169&room=c_boss&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   await runCityName(page, info);
 });
 
 test('даже поздний обычный прыжок не достаёт до станка', async ({ page }) => {
-  await page.goto('/?room=c_antenna&tx=16&ty=5&ab=dash&hd=1');
+  await page.goto('/?world=archive169&room=c_antenna&tx=16&ty=5&ab=dash&hd=1');
   await page.waitForFunction(() => !!(window as unknown as FannWindow).__dev);
   const landings = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as FannWindow & { __loop: Loop };
@@ -67,7 +67,7 @@ test('тач: перепрыгнуть к станку и снять оттис�
   try {
     const page = await context.newPage();
     await auditTouches(page);
-    await page.goto(new URL('/?room=c_antenna&tx=15&ty=5&ab=dash&hd=1', baseURL).href);
+    await page.goto(new URL('/?world=archive169&room=c_antenna&tx=15&ty=5&ab=dash&hd=1', baseURL).href);
     await page.waitForFunction(() => (window as unknown as FannWindow).__dev?.play()?.player.onGround);
     // Save fixture: the first guardian was beaten on another visit.
     await page.evaluate(() => {
@@ -126,15 +126,15 @@ test('тач: перепрыгнуть к станку и снять оттис�
 
 test('старый слот: Насиба вспоминает Манижу без оттиска; оттиск переживает загрузку', async ({ page }) => {
   await page.addInitScript(() => {
-    if (localStorage.getItem('pamir_shadow_slot_0')) return;
-    localStorage.setItem('pamir_shadow_slot_0', JSON.stringify({
+    if (localStorage.getItem('archive169:pamir_shadow_slot_0')) return;
+    localStorage.setItem('archive169:pamir_shadow_slot_0', JSON.stringify({
       version: 3, room: 'v_foot', abilities: ['dash'], bosses: ['serpent'], coins: 51,
       visited: ['c_boss', 'v_foot'], flags: { 'boss:serpent': 1, c_dispatch_done: 1 },
     }));
-    localStorage.setItem('pamir_shadow_last', '0');
+    localStorage.setItem('archive169:pamir_shadow_last', '0');
   });
   const boot = async () => {
-    await page.goto('/?hd=1');
+    await page.goto('/?world=archive169&hd=1');
     await page.waitForFunction(() => !!(window as unknown as FannWindow).__dev);
     await page.evaluate(() => {
       const w = window as unknown as FannWindow & { __loop: Loop };
@@ -153,7 +153,7 @@ test('старый слот: Насиба вспоминает Манижу бе
     const brief = p.save.flags.v_road_brief;
     d.tp('c_antenna', 5, 5); // fixture at the workshop; physical crossing covered by the other cases
     d.drive([['', 8], ['up', 1], ['', 12]]);
-    const stored = JSON.parse(localStorage.getItem('pamir_shadow_slot_0')!);
+    const stored = JSON.parse(localStorage.getItem('archive169:pamir_shadow_slot_0')!);
     return { line, brief, printed: stored.flags.c_manizha_printed, oldFlag: stored.flags.c_dispatch_done, coins: stored.coins };
   });
   expect(before).toEqual({ line: expect.stringContaining('На площади проступило имя: Манижа'), brief: 1, printed: 1, oldFlag: 1, coins: 51 });
