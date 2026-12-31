@@ -14,7 +14,8 @@ export const spring: RoomDef[] = [
       // Join the stone ribs; the former 16px slit looked like a route
       // but could not admit the 20px hero. Keep the step at x48 clear above.
       [44,7,48,8], [39,4,47,5], [44,6,47,6],
-      [76,1,82,19], [83,20,89,22],
+      // One solid mass above the east exit; a hollow here showed an unreachable ledge.
+      [76,1,88,19], [83,20,89,22],
     ],
     steps: [
       [39,45,25], [40,45,22], [43,46,19], [48,52,16],

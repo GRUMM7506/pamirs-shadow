@@ -247,7 +247,7 @@ test('Обрыв: спуск с Водопада до Стоянки и обра
   expect((await tick(9)).room).toBe('v_cliff');
   await move(37.5);
   await tick(6);
-  for (const floor of [51, 57, 63]) {
+  for (const floor of [48, 51, 57, 63]) {
     await keys(['ArrowDown', 'Space'], 16);
     expect((await tick(14)).y).toBe(floor);
   }
