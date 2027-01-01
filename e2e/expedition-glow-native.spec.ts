@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type Page} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import type {Loop} from '../src/engine/loop';
@@ -9,6 +10,7 @@ import {answered,arena,dark,darkEastDeck,darkRoofMouth,darkRoofSteps,downGlowSha
   returnGlow,roots,takeSidePocket,upGlowShaft,wing,wingEastApproach} from './fixtures/glow-native';
 import {straightUp} from './fixtures/measure-native';
 import {D,J,L,R,U,auditTouches,type WellNative} from './fixtures/well-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 

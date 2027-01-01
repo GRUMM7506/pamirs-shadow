@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {FannTouch,type FannWindow} from './fann-input';
@@ -7,6 +8,7 @@ import {D,J,L,R,U,acceptedTouch,auditTouches} from './fixtures/well-native';
 import {stepDown} from './fixtures/measure-native';
 import {hopToward} from './fixtures/road-native';
 import {LOW,MARK,SHELTER,VANE,VANE_GATE,bootVane,ribsToVane,vaneProof,vaneToWeight,vaneToRoof,vaneToRibs,seekVanePhase,vaneHeld} from './fixtures/vane-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(330_000);

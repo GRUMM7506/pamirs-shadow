@@ -30,5 +30,5 @@ test('only the remaining false western cell retires; both service-loop modules a
     expect(isAuthoredReedSea({...room,footprint:['00100','11111','01001','00111']})).toBe(false);
     const record={...room};delete record.footprint;variants.push(record);
   }
-  expect(createHash('sha256').update(JSON.stringify(variants)).digest('hex')).toBe('8270cbdf144daf5570546b8c78a1f5eb747c98444da2435458c8203d809251c6');
+  expect(createHash('sha256').update(JSON.stringify(variants)).digest('hex')).toBe('fea845870dda860a152b3626586785cfd1225c2b7f05c2da70c36c712ff2dde7');
 });

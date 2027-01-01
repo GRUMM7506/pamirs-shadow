@@ -22,8 +22,9 @@ const room=build(GLOW_ROOM,'Светлячковый грот',-8,14,[...g.mask]
     [1,11,7,16],[19,11,97,16],[111,1,131,4],[138,1,149,10],[105,11,149,13],
     [1,17,4,49],[25,17,28,49],[5,17,8,21],[17,17,24,19],
     [5,24,17,32],[23,25,24,32],[20,36,24,49],[5,36,10,49],
-    // The Glass roof remains stone; the eastern annex is carried above
-    // the original isolated maintenance pocket.
+    // The Glass roof remains stone. The old maintenance pocket had no way
+    // in, yet read as a tunnel, so the eastern annex now rests on solid rock.
+    [119,14,148,16],
     [90,17,97,49],[98,17,106,49],[107,17,108,20],
     [117,14,118,49],[107,26,116,49],
   ],

@@ -1,3 +1,4 @@
+import './helpers/quiet-passages';
 import {T} from '../src/engine/tilemap';
 import {sillPairLinked} from '../src/story/expedition-sill-pairs';
 import {SILL_ROOM} from '../src/world/sill-route';

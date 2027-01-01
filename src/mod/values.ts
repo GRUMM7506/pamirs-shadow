@@ -318,6 +318,7 @@ export function valueEntries(): ValueEntry[] {
     num(`rules.${r.id}.enemyHp`, 'rules', sub, 'Здоровье обычных врагов, ×', o, 'enemyHp', 0.2, 5, 0.05);
     bool(`rules.${r.id}.heavy`, 'rules', sub, 'Тяжёлые удары снимают два сердца', o, 'heavy');
     bool(`rules.${r.id}.fierce`, 'rules', sub, 'Первые три стража злее', o, 'fierce');
+    bool(`rules.${r.id}.bossBar`, 'rules', sub, 'Видно здоровье стража', o, 'bossBar');
     bool(`rules.${r.id}.keepCoins`, 'rules', sub, 'Монеты при гибели остаются', o, 'keepCoins');
     bool(`rules.${r.id}.permadeath`, 'rules', sub, 'Одна жизнь', o, 'permadeath');
     color(`rules.${r.id}.color`, 'rules', sub, 'Цвет в меню', o, 'color');

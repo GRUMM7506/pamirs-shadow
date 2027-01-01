@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {FannTouch,type FannWindow} from './fann-input';
@@ -7,6 +8,7 @@ import {straightUp} from './fixtures/measure-native';
 import {hopToward} from './fixtures/road-native';
 import {POST,REED,SPLIT,SURVEY,POSTED,DOUBLE_GATE,REED_MASK,reedBoot,readReeds,reedInventory,auditReedWrites,
   fromOldBasketToWest,toReedFromDryPost,reachReedBank,roofOfReeds,liftToOldPost,aimBundle,openRealReedDrawing,reedTravel,reboundToLightReeds} from './fixtures/reed-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(330_000);

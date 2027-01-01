@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {ASHT_WATER as water} from '../src/world/asht-water';
@@ -9,6 +10,7 @@ import {
   CANOPY,CLOTH_SALT_LADDER,ENTERED_FOLD,FANN_KIT,FOLD,HISTORY,PATHS,ROCK,SALT,WATER,WEST,WOOL,bodySnapshot,doorAt,rawDoor,
   woolAt,woolBoot,woolRead,wovenState,waitYarnCycle,
 } from './fixtures/wool-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(200_000);

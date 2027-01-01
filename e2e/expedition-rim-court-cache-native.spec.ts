@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {installPureObservers} from './fixtures/preview-source-observers';
 import {expect,test,type TestInfo} from '@playwright/test';
 import type {Game} from '../src/game/game';
@@ -10,6 +11,7 @@ import {oldApron,courtRoof,courtEnterRoof} from './fixtures/rim-court-road-nativ
 import {ROAD,WATCH,CACHE,GATE,RECEIPT,PASS,PATCH,oldCourtFlags,cacheBoot,cacheRead,cacheControl,cacheHook,cacheCross,cacheGallery,cacheLeave,cacheTouch,cacheWait,L,U,C,V,windFine,drop} from './fixtures/rim-court-cache-native';
 import {GLYPH_CHARS,GLYPH_H,glyphDef,textWidth} from '../src/gfx/font';
 import {ZONES} from '../src/world/zones';
+quietPassages();
 type W=Window&{__game:Game};
 test.use({serviceWorkers:'block'});test.setTimeout(540_000);
 const shot=(j:TrackNative,info:TestInfo,n:string)=>captureTrack(j,info,'230-'+n);

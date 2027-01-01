@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type Page,type BrowserContext,type TestInfo} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
@@ -8,6 +9,7 @@ import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {safeTrack,captureTrack,watchNetWrites,netRaw,netWrites,type TrackNative,type Stroke} from './fixtures/pamir-track-native';
 import {snowSlot} from './fixtures/pamir-track-ten-native';
 import {CUT,ROAD,RECEIPT,oldEchoVisits,echoBoot,echoControl,continuousTrackKeys,L,R,D,J,U,C,V} from './fixtures/rim-echo-road-native';
+quietPassages();
 const END='rim_echo_end',PAY='design:rim_echo_payoff',PAT='find:rim_echo_end:pattern',A='KeyX';
 type W=Window&{__game:Game};test.use({serviceWorkers:'block'});test.setTimeout(1200000);
 const shot=(j:TrackNative,i:TestInfo,n:string)=>captureTrack(j,i,'238-'+n);

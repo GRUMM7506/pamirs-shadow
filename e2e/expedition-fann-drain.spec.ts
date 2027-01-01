@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import type { Loop } from '../src/engine/loop';
@@ -7,6 +8,7 @@ import type { Title } from '../src/ui/title';
 import { BIT } from '../src/engine/input';
 import { auditTouches, FannTouch, type FannWindow } from './fann-input';
 import { T } from '../src/engine/tilemap';
+quietPassages();
 
 test.use({ serviceWorkers: 'block' });
 

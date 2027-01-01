@@ -1,8 +1,10 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {advanceTo} from './fixtures/salt-step-native';
 import {HORN,THREADS,hornBoot,stepAt,stepRead,riseHornLower,lowerCall,calls,waitCall,threadsFromRoof,threadsRoof} from './fixtures/horn-native';
+quietPassages();
 
 test.use({serviceWorkers:'block',viewport:{width:667,height:375},isMobile:true,deviceScaleFactor:1});
 test.setTimeout(180_000);

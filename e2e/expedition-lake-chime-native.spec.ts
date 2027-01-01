@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {BIT} from '../src/engine/input';
@@ -7,6 +8,7 @@ import {BIRD,CHIME,HORN,crown,net,west,D,J,L,R,U,RIM,oldKit,birdHistory,hornHist
  oldBird,oldHorn,oldChime,chimeRead,chimeInventory,safeChime,chimeGate,rawOpen,
  netRaw,netWrites,watchNetWrites,stripHistoricalKit,birdLower,hornLower,
  captureChime,setNetDiagnostic,dryChimeWalk,untilChime,dropChime,riseChime,freshChime,birdChimeRoof,birdFromChimeRoof,hornChimeRoof,hornFromChimeRoof,birdToChime,hornToChime,chimeToBird,chimeToHorn,chimeRiseUpper,chimeDropLower,chimeEastTube,chimeEastToReceiver,chimeReceiverToWest,chimeWestToReceiver,chimeReceiverToEast,chimeInitial,tuneChime,launchChime,type Stroke} from './fixtures/lake-chime-native';
+quietPassages();
 test.use({serviceWorkers:'block'});test.setTimeout(240_000);
 const FACES={bird:[43,0,4,1],chimeBird:[103,50,4,1],horn:[13,17,4,1],chimeHorn:[163,50,4,1],rim:[13,0,4,1]} as const;
 

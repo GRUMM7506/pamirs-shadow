@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type Page} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {BIT} from '../src/engine/input';
@@ -7,6 +8,7 @@ import {isolateOwnedSwim,raw,airHudPixels} from './fixtures/fann-sump-native';
 import {oldTools,oldSiphon,pipeRead,toolsRead,tools,pipe,sump,siphon,bellows,drain,kit,dry,original,oldBosses,oldFlags,L,R,U,D,J,X,
  fromTools,toTools,toStation,upperPipe,lowerPipe,intoPipeBasin,pipeRoofOut,downSiphon,siphonIntoPipe,pipeRefuge,pipeFromRefugeToBank,
  siphonRefuge,siphonRefugeToThroat,climbSiphon,siphonWest,until,capture,continuousKeyboard,trialWaterReturn,stageStrike,primeStrike,earlyWater,tooLateStrike,lateWater,landHigh,type Stroke} from './fixtures/fann-pipe-native';
+quietPassages();
 
 test.use({serviceWorkers:'block',launchOptions:{args:['--mute-audio'],...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})}});
 test.setTimeout(600_000);

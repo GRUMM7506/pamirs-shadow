@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {verifyBlocked} from './fixtures/flume-native';
@@ -6,6 +7,7 @@ import {isApparentCollision} from './fixtures/salt-step-native';
 import {D,J,U} from './fixtures/well-native';
 import {BIRD,CHIME,HORN,MOUTHS,at,birdArchive,birdLower,birdRead,birdToCrown,birdUpper,bootRigger,crown,crownFromHatch,crownHatch,crownToBird,inventory,ladder,ladderToCrown,net,oldCraneToWinch,readRigger,stripHistoricalKit,waitBird,west} from './fixtures/bird-native';
 import {floatReceipt,rigger,threads} from './fixtures/rigger-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(240_000);

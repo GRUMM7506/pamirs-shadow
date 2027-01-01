@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {verifyBlocked} from './fixtures/flume-native';
@@ -7,6 +8,7 @@ import {
   bodySnapshot,CLOUD,GAUGE,HISTORIC_KIT,ROCK,SATCHEL,SHEARS,SHEARS_MOUTHS,SPUR,STEP,STEP_KIT,WEST,WHEEL,
   quietUntil,satchelWholeAscent,SETTLED,shearsBoot,shearsRead,shearsReturn,stepAt,stepRead,toStation,
 } from './fixtures/shears-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(200_000);

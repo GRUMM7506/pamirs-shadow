@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import { mkdir, writeFile } from 'node:fs/promises';
 import type { BossBot } from '../src/bot';
 import { BIT } from '../src/engine/input';
@@ -19,6 +20,7 @@ import type { TouchControls } from '../src/ui/touch';
 import { auditTouches,FannTouch,type FannWindow } from './fann-input';
 import type { TowerSignalBasket } from '../src/game/entities/tower-signal';
 import { TOWER_SIGNAL } from '../src/world/expedition-hisor-tower';
+quietPassages();
 
 test.use({serviceWorkers:'block',viewport:{width:960,height:540}});
 type W=Window & {__game:Game;__loop:Loop;__BossBot:typeof BossBot};

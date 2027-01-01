@@ -10,7 +10,7 @@ export const stair = build(
     // The main rise is built into fired brick and rammed earth. The small
     // inspection well below the walkway has a short escape stair of its own.
     blocks: [
-      [29, 0, 29, 16], [30, 17, 59, 17], [30, 34, 30, 67],
+      [29, 0, 29, 16], [30, 17, 59, 17], [30, 34, 30, 67], [31, 34, 33, 66],
       [1, 11, 14, 33], [14, 14, 20, 33], [20, 17, 25, 33],
       [25, 20, 33, 33], [34,28,39,66], [50,28,59,66], [40,63,42,66], [47,63,49,66],
       [40, 22, 46, 25], [46, 25, 52, 27],

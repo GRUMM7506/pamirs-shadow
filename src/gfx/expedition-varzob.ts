@@ -3,6 +3,7 @@ import { DEV_BRIDGE } from '../world/expedition-dev-bridge';
 import { TILE, VIEW_H } from '../config';
 import type { RoomDef } from '../world/room';
 import type { SceneGlow } from './scenery';
+import { paintVarzobLiftRails,paintVarzobSpanSupport,varzobRoadDock } from './varzob-route-readability';
 
 /** Hand-painted roadside scenery, baked behind the actors and collision tiles. */
 export function varzobStreet(room: RoomDef) {
@@ -65,6 +66,7 @@ export function varzobStreet(room: RoomDef) {
       for (const deck of line.matchAll(/=+/g)) {
         const left = deck.index! * T, right = left + deck[0].length * T;
         const y = row * T;
+        if(paintVarzobSpanSupport(room,row,deck.index!,deck.index!+deck[0].length-1,box))continue;
         for (const side of [1, -1]) {
           const x = side > 0 ? left + 10 : right - 12;
           let anchor = row - 1;
@@ -78,6 +80,7 @@ export function varzobStreet(room: RoomDef) {
         }
       }
     }
+    paintVarzobLiftRails(room,box);
     switch (room.id) {
       case 'v_foot': {
         // A squat, round-nosed regional bus, parked on the actual boarding floor.
@@ -163,7 +166,7 @@ export function varzobStreet(room: RoomDef) {
           box(cx - 1, 24, 3, 5, '#37424c');
         }
         cable(x + 15, 24, 54 * T, 30, 12);
-        for (const cx of [10 * T + 5, 14 * T - 5]) box(cx, 34, 1, 25 * T - 34, '#444c58');
+        if(!varzobRoadDock(room))for(const cx of [10*T+5,14*T-5])box(cx,34,1,25*T-34,'#444c58');
         lamp(52 * T, 5 * T);
         break;
       }

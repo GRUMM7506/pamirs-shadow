@@ -28,6 +28,12 @@ export interface Rules {
   press: number;
   /** Множитель здоровья обычных врагов. */
   enemyHp: number;
+  /** Темп обычных врагов: во сколько раз быстрее идёт их время. */
+  mobTempo: number;
+  /** Тяжёлые враги (голем, рыцарь, страж руин) снимают два сердца. */
+  mobHeavy: boolean;
+  /** Видно ли, сколько здоровья осталось у стража. */
+  bossBar: boolean;
   /** При гибели монеты остаются при герое. */
   keepCoins: boolean;
   /** Одна жизнь: гибель стирает сохранение. */
@@ -45,6 +51,9 @@ const HARD = {
   fierce: true,
   press: -1,
   enemyHp: 1.5,
+  mobTempo: 1.25,
+  mobHeavy: true,
+  bossBar: false,
   keepCoins: false,
 };
 
@@ -64,13 +73,16 @@ export const RULES: Record<Difficulty, Rules> = {
     fierce: false,
     press: 0,
     enemyHp: 1,
+    mobTempo: 1,
+    mobHeavy: false,
+    bossBar: true,
     keepCoins: true,
     permadeath: false,
   },
   normal: {
     id: 'normal',
     name: 'Нормальный',
-    desc: ['Стражи быстрее и крепче.', 'Тяжёлые удары (красное «!!») снимают два сердца.'],
+    desc: ['Все проворнее, здоровье стражей не видно.', 'Тяжёлые удары (красное «!!») снимают два сердца.'],
     color: '#ffd46b',
     bossHp: 1.1,
     tempo: 1.08,
@@ -82,13 +94,16 @@ export const RULES: Record<Difficulty, Rules> = {
     fierce: true,
     press: 0,
     enemyHp: 1,
+    mobTempo: 1.12,
+    mobHeavy: false,
+    bossBar: false,
     keepCoins: false,
     permadeath: false,
   },
   hard: {
     id: 'hard',
     name: 'Сложный',
-    desc: ['Стражи злые: быстрые, живучие, рано звереют', 'и хуже терпят удары в упор. Враги крепче.'],
+    desc: ['Стражи злые: быстрые, живучие, рано звереют', 'и хуже терпят удары. Враги быстрее и крепче.'],
     color: '#ff7a5a',
     ...HARD,
     permadeath: false,

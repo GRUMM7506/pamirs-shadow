@@ -1,3 +1,4 @@
+import './helpers/quiet-passages';
 import {buildHeroSprites} from '../src/gfx/hero';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';

@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
@@ -12,6 +13,7 @@ import {exitMirror} from './fixtures/mirror-native';
 import {proof,receipts} from './fixtures/resonance-native';
 import {arch,archBoot,archEvents,archTravelStops,backToMirror,bench,deck,dry,fromMirrorToLower,intoArch,keeper,keys,
   leaveArch,mirror,properSteps,readArch,readResonance,resonance,restArch,riseFromRest,underLooseBoard,watchArchSteps} from './fixtures/sharif-arch-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 const noSharif={heard:0,fixed:0,tested:0,open:0,call:0};

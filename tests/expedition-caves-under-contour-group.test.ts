@@ -16,7 +16,7 @@ import {boundaries,checkRoomShape,ownsCell,parseRoom,type RoomDef} from '../src/
 const groups=[
   {rooms:[echo],mask:FANN_ECHO_MASK,legacy:FANN_ECHO_LEGACY_MASK,authored:isAuthoredFannEcho,cells:[[2,1]],faces:[9],digest:'2ad09b116ea182b209be6b69889e79cc99b5993eee78f0f865660ffb0cbf73ef'},
   {rooms:Array.from({length:8},(_,i)=>makeSharifArch(!!(i&1),!!(i&2),!!(i&4))),mask:SHARIF_ARCH_MASK,legacy:SHARIF_ARCH_LEGACY_MASK,authored:isAuthoredSharifArch,cells:[[0,2],[4,2]],faces:[0,5,10,15,0,5,15,20],digest:'7aea29319e33d1f062c8b84758bf2b0a9b11a1f690367347fe9a56261794bf4e'},
-  {rooms:[makeGlowGrotto(false),makeGlowGrotto(true)],mask:GLOW_MASK,legacy:GLOW_LEGACY_MASK,authored:isAuthoredGlow,cells:[[3,2]],faces:[13,17],digest:'9926ef2c5fceb1abc01983c109389ce48de5386d09f65b3f6f5c830f61328dbb'},
+  {rooms:[makeGlowGrotto(false),makeGlowGrotto(true)],mask:GLOW_MASK,legacy:GLOW_LEGACY_MASK,authored:isAuthoredGlow,cells:[[3,2]],faces:[13,17],digest:'a5494348d2eb722075fe54595447fe77c9dc5d7b02436e7072673052194232dd'},
   {rooms:Array.from({length:8},(_,i)=>makeUnderHall(!!(i&1),!!(i&2),!!(i&4))),mask:UNDER_HALL_MASK,legacy:UNDER_HALL_LEGACY_MASK,authored:isAuthoredUnderHall,cells:[[3,1]],faces:[0,5,5,10,4,9,9,14],digest:'1ac7a6fb9e2a6cd26e6155865585c0a50a4440cdca29c2d00f3be832e8d2038a'},
   {rooms:Array.from({length:16},(_,i)=>makeFrame(!!(i&1),!!(i&2),!!(i&4),!!(i&8))),mask:FRAME_MASK,legacy:FRAME_LEGACY_MASK,authored:isAuthoredFrame,cells:[[0,2]],faces:[0,4,5,9,4,8,9,13,5,9,10,14,9,13,14,18],digest:'0e953dd0c41fee3983ae9b856a88c32a362d08c0ab91dbad145d89554b66dc51'},
 ] as const;

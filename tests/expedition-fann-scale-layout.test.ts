@@ -1,3 +1,4 @@
+import './helpers/quiet-passages';
 import { expect,test } from 'vitest';
 import {EXPEDITION} from '../src/world/expedition';
 import {RUINS_COIN_ROOM,RUINS_COIN_LAYOUT as COIN,RUINS_COIN_EXIT_GATE} from '../src/world/coin-route';

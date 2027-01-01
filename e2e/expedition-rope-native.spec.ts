@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import type {Page} from '@playwright/test';
 import {BIT} from '../src/engine/input';
@@ -13,6 +14,7 @@ import {actualMirrorApproach,crossFromMirror,exitToMirror,inspectRope,lowerRopeR
   marksSideApproach,marksToRope,mirrorMouth,mirrorSeam,roofToMarks,ropeAnchor,ropeHatch,ropeWestMouth,
   ropeWestShelf,tieRope,toRopeRoof,trulyAlign} from './fixtures/rope-native';
 import {auditTouches,D,J,L,R,U,type WellNative} from './fixtures/well-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 const dry={grounded:true,wet:false,headWet:false,air:600,hp:5,deaths:0};

@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {test,expect,type Page} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {FannTouch,type FannWindow} from './fann-input';
@@ -6,6 +7,7 @@ import {day,enterOldMarket,enterWorkshop,finishOrder,m,market,measureBoot,pivot,
   workDownTo,workEast,workshop,zarrinaToDaylight} from './fixtures/measure-native';
 import {both,enterPivot,pinSide,pinStroke,pivotReturn,publicComparisonAge,readPivot,toPin,workshopWestAbove,
   workshopWestDown,zarrinaReturn} from './fixtures/pivot-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 const coinRequirements={'sogd_public:open':1,'design:lift':1};

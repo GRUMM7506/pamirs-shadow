@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {BIT} from '../src/engine/input';
@@ -6,6 +7,7 @@ import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {FRAME_WORDS} from '../src/story/expedition-frame';
 import {frameRead,hall,purse,keep,oldHall,lowerView,pressView,returnFrame,returnHall} from './fixtures/under-frame-native';
 import {chalk,frame,frameBoot,chalkRead,dry,approachChalk,enterChalk,chalkLower,chalkGap,chalkMiss,chalkRetry,leaveChalk,chalkUp,waitObserved,waitCycle,J,U} from './fixtures/under-chalk-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(600_000);

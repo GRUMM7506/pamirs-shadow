@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
@@ -6,6 +7,7 @@ import {SPUR,SATCHEL,SHEARS,WEST,WHEEL,SETTLED,D,J,L,R,U,history,
  oldShears,oldSpur,archiveWheel,wheelRead,rawOpen,gateAt,safeWheel,
  netRaw,netWrites,watchNetWrites,wheelInventory,oldShearsArchive,oldSpurArchive,isolateOldShearsWithoutWall,
  captureWheel,shearsRead,spurOldAscent,spurOldDescent,shearsWheelDescent,shearsWheelAscent,shearsToWheel,wheelRoofDown,wheelRoofUp,wheelToShears,wheelBottomDown,wheelToSpur,spurRoofUp,spurRoofDown,spurToWheel,wheelBottomUp,untilWheel,riseWheel,setWestDiagnostic,dryWheelWalk,wheelLaunch,wheelCatchRecovery,wheelLock,wheelBoard,wheelDropFromRide,wheelPickup,wheelGive,type Stroke} from './fixtures/asht-wheel-native';
+quietPassages();
 test.use({serviceWorkers:'block'});
 test.setTimeout(200_000);
 const FACES={shears:[103,50,4,1],wheelTop:[13,0,4,1],wheelBottom:[43,16,4,1],spur:[73,0,4,1],

@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {T} from '../src/engine/tilemap';
@@ -10,6 +11,7 @@ import {
   pulseChoice128,readBothLookoutProofs128,readFork,swampIntoFork128,
 } from './fixtures/survey-fork-native';
 import {D,J,L,R,U} from './fixtures/well-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 

@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import type {SaveData} from '../src/game/save';
@@ -14,6 +15,7 @@ import {
   beaconLowerShoulder,beaconLowerToLens,beaconToRear,rearToBeacon,farhodFromEasternApron,
 } from './fixtures/beacon-native';
 import {L,R,J,U} from './fixtures/well-native';
+quietPassages();
 
 const receipt='talk:q_observatory_done';
 test.use({serviceWorkers:'block'});

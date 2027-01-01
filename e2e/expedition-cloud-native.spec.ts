@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {CLOUD_PASTURE_WORDS} from '../src/story/expedition-cloud-pasture';
@@ -10,6 +11,7 @@ import {
   lookout,returnShears,RIM,ROCK,SATCHEL,SHEARS,STEP,stepAt,stepRead,walkCloud,WEST,windRead,
 } from './fixtures/cloud-native';
 import {TRUE} from './fixtures/line-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(180_000);

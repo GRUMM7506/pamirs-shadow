@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BRAKE,OLD_VISITS} from './fixtures/brake-native';
 import {D,J,L,R,U,acceptedTouch,auditTouches} from './fixtures/well-native';
@@ -5,6 +6,7 @@ import {BEACON,readFlume,verifyBlocked} from './fixtures/flume-native';
 import {hopToward} from './fixtures/road-native';
 import {VANE,MARK as VANE_MARK,seekVanePhase,vaneHeld,vaneToRibs} from './fixtures/vane-native';
 import {CRAGS,EAGLE,LOW,LOW_MASK,RED,bootLow,dryLowerProgress,followTreads,lowRope,onlySwim,ordinaryCanWait,verifyLowShell,verticalBoundary,fromBrakeToLow,fromLowRoofToDeck,lowerCages,climbLowerCages,climbFromEagleMouth,lowToOriginalBrakeFloor,watchRope,watchDryLanding,fromVaneWorkbank,toVaneWorkbank} from './fixtures/low-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(330_000);

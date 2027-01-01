@@ -1,3 +1,4 @@
+import './helpers/quiet-passages';
 import {T} from '../src/engine/tilemap';
 import {LOW_VANE_GATE} from '../src/world/low-route';
 import {VANE_LAYOUT as V,VANE_ROOM as ROOM,VANE_RIBS_GATE,isAuthoredVane} from '../src/world/vane-route';

@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type TestInfo} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import {T} from '../src/engine/tilemap';
@@ -8,6 +9,7 @@ import {oldBellows,bellowsApproach,throughBellows,deepAirRefuge,toTopBank,isolat
 import {hopToward} from './fixtures/road-native';
 import {oldSump,toolsRead,tools,sump,bellows,drain,siphon,pipe,rim,kit,oldFlags,oldBosses,dry,original,L,R,D,J,
  toDeepPool,fromSump,toSump,toStation,downShaft,upShaft,fresh,station,initialSort,type SumpNative} from './fixtures/fann-tools-native';
+quietPassages();
 
 test.use({serviceWorkers:'block',launchOptions:{args:['--mute-audio'],...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})}});
 test.setTimeout(600_000);

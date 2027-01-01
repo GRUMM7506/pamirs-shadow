@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { BIT } from '../src/engine/input';
 import type { Loop } from '../src/engine/loop';
@@ -6,6 +7,7 @@ import type { Play } from '../src/game/play';
 import type { Title } from '../src/ui/title';
 import { auditTouches, type FannWindow } from './fann-input';
 import { LAKE_JOURNEYS, got, type Journey, type Key, type LakeDriver, type LakeState } from './fixtures/lake-refit-plan';
+quietPassages();
 
 test.use({ serviceWorkers: 'block' });
 type ReceiptTick = { keys: string[]; before: number; after: number; ordinary: number[]; storedCoins: number; storedKeys: string[] };

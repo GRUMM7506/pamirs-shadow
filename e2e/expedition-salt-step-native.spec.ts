@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {verifyBlocked} from './fixtures/flume-native';
@@ -7,6 +8,7 @@ import {
   advanceTo,backDownToOldRockCatch,bodySnapshot,climbStepShaft,doorAt,enterSlickStrip,GAUGE,HISTORIC_KIT,leaveStepToRock,oldSpurCatchToSeam,OPEN,PATH,
   realRockWallEntry,returnSpurCatch,ROCK,SATCHEL,SOLID,SPUR,STEP,STEP_KIT,stepAt,stepBoot,stepRead,studyNote,wallSnapshot,WEST,
 } from './fixtures/salt-step-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(170_000);

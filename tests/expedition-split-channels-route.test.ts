@@ -1,3 +1,4 @@
+import './helpers/quiet-passages';
 import {MovingPlatform} from '../src/game/entities/mech';
 import {SPLIT_LAYOUT as R,SPLIT_ROOM as ROOM} from '../src/world/split-route';
 import {expect,test,vi} from 'vitest';

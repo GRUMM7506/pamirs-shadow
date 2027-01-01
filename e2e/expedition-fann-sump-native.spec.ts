@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {sumpCollarToOldBank} from './fixtures/fann-waves-native';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
@@ -6,6 +7,7 @@ import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {coldPage,coldDrive,coldCapture} from './fixtures/under-cut-native';
 import {oldBellows,sumpRead,sump,bellows,drain,siphon,bucket,kit,original,oldBosses,oldFlags,dry,L,R,U,D,J,
  bellowsApproach,isolateOwnedSwim,raw,until,capture,throughBellows,deepAirRefuge,toDeepPool,behindStopper,returnStopper,riseToTop,toEntryWater,backBellows,airHudPixels,type Stroke} from './fixtures/fann-sump-native';
+quietPassages();
 
 test.use({serviceWorkers:'block',launchOptions:{args:['--mute-audio'],...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})}});
 test.setTimeout(600_000);

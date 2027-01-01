@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
@@ -5,6 +6,7 @@ import {stepDown,straightUp} from './fixtures/measure-native';
 import {hopToward} from './fixtures/road-native';
 import {D,J,L,R,U,acceptedTouch,auditTouches} from './fixtures/well-native';
 import {FLUME,WHEEL,STORE,SLUICE,SHORE,MILL,RETURN,BEACON,NET,at,bootFlume,readFlume,rewardState,wheelDock,wheelToMouth,cageAt,flumeLowerFromMiddle,toStoreFromLower,lowerToSluice,sluiceToMiddle,verifyBlocked,impossibleFaceFixture,roofOnUpperCage,roofToMiddle,westLowerToEast} from './fixtures/flume-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(350000);

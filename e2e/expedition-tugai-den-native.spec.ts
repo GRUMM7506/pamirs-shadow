@@ -1,3 +1,4 @@
+import { quietPassages, refillHearts } from './quiet-passages';
 import {expect,test,type Page} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
@@ -7,6 +8,7 @@ import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {den,poplars,poplarsBoot,reeds,reedsIntoGrove} from './fixtures/poplars-native';
 import {D,J,L,R,type WellNative} from './fixtures/well-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 const heart='heart:t_den:3,14',flag='boss:boar',slot='expedition4:pamir_shadow_slot_0';
@@ -112,6 +114,7 @@ test('Den • real Grove approach, dormant retreat, rooted charge and a genuine 
   await j.walk(15.5,.2);await j.drive([],32);
   expect(await state(page)).toMatchObject({shards:before.shards+1,reward:false});
   expect((await saved(page)).collected.filter((k:string)=>k===heart)).toEqual([heart]);
+  await refillHearts(page);
   await j.walk(71.6,.24);await j.hop(R,8,21,24);await j.hop(R,8,22,24);await exit(j);await enter(j);
   expect(await state(page)).toMatchObject({boar:null,reward:false,shards:before.shards+1,locked:false});
 });

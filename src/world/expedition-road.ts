@@ -40,7 +40,9 @@ export const road: RoomDef[] = [
     [
       { type: 'platform', x: 10, y: 25, w: 4, dx: 0, dy: -15, period: 320, suspended: true },
       { type: 'sign', x: 25, y: 27, dir: 'right', text: 'Навесы старой дороги — направо. Каретка поднимает к сигнальному рычагу.' },
-      { type: 'hint', x: 16, y: 23, w: 6, h: 4, text: 'Прыгни на каретку с края площадки. Наверху дождись высоты навеса и прыгай вправо.' },
+      { type: 'hint', x: 16, y: 23, w: 6, h: 4, text: 'Жди каретку внизу. {jump} влево, на вершине прыжка {dash}. Наверху прыгни вправо.',
+        textTg:'Мунтазир шав, то аробача поён ояд. {jump} ба чап, дар авҷи ҷаҳиш {dash}. Дар боло ба рост ҷаҳ.',
+        textEn:'Wait near the lower stop. {jump} left, then {dash} at the apex. At the top, jump right.' },
       { type: 'hint', x: 19, y: 5, w: 6, h: 4, text: 'Рывок через просветы. Обратно можно тем же путём — или спуститься на каретке.' },
       { type:'roadToVarzob', part:'post', x:54,y:8 },
       { type: 'lever', x: 51, y: 8, flag: 'v_road_signal' },

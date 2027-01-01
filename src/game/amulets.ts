@@ -20,7 +20,7 @@ export const AMULETS: AmuletDef[] = [
   { id: 'lens', name: 'Хрустальная линза', desc: 'Луч стоит дешевле.', cost: 80, slots: 1, color: '#9ae8ff' },
   { id: 'wick', name: 'Вечный фитиль', desc: 'Свет ярче и дольше.', cost: 100, slots: 2, color: '#ffb05a' },
   { id: 'shell', name: 'Раковина озера', desc: 'Иногда урон проходит мимо.', cost: 110, slots: 2, color: '#5ef0e0' },
-  { id: 'magnet', name: 'Магнит курьера', desc: 'Монеты летят к тебе сами.', cost: 50, slots: 1, color: '#ff3d8b' },
+  { id: 'magnet', name: 'Магнит курьера', desc: 'Монеты летят к тебе сами, даже с шипов.', cost: 50, slots: 1, color: '#ff3d8b' },
   { id: 'anchor', name: 'Тяжёлые ботинки', desc: 'Ветер почти не сносит.', cost: 70, slots: 1, color: '#8aa0c8' },
   { id: 'pomegranate', name: 'Зерно граната', desc: '+1 сердце, пока надето.', cost: 150, slots: 2, color: '#ff2a4a' },
   { id: 'updash', name: 'Восходящий поток', desc: 'Вверх + рывок — рывок вверх. Один до приземления.', cost: 170, slots: 2, color: '#bff8ff' },

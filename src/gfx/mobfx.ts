@@ -102,6 +102,16 @@ export const MOB_FX: Record<string, MobFx> = {
   eagle: { stuff: 'feather', dark: '#1e1220', glow: '#ffd06a', bits: ['#2c1a2e', '#3e2640', '#d09a38'], smoke: '#ffd8a8' },
   wolf: { stuff: 'fur', dark: '#1c122e', glow: '#9ad8ff', bits: ['#2a1a44', '#6a7ca0', '#e0ecff'], smoke: '#9ad8ff' },
   gnat: { stuff: 'fire', dark: '#1c122e', glow: '#ffcf5a', bits: ['#ffcf5a', '#ffb02a', '#3b265c'], smoke: '#ffcf5a' },
+  sweeper: { stuff: 'metal', dark: '#3a1a10', glow: '#ffb05a', bits: ['#8a4424', '#408068', '#7e88a0'], smoke: '#c8b8a0' },
+  rockmaw: { stuff: 'stone', dark: '#30292b', glow: '#c8f070', bits: ['#4a4042', '#8e7e78', '#74a846'], smoke: '#c8f070' },
+  heron: { stuff: 'feather', dark: '#0e1c2a', glow: '#7ff0e8', bits: ['#183046', '#3e7088', '#e0f8f6'], smoke: '#7ff0e8' },
+  scorpion: { stuff: 'stone', dark: '#341c12', glow: '#ff8a4a', bits: ['#7c4a2a', '#b8ac98', '#fbf4e4'], smoke: '#fff0c8' },
+  elephant: { stuff: 'stone', dark: '#4c2616', glow: '#7ff0e0', bits: ['#743e24', '#c48250', '#3c2c8c'], smoke: '#ffc070' },
+  digger: { stuff: 'crystal', dark: '#1e1430', glow: '#b89cff', bits: ['#4a386c', '#7c5ce0', '#b4a0ff'], smoke: '#b89cff' },
+  frame: { ...SHADOW, glow: '#5ef0e0', bits: ['#182238', '#c0d4d8', '#ff3d8b'], smoke: '#5ef0e0' },
+  varan: { stuff: 'fur', dark: '#262a12', glow: '#ffcf3a', bits: ['#40461c', '#8e9644', '#d2be70'], smoke: '#e8d870' },
+  wildman: { stuff: 'fur', dark: '#34425c', glow: '#5ec8ff', bits: ['#8298b6', '#e0eefa', '#46607e'], smoke: '#9ad8ff' },
+  hollow: { stuff: 'metal', dark: '#1e1a26', glow: '#ff8a4a', bits: ['#58505c', '#bcb0ae', '#a42a28'], smoke: '#ff8a4a' },
 };
 
 /** Ядро вспышки при гибели: цвет искр, притушенный наполовину — после bloom он не выгорает в белое. */

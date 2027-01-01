@@ -37,7 +37,7 @@ type Case={fn:(...v:boolean[])=>RoomDef;auth:(r:RoomDef)=>boolean;n:number;old:s
 const cases:Case[]=[
   {fn:makePamirObservatory,auth:isAuthoredObservatory,n:3,old:'0010/1111/0110/0110',now:'0000/0110/0110/0110',retired:[[2,0],[0,1],[3,1]],pin:[1.5,1.5],hash:'d14ed47938e08c23c90b781a89d8c27210a3a2f1f4548d5865e8d657527621ab'},
   {fn:makeObservatoryBeacon,auth:isAuthoredObservatoryBeacon,n:2,old:'11/01/01',now:'11/01/00',retired:[[1,2]],pin:[1.5,1.5],hash:'9dc1754d4f6d6417afe56c1ccca5cfed908d8d03026c6d71031d7b51f64ab85a'},
-  {fn:makeObservatoryShutter,auth:isAuthoredObservatoryShutter,n:2,old:'011/110/010',now:'011/110/000',retired:[[1,2]],pin:[1.5,1.5],hash:'196ed6cfddcc5c218b2386ca80b70da621a7197bbe77b0fe33ab169d25ce1f53'},
+  {fn:makeObservatoryShutter,auth:isAuthoredObservatoryShutter,n:2,old:'011/110/010',now:'011/110/000',retired:[[1,2]],pin:[1.5,1.5],hash:'5dfb4a1f30b3f3e757a6d88c10e30958304589b2b0596f65a677c8a618e26745'},
   {fn:makePamirReturnVane,auth:isAuthoredReturnVane,n:3,old:'1111/0001',now:'1111/0000',retired:[[3,1]],pin:[1.5,.5],hash:'919f0d52b2ae1f064a6c50eea3419fc40139d428e4db0e639ba0b2e3bf026e27'},
   {fn:makeReliefLedge,auth:isAuthoredReliefLedge,n:2,old:'001/111/001',now:'001/111/000',retired:[[2,2]],pin:[1.5,1.5],hash:'102f5cfc384f35568afb89f605fa3f2275334f7ab69737256cf5bda12deee6e9'},
   {fn:makeReliefShelter,auth:isAuthoredReliefShelter,n:2,old:'11/01/01',now:'11/01/00',retired:[[1,2]],pin:[1.5,1.5],hash:'31cfaa4f720340cd3789202d030a36604c9d37700d4bf9f28f8c8cd1de7865b8'},

@@ -34,12 +34,16 @@ describe('Сложность', () => {
     expect(r.fierce).toBe(false);
     expect(r.press).toBe(0);
     expect(r.enemyHp).toBe(1);
+    expect(r.mobTempo).toBe(1);
+    expect(r.mobHeavy).toBe(false);
+    expect(r.bossBar).toBe(true);
   });
   it('каждая ступень строже предыдущей, хардкор — «сложный» с одной жизнью', () => {
     const order = [RULES.easy, RULES.normal, RULES.hard];
     for (let i = 1; i < order.length; i++) {
       expect(order[i]!.bossHp).toBeGreaterThan(order[i - 1]!.bossHp);
       expect(order[i]!.tempo).toBeGreaterThan(order[i - 1]!.tempo);
+      expect(order[i]!.mobTempo).toBeGreaterThan(order[i - 1]!.mobTempo);
     }
     expect(RULES.normal.heavy && RULES.hard.heavy).toBe(true);
     const { id: _a, name: _b, desc: _c, color: _d, permadeath: pa, ...hard } = RULES.hard;

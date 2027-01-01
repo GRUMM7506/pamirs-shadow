@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {readGearTap,readLiveTeaModal,tapTrustedGear} from './fixtures/live-tea-gear';
 import {expect,test,type TestInfo} from '@playwright/test';
 import type {Game} from '../src/game/game';
@@ -9,6 +10,7 @@ import {WATCH,ROAD,END,APPROACH,RECEIPT,CHARM,HATCH,READY,oldCourtFlags,oldCourt
 import {bootRigger} from './fixtures/rigger-native';
 import {amuletCatalog} from '../src/game/amulets';
 import {GLYPH_CHARS,GLYPH_H,glyphDef,textWidth,wrapText} from '../src/gfx/font';
+quietPassages();
 type W=Window&{__game:Game};
 test.use({serviceWorkers:'block'});test.setTimeout(540_000);
 const gate=(closed:boolean)=>expect.objectContaining({flag:APPROACH,x:43,y:0,w:4,h:1,closed,physical:closed,allowed:!closed});

@@ -45,6 +45,7 @@ export function makeObservatoryShutter(beaconLink=false,copperLink=false):RoomDe
     [47,21,51,23], // the actual stone apron beneath the vane
     [61,13,73,14], [66,11,73,12], // stone cliff lookout, not a loose isolated ledge
     [32,17,41,18], // real windbreak above the control
+    [61,15,65,15],[47,24,51,24], // no crawl slits under the lookout and the apron
   ],
   steps:[...OBSERVATORY_SHUTTER_TREADS.map((row):Span=>[...row]),...(copperLink?C.shutterTreads.map((f):Span=>[13,16,f]):[])],
   openings:[[ex,t,ex,b],...(beaconLink?[[bx,bt,bx,bb] as Box]:[]),...(copperLink?[[13,33,16,33] as Box]:[])],

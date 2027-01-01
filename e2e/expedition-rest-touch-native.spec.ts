@@ -1,9 +1,11 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {LINE,VAULT,WITNESS,YARD,lineAt,lineBoot,lineRead} from './fixtures/line-native';
 import {REST} from './fixtures/vault-native';
 import {restNativeRead,restServiceWest} from './fixtures/rest-native';
+quietPassages();
 
 test.use({serviceWorkers:'block',viewport:{width:667,height:375},hasTouch:true,isMobile:true,deviceScaleFactor:1});
 test.setTimeout(145_000);

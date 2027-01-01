@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type Page} from '@playwright/test';
 import type {Lang} from '../src/game/settings';
 import {auditTouches} from './fann-input';
@@ -5,6 +6,7 @@ import {L,R,U,core,wellBoot} from './fixtures/well-native';
 import {m,market} from './fixtures/measure-native';
 import {routeProof} from './fixtures/rigger-native';
 import {LAMPS,SCAN,YARD,clearAhead,lampsToYard,leap,press,ratingBoot,readOut,readQuest,scanToYard,touchAudit,touchRunner,yardToScan} from './fixtures/side-quests-native';
+quietPassages();
 
 test.use({serviceWorkers:'block',viewport:{width:667,height:375},hasTouch:true,isMobile:true,deviceScaleFactor:1});
 test.setTimeout(420_000);

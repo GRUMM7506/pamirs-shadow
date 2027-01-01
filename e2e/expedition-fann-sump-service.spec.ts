@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {test,expect,type Page} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import type {Game} from '../src/game/game';
@@ -5,6 +6,7 @@ import type {Play} from '../src/game/play';
 import type {Ability} from '../src/game/player';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {oldBellows,sumpRead,sump,bellows,drain,siphon,kit,original,dry,raw,L,R,D,J,type Stroke,type SumpNative} from './fixtures/fann-sump-native';
+quietPassages();
 
 test.use({serviceWorkers:'block',launchOptions:{args:['--mute-audio'],...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})}});
 test.setTimeout(600_000);

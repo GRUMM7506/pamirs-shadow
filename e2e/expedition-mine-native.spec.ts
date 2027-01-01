@@ -1,8 +1,10 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import type {SaveData} from '../src/game/save';
 import {auditTouches,acceptedTouch,dry,D,J,U} from './fixtures/well-native';
 import {pool} from './fixtures/pool-native';
 import {ascendOrdinary,climbMiddle,climbToHatch,closedDepotSide,dark,depot,depotFromMine,dropIntoMine,enterMineFromPool,hatch,letter,metro,mine,mineAxis,mineBoot,purse,rating,readMine,readMineCounterweight,returnToPool,secret,yard,yardSide} from './fixtures/mine-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 

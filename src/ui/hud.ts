@@ -314,7 +314,7 @@ export function hudLayout(p: Play): void {
 
   // полоса стража: на таче — наверху, внизу её закрыли бы кнопки
   const boss = p.bossActive as unknown as BossLike | null;
-  const bossBar = !!boss && boss.awake && boss.introT <= 0 && !p.bossIntro;
+  const bossBar = !!boss && boss.awake && boss.introT <= 0 && !p.bossIntro && p.rules.bossBar;
   L.bossTop = L.touch;
   L.bossBarY = L.bossTop ? 20 : VIEW_H - 18;
   // полоса стража с именем сверху и камнями фаз снизу

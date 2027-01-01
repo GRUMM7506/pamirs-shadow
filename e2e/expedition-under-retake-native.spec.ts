@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import type {SaveData} from '../src/game/save';
 import {T} from '../src/engine/tilemap';
@@ -8,6 +9,7 @@ import {stageRead,returnHall as stageReturnHall} from './fixtures/under-stage-na
 import {chalkOldBoot,stageBoot,retakeRead,retake,chalk,stage,hall,frame,win,purse,keep,dry,
  chalkToRetake,riseWest,westToLeftLip,retakeToChalk,gap,miss,retry,lower,lowerReturn,
  stageToRetake,downRoof,roofApproach,retakeToStage,waitTrace,traceDash,readPanel,D,J,R,L,dash} from './fixtures/under-retake-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});test.setTimeout(240_000);
 const words={ready:'The trace parted. A reflection appeared below.',closed:'Only shadow in the empty frame, for now.',signed:"The first take was Tigran's. Three familiar cuts and his signature."};

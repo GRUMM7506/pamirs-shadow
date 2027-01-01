@@ -1,9 +1,11 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {doorRead,rock,door,stairs,bell,kitchen,gauge,roomProof,westProof,HOME,oldRock,oldStairs,oldBosses,kit,dry,original,L,R,U,D,J,
  fresh,capture,until,watchWrites,writes,raw,rockBasin,oldKitchenBellReturn,talkGulchehra,kitchenAdvance,kitchenDialog,stairsToHook,hookToOldStairsAir,fromStairs,toStairs,rockLower,rockRise,fromRock,toRock,doorLower,doorRise,isolateProof,reflectionVisit,reflectionReturn,bedroomLip,bedroomApproach,bedroomReturn,type Stroke} from './fixtures/lake-door-native';
+quietPassages();
 
 test.use({serviceWorkers:'block',launchOptions:{args:['--mute-audio'],...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})}});
 test.setTimeout(600_000);

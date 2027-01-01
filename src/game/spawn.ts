@@ -289,6 +289,7 @@ import type { Entity } from './entity';
 import type { Play } from './play';
 import type { Ability } from './player';
 import { Bat, CrystalBug, ENEMY_TYPES, Wisp } from './entities/enemies';
+import { ELITE_KINDS } from './entities/elites';
 import { Anchor, RearAscentAnchor, CoinCache, Crystal, itemKey, LightBolt, SavePoint, ShadeCoins, Shrine, Sign, Upgrade } from './entities/items';
 import { Current, Gate, HintZone, Lamp, Lever, MovingPlatform, NeonSign, RockSpawner, Bubbles, HotSpring, Whisper, SecretZone, type GateStyle } from './entities/mech';
 import { spawnExtra } from './spawnextra';
@@ -1083,7 +1084,8 @@ export function spawnEntity(def: EntDef, p: Play): Entity | null {
       if (typeof def.unlessBoss === 'string' && (p.save.flags['boss:' + def.unlessBoss] || p.save.bosses.includes(def.unlessBoss))) return null;
       const kind = ngKind(p, str(def.kind, 'crawler'), x, y);
       const C = ENEMY_TYPES[kind];
-      if (!C) return null;
+      // побеждённый полубосс не возвращается
+      if (!C || p.save.flags['elite:' + kind]) return null;
       const enemy = new C(p, x, y);
       if (typeof def.patrol === 'number') enemy.patrolRadius = def.patrol * TILE;
       if (enemy instanceof Bat && def.hallRoost===true && expedition && !atlas && isAuthoredBatHall(p.def) &&
@@ -1233,7 +1235,7 @@ function ngKind(p: Play, kind: string, x: number, y: number): string {
 }
 
 /** Без этих врагов ремикс не дублирует: большие, настенные или привязанные к механике. */
-const NO_COPY = new Set(['golem', 'guardian', 'turret', 'lurker', 'swarm', 'knight', 'pixel']);
+const NO_COPY = new Set(['golem', 'guardian', 'turret', 'lurker', 'swarm', 'knight', 'pixel', ...ELITE_KINDS]);
 
 /**
  * В Новой игре+ часть врагов получает напарника в 2–3 клетках —

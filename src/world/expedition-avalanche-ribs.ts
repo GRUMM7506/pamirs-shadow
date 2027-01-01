@@ -96,6 +96,8 @@ export function makeAvalancheRibs(roofLink=false,shelterLink=false,brakeLink=fal
       [27,27,43,27],[42,25,57,27],[56,23,70,27],[69,21,74,25],
       [80,18,87,20],[88,15,94,16],[94,11,99,14],
       [108,11,vaneLink?132:136,14],[109,3,111,4],[113,4,114,5],
+      // One-tile slits under the ribs and beside the shoulder looked like routes the 20px hero cannot enter.
+      [88,17,88,20],[95,15,99,15],[108,15,117,15],
     ],
     steps:[[75,80,19],[92,94,13],[100,107,15],[100,102,13],[105,107,13],
       ...(brakeLink?RIBS_BRAKE_LANDINGS.map(([l,r,f]):[number,number,number]=>[l,r,f]):[]),

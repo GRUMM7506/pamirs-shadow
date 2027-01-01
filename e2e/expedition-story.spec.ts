@@ -1,8 +1,10 @@
+import { quietPassages } from './quiet-passages';
 import { expect, test, type Page } from '@playwright/test';
 import type { Game } from '../src/game/game';
 import type { Loop } from '../src/engine/loop';
 import type { Play } from '../src/game/play';
 import type { DialogModal } from '../src/ui/dialog';
+quietPassages();
 
 type W = Window & { __loop: Loop; __game: Game };
 async function city(page: Page) {

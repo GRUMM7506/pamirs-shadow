@@ -42,7 +42,7 @@ export function makeAshtSalt(campLink=false,woolLink=false,closetLink=false):Roo
     piers:[],sealBoundaries:true,openings,
     // A broken salt lip over the bell gives a short hop back from its
     // shallow roof. It rests on the bell cap; the air cavity stays clear.
-    blocks:[...earth(woolLink,closetLink),[65,28,88,30],[23,28,28,28],[28,31,28,43],[48,30,50,31],[62,31,64,43],[39,42,39,42],[8,42,18,42]],
+    blocks:[...earth(woolLink,closetLink),[65,28,88,30],[23,28,28,28],[28,31,28,43],[48,30,50,31],[62,31,64,43],[39,42,39,42],[8,41,18,42]],
     steps:[...ASHT_SALT_TREADS.map((s):Span=>[...s]),
       ...(woolLink?WOOL_LAYOUT.salt.chimney.map((y):Span=>[wl,wr,y]):[]),...(closetLink?C.saltSteps.map((s):Span=>[...s]):[])],water:[[...a.water]],bells:[[...a.air,a.keel]],pockets:[[...a.blind]],
   },[

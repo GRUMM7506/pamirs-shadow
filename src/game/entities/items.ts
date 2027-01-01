@@ -519,8 +519,10 @@ export class Coin extends Entity {
     const dx = pl.cx - this.cx;
     const dy = pl.cy - this.cy;
     const d = Math.hypot(dx, dy) || 1;
-    // монета не теряется: из шипов, лавы, глубины, провала в полу и просто залежавшаяся — летит к герою сама
-    if (!this.back && this.life > 20 && (this.life > 60 * 20 || this.lost(p))) {
+    // на шипах монета лежит и ждёт: снять её оттуда умеет только «Магнит курьера» (или терпи укол)
+    const spiked = p.map.spikeHit(this.x, this.y, this.w, this.h);
+    // остальное не теряется: из лавы, глубины, провала в полу и просто залежавшаяся — летит к герою сама
+    if (!this.back && !spiked && this.life > 20 && (this.life > 60 * 20 || this.lost(p))) {
       this.back = true;
       p.parts.spawn(this.cx, this.cy, 0, -0.6, 16, '#fff0a0', 1, 0, PK.GLOW);
     }
@@ -530,7 +532,7 @@ export class Coin extends Entity {
       this.y += (dy / d) * sp;
       return;
     }
-    if (this.life > 20 && d < (magnet ? 90 : 24)) {
+    if (this.life > 20 && d < (magnet ? 90 : spiked ? 0 : 24)) {
       this.vx += (dx / d) * 0.6;
       this.vy += (dy / d) * 0.6;
       this.vx *= 0.9;
@@ -558,7 +560,7 @@ export class Coin extends Entity {
   private lost(p: Play): boolean {
     const m = p.map;
     if (this.y + this.h >= m.ph - 1 || this.x < 0 || this.x + this.w > m.pw) return true;
-    if (m.spikeHit(this.x, this.y, this.w, this.h) || m.touches(this.x, this.y, this.w, this.h, T.LAVA)) return true;
+    if (m.touches(this.x, this.y, this.w, this.h, T.LAVA)) return true;
     return !p.has('swim') && m.at(this.cx, this.cy) === T.WATER && m.at(this.cx, this.cy - TILE) === T.WATER;
   }
   override onTouch(p: Play): void {

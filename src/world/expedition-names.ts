@@ -25,6 +25,7 @@ export const names=build('r_sogd_names','Зал имён',-22,9,['010','111','01
     [1,28,71,33],[82,28,88,33],[29,17,29,21],[88,17,88,22],
     [h.gallery[0],22,h.gallery[1],24],
     [61,34,69,39],[82,34,88,39],[61,40,88,49],
+    [31,34,60,49], // solid bedrock under the hall, not a sealed cellar
   ],
   steps:[
     [35,40,25],

@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
@@ -8,6 +9,7 @@ import {FannTouch,type FannWindow} from './fann-input';
 import {acceptedTouch,auditTouches} from './fixtures/well-native';
 import {advanceTalk,approachActor,bats,entry,L,R,readBats,scheme,useAllFuel} from './fixtures/bats-native';
 import {attack,backToBats,chalkBoot,chalkProbe,crossToMarks,descendToMark,dryCharge,futureRects,light,markGrounded,marks,markStance,reachVadim,riseFromMark} from './fixtures/chalk-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 

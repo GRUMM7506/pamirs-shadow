@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
@@ -6,6 +7,7 @@ import {camp,glacier,ledge,oldParcel,glacierBoot,priorBosses} from './fixtures/g
 import {doubleOnly} from './fixtures/ice-native';
 import {D,J,L,R,U} from './fixtures/well-native';
 import {stepDown,straightUp} from './fixtures/measure-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 

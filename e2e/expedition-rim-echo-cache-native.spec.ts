@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {installPureObservers} from './fixtures/preview-source-observers';
 import {oldCloudVisits} from './fixtures/rim-cloud-road-native';
 import {expect,test,type Page,type TestInfo} from '@playwright/test';
@@ -12,6 +13,7 @@ import {RIM_ECHO_CACHE_ROOM as CACHE,RIM_ECHO_CACHE_GATE as OUTER,RIM_ECHO_CACHE
 import {RIM_ECHO_END_RECEIPT as BOSS} from '../src/world/echo-rim-end-route';
 import {echoCachePassKey} from '../src/story/expedition-echo-cache-route';
 import {GLYPH_CHARS,GLYPH_H,glyphDef,textWidth,wrapText} from '../src/gfx/font';
+quietPassages();
 const PASS=echoCachePassKey(),PAN='design:rim_cloud_payoff',PAN_APPROACH='design:rim_cloud_approach',BIRD='find:rim_river_cache:bark_bird',BIRD_PAY='design:rim_river_cache';
 type W=Window&{__game:Game};test.use({serviceWorkers:'block'});test.setTimeout(1200000);
 const shot=(j:TrackNative,i:TestInfo,n:string)=>captureTrack(j,i,'239-'+n);

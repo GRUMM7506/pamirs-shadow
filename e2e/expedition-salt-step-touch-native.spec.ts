@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
@@ -5,6 +6,7 @@ import type {LineJourney} from './fixtures/line-native';
 import {
   advanceTo,bodySnapshot,enterSlickStrip,SPUR,STEP,stepAt,stepBoot,stepRead,studyNote,
 } from './fixtures/salt-step-native';
+quietPassages();
 
 test.use({serviceWorkers:'block',viewport:{width:667,height:375},isMobile:true,deviceScaleFactor:1});
 test.setTimeout(150_000);

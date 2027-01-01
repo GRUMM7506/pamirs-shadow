@@ -163,7 +163,7 @@ test('Варзоб перед Девом: заслонка, два отскок�
 });
 
 test('Варзоб после Дева: цепкие руки, верхний фонарь, короткий спуск и загрузка', async ({ page }) => {
-  await page.goto('/?world=archive169&room=v_spring&ab=dash,pogo,wall&hd=1');
+  await beginArchiveSlot(page, '/?world=archive169&room=v_spring&ab=dash,pogo,wall&hd=1');
   await page.waitForFunction(() => !!(window as unknown as GameWindow).__dev);
   const result = await page.evaluate(() => {
     const { __dev: d, __loop: loop } = window as unknown as GameWindow;
@@ -206,7 +206,6 @@ test('Варзоб после Дева: цепкие руки, верхний ф
     until('', () => p.def.id === 'v_top', 'короткий спуск');
     d.tp('v_pass', 6, 11);
     const open = !p.map.solidRect(2 * 16, 9 * 16, 8, 8);
-    localStorage.setItem('archive169:pamir_shadow_last', '0');
     return { closed, channel, lit, open };
   });
   expect(result).toEqual({ closed: true, channel: 'v_upper_channel', lit: 1, open: true });
@@ -222,6 +221,7 @@ test('Варзоб после Дева: цепкие руки, верхний ф
     return { lit: p.save.flags.v_upper_lantern, room: p.def.id };
   });
   expect(persisted).toEqual({ lit: 1, room: 'l_shore' });
+  await expectArchiveIsolation(page);
 });
 
 test('Старый слот с побеждённым Девом и плаванием не закрывается на обратном пути', async ({ page }) => {

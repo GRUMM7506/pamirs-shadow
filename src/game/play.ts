@@ -630,6 +630,7 @@ import { isSharifShopPair, SHARIF_SHOP_OPEN, sharifShopCrossedBranch, sharifShop
 import { getRoom, roomAtCell, worldRevision } from '../world/world';
 import { ZONES, type ZoneDef, type ZoneId } from '../world/zones';
 import type { Entity } from './entity';
+import type { Enemy } from './entities/enemies';
 import type { Game, Scene } from './game';
 import { Player, WIND_ANCHOR, windGust, type Ability, type PlayerEvent, type PlayerHost } from './player';
 import { skinPerk } from './skins';
@@ -4053,6 +4054,8 @@ export class Play implements Scene, PlayerHost {
       if (e.dead) continue;
       e.t++;
       e.update(this);
+      // темп сложности: обычный враг время от времени проживает лишний кадр (у стражей счёт свой)
+      if (e.enemy && !e.dead && (e as Partial<Enemy>).paced?.(this)) e.update(this);
       if (e.enemy && Math.abs(e.cx - p.cx) < 260 && Math.abs(e.cy - p.cy) < 160) this.enemiesNear++;
       if (e.dead) continue;
       if (overlapXYWH(p.x, p.y, p.body.w, p.body.h, e.x, e.y, e.w, e.h)) {

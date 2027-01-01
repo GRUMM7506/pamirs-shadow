@@ -1,9 +1,11 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {FannTouch,auditTouches,type FannWindow} from './fann-input';
 import {BIT} from '../src/engine/input';
 import {actualCraneRails,backToCrown,basicKit,bootRigger,crown,downToRigger,floatReceipt,fromRiggerHandle,net,original,readRigger,
   reachCrane,rigger,riggerHatch,settled,threads,toRiggerHandle,west,worn} from './fixtures/rigger-native';
 import {J,L,R,U} from './fixtures/well-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 const prior=['l_cave','r_sogd_names',threads,crown];

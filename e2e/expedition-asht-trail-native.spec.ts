@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type Page} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import type {Game} from '../src/game/game';
@@ -8,6 +9,7 @@ import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {L} from './fixtures/well-native';
 import {downTowardOldGrotto,enterTrail,healthy,holdAtCover,lamb,pier,returnPier,secret,
   toPierCover,trail,trailBoot,trailCloseMap,trailFlockToExit,trailMap,trailRead,trailStored,trailWalkToFlock} from './fixtures/asht-trail-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 

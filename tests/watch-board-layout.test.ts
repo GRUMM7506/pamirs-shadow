@@ -1,3 +1,4 @@
+import './helpers/quiet-passages';
 import { expect, test, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { TILE } from '../src/config';

@@ -32,6 +32,8 @@ export const fannBolt=build(FANN_BOLT_ROOM,'Шахта старого засов
     [91,24,102,35],[111,24,118,37],
     [91,39,93,52],[101,39,118,50],
     [109,52,118,66],[91,54,102,66],
+    // One-tile slits between the ribs: too low for the hero, so closed.
+    [111,38,118,38],[109,51,118,51],[91,53,93,53],
   ],
   steps:[
     ...w.lower.map((y):[number,number,number]=>[103,108,y]),[94,108,53],

@@ -1,3 +1,4 @@
+import './helpers/quiet-passages';
 import { expect,test,vi } from 'vitest';
 import { TILE } from '../src/config';
 import { T } from '../src/engine/tilemap';

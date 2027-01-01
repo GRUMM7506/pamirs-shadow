@@ -5,6 +5,7 @@
  * Нарисованы «лицом вправо»; влево — зеркальная копия.
  */
 import { Art, mat, mobSheet, Sheet, withMobSheet, type BuildOpts, type Mat, type MobFrame } from './mobpaint';
+import { ELITE_MAKERS } from './elitesprites';
 import { ByteBudgetCache, MiB } from './resource-cache';
 
 export interface MobKit {
@@ -1564,6 +1565,7 @@ const MAKERS: Record<string, (z: string) => MobKit> = {
   eagle,
   golem,
   knight,
+  ...Object.fromEntries(Object.entries(ELITE_MAKERS).map(([id, make]) => [id, (z: string): MobKit => ({ ...make(rimOf(z)), rim: rimOf(z) })])),
 };
 
 interface MobZone {

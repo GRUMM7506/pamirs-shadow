@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
@@ -10,6 +11,7 @@ import {
 import {crossFlag,hopToward,ice,village} from './fixtures/road-native';
 import {stepDown} from './fixtures/measure-native';
 import {J,L,R} from './fixtures/well-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 
