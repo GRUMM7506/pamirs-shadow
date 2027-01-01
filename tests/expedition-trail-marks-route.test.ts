@@ -1,3 +1,4 @@
+import './helpers/quiet-passages';
 import { trailFault } from '../src/world/expedition-trail-fault';
 import { expect,test,vi } from 'vitest';
 import { TILE } from '../src/config';

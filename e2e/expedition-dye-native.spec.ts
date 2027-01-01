@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type Page} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {T} from '../src/engine/tilemap';
@@ -10,6 +11,7 @@ import {
   COPY,INSIDE,clayHatchToOldEast,clayToLowerHatch,dryDye,dyeBasin,dyeFront,dyeIntoGateCourt,dyeRack,dyeRead,dyeRear,
   dyeRoofToWorkroom,dyeToClay,enterDyeFromClay,gateCourtIntoDye,nearDye,tapDye,
 } from './fixtures/dye-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(245_000);

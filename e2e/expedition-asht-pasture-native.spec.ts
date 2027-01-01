@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
@@ -6,6 +7,7 @@ import {V} from './fixtures/well-native';
 import {toPastureOrchardHatch} from './fixtures/asht-orchard-native';
 import {byInput,cache,camp,cacheFloor,cacheReturn,lambFooting,leaveRamRefuge,mapMarks,onTrail,orchard,pastureBoot,
   pastureLamb,pastureRead,ramFloor,ramRefuge,returnAllWayToPier,returnTrail,stageTrailMouth,stepWestOnTrail,trailLamb} from './fixtures/asht-pasture-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 

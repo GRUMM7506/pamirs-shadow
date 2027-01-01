@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {installLiveTaps} from './fixtures/preview-source-observers';
 import {expect,test,type TestInfo,type Page} from '@playwright/test';
 import type {Game} from '../src/game/game';
@@ -10,6 +11,7 @@ import {CLOUD,ROAD,END,APPROACH,RECEIPT,oldCloudVisits,cloudEndBoot,cloudEndArch
 import {cw,fine,oldLookout,cloudRoof,enterRoof,launch,fly,readStand} from './fixtures/rim-cloud-road-native';
 import {GLYPH_CHARS,GLYPH_H,glyphDef,textWidth,wrapText} from '../src/gfx/font';
 import {ZONES} from '../src/world/zones';
+quietPassages();
 type W=Window&{__game:Game};test.use({serviceWorkers:'block'});test.setTimeout(900000);
 const shot=(j:TrackNative,i:TestInfo,n:string)=>captureTrack(j,i,'235-'+n);
 const gate=(cold:boolean)=>expect.objectContaining({flag:APPROACH,x:73,y:0,w:4,h:1,closed:cold,physical:cold,allowed:!cold});

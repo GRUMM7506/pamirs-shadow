@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
@@ -10,6 +11,7 @@ import {restArch,riseFromRest,readArch,leaveArch,backToMirror} from './fixtures/
 import {approachArchDock,crossArchSill,toPlateRoom,receipts} from './fixtures/watermark-native';
 import {arch,gallery,mirror,oldGallery,mirrorFloor,hardMirrorFoot,noTrail,reverseGallerySill,reverseArchCrown,realSillDeath,readWatermark} from './fixtures/legacy-repair-native';
 import {roadBoot,readRoad,roadFromVillage,roadToCache,returnFromCache,upperRoadShore,villageRoadApproach,village,road,roadSecret,towerPurse,towerSecret,letter,delivery,basic} from './fixtures/road-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});test.setTimeout(240_000);
 

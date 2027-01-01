@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {BIT} from '../src/engine/input';
@@ -6,6 +7,7 @@ import {reedBoot} from './fixtures/reed-native';
 import {COTTON,NET,SPOOR,WAVES,MOOR,PASS,L,R,U,D,J,oldSpoor,oldWaves,oldNet,oldCotton,spoorArchive,yardHistory,netRead,safeNet,netRaw,netWrites,watchNetWrites,
  isolateNoDouble,netRightUp,startKnots,crossKnots,netLeftDown,netRepairVisit,actualNetLowerFromSpoor,actualNetLowerFromWaves,cottonApproach,cottonReturnToOldRepair,fromNetCotton,toNetCotton,netRepairReturn,netToWaves,wavesRoofDown,
  cottonRead,safeCotton,untilCotton,captureCotton,freshCotton,reedInventory,continuousKeys,cottonToTurn,cottonTurnToCatch,cottonToCatch,cottonReturnTop,cottonDryWalk,cottonRaceToCatch,cottonShelfFromCatch,cottonRetryRace,cottonLocalLaunch,cottonShallowVisit,cottonShallowReturn,type Stroke} from './fixtures/cotton-native';
+quietPassages();
 
 test.use({serviceWorkers:'block',launchOptions:{args:['--mute-audio'],...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})}});
 test.setTimeout(420_000);

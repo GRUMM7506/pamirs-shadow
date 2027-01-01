@@ -1,3 +1,4 @@
+import './helpers/quiet-passages';
 import {YARN_QUEST as Q,YARN_TWIST as Y,YARN_COPY} from '../src/story/expedition-yarn-quest';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';

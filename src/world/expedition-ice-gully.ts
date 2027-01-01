@@ -116,6 +116,8 @@ export function makeIceGully(boardLink=false,windLink=false):RoomDef {
       [52,11,93,15],[34,17,43,20],
       [45,31,55,36],[35,39,44,46],
       [28,46,35,50],[17,50,28,53],[12,54,20,57],[7,58,13,61],
+      // Sealed hollows beside the stairs read as tunnels; they are rock now.
+      [21,54,27,55],[14,58,20,61],
     ],
     steps:[...GULLY_HIGH_TREADS.map(([l,r,y]):[number,number,number]=>[l,r,y]),[44,51,14],[43,50,20],[38,45,23],[44,51,26],[38,45,29],[38,45,34],[44,51,36],[31,38,42],[26,33,48],[18,24,53],[13,19,57]],
   },ents,{

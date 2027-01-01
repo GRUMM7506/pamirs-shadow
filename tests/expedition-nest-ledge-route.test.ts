@@ -1,3 +1,4 @@
+import './helpers/quiet-passages';
 import {T} from '../src/engine/tilemap';
 import {VANE_LAYOUT as V} from '../src/world/vane-route';
 import {MovingPlatform} from '../src/game/entities/mech';

@@ -240,6 +240,7 @@ describe('набор: значения', () => {
     // виды Изнанки и баран Ашта живут в своих файлах и добавляют себя в общий список при загрузке
     await import('../src/game/entities/under');
     await import('../src/game/entities/flock');
+    await import('../src/game/entities/elites');
     expect(Object.keys(ENEMY_TUNE).sort()).toEqual(Object.keys(ENEMY_TYPES).sort());
     expect(Object.keys(BOSS_HP).sort()).toEqual(Object.keys(BOSS_NAMES).sort());
     const e = { hp: 4, maxHp: 4, coins: 3 };

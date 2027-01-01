@@ -1,3 +1,4 @@
+import './helpers/quiet-passages';
 import {WILLOW_ROOM as ROOM} from '../src/world/willow-route';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';

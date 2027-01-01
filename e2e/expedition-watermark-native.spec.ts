@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {BIT} from '../src/engine/input';
@@ -5,6 +6,7 @@ import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {alignSillLaunch,arch,archDock,archGate,archiveProof,approachArchDock,ascendTreads,crossArchSill,descendTreads,dropAcross,dry,gallery,galleryGate,galleryLanding,
   fromPlateRoom,hearPlate,mirror,plateXs,proof,purse,readWatermark,receipts,resonance,returnFromSillLip,sill,sillBoot,sillEchoes,sillJump,sillStart,toPlateRoom,watchSillEchoes,watermark,westMouth} from './fixtures/watermark-native';
 import {D,J,L,R,U} from './fixtures/well-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 

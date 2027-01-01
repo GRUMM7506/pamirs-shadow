@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type Page} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {T} from '../src/engine/tilemap';
@@ -11,6 +12,7 @@ import {
 } from './fixtures/asht-salt-native';
 import {healthy,trailCloseMap,trailMap,trailStored} from './fixtures/asht-trail-native';
 import {L,U,V} from './fixtures/well-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 

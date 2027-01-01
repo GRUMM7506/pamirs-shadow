@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {
@@ -10,6 +11,7 @@ import {
   CLAY_PRINT,DYE_PRINT,REST_ROOF,WEST_MOUTH,eastGrille,emptyMouth,enterRest,finishRestReading,leaveRest,lowGrille,
   lowerWorkshopApproach,restBench,restNativeRead,restServiceEast,restServiceWest,sitAtRest,
 } from './fixtures/rest-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(210_000);

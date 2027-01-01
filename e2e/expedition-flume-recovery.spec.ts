@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
@@ -6,6 +7,7 @@ import {bootFlume,FLUME,STORE,MILL,RETURN,BEACON,readFlume,at,cageAt,walkUntil,t
 import {D,J,L} from './fixtures/well-native';
 import {hopToward} from './fixtures/road-native';
 import {straightUp} from './fixtures/measure-native';
+quietPassages();
 
 type W=Window&{__game:Game};
 test.use({serviceWorkers:'block'});

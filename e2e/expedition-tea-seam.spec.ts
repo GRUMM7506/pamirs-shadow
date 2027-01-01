@@ -1,7 +1,9 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {HORN,TEA,hornBoot,stepAt,stepRead} from './fixtures/horn-native';
 import {walkCloud} from './fixtures/cloud-native';
 import {hornRoof,hornToTea,teaToHorn} from './fixtures/tea-native';
+quietPassages();
 
 test.use({serviceWorkers:'block',viewport:{width:960,height:540}});
 test.setTimeout(240_000);

@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {T} from '../src/engine/tilemap';
@@ -6,6 +7,7 @@ import {SHEARS_TALLY as A} from '../src/world/expedition-shears';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import type {LineJourney} from './fixtures/line-native';
 import {D,J,L,R,U,SHEARS,SETTLED,oldShears,shearsWheelDescent,shearsWheelAscent,netRaw,wheelRead,untilWheel,type Stroke} from './fixtures/asht-wheel-native';
+quietPassages();
 
 const X='KeyX';
 const wall=[A.wall,A.top,1,3] as const;

@@ -1,3 +1,4 @@
+import './helpers/quiet-passages';
 import {T} from '../src/engine/tilemap';
 import {MovingPlatform} from '../src/game/entities/mech';
 import {makeFlume} from '../src/world/expedition-flume';

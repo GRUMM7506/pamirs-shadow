@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import type {Loop} from '../src/engine/loop';
 import {BIT} from '../src/engine/input';
@@ -7,6 +8,7 @@ import {useAllFuel} from './fixtures/bats-native';
 import {futureRects,marks,reachMarksLadder} from './fixtures/chalk-native';
 import {acceptedTouch,auditTouches,L,R} from './fixtures/well-native';
 import {ascendFaultBench,attack,clearBothRimTiles,crossFault,crossFaultSump,descendFaultBench,dropFaultBench,eastFaultRidge,earnChalk,fault,faultBoot,faultFuture,fromDryChalkToMarksLadder,light,observeFault,reachMarks,returnMarks,surveyGround,surveyStance,westFaultRidge,westPoolBank,westPoolReturn} from './fixtures/fault-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 

@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type Page,type TestInfo} from '@playwright/test';
 import type {Loop} from '../src/engine/loop';
 import type {Game} from '../src/game/game';
@@ -10,6 +11,7 @@ import type {MillBalance} from '../src/game/entities/mill';
 import type {AdjacentCells} from '../src/gfx/adjacent-cells';
 import {BIT} from '../src/engine/input';
 import {auditTouches,type FannWindow} from './fann-input';
+quietPassages();
 
 type Native=Window & {__game:Game;__loop:Loop};
 const slot='expedition4:pamir_shadow_slot_0';

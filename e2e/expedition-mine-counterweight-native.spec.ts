@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type Page,type TestInfo} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import type {Game} from '../src/game/game';
@@ -7,6 +8,7 @@ import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {D,J,L,R,U,type WellNative} from './fixtures/well-native';
 import {ascendOrdinary,enterMineFromPool,hatch,mine,mineBoot,readMine,readMineCounterweight,returnToPool} from './fixtures/mine-native';
 import {pool} from './fixtures/pool-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 type W=Window&{__game:Game};

@@ -243,7 +243,7 @@ test('090 Normal completes all phases using only native input and Dash/Light, wi
     if(oldBoss!==b.hp||oldHp!==p.hp){trace.push([t,b.hp,p.hp,Math.round(p.player.cx),b.state,b.phase,p.light]);oldBoss=b.hp;oldHp=p.hp;}
   }
   expect({dead:b.dead,hp:b.hp,playerHp:p.hp,deaths:save.deaths,win:save.flags['boss:shadow'],phases:[...phases]},JSON.stringify({t,tells:[...tells],trace:trace.slice(-22)})).toEqual({
-    dead:true,hp:0,playerHp:5,deaths:0,win:1,phases:[1,2,3],
+    dead:true,hp:0,playerHp:1,deaths:0,win:1,phases:[1,2,3],
   });
   expect([...tells].sort()).toEqual([1,2,3,5,6,7]);expect(attackFrames).toBeGreaterThan(10);
   expect(save.coins).toBe(57);expect(f.stored).toHaveLength(1);

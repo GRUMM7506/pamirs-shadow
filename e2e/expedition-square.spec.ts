@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import { EXPEDITION } from '../src/world/expedition';
 import { touchPoints } from './touch-points';
 import { test, expect, type Page } from '@playwright/test';
@@ -5,6 +6,7 @@ import type { DevApi } from '../src/dev';
 import type { Game } from '../src/game/game';
 import type { Play } from '../src/game/play';
 import type { Loop } from '../src/engine/loop';
+quietPassages(/all city and gorge encounters/);
 
 type W = Window & { __game: Game; __loop: Loop; __dev: DevApi };
 const keys: Record<string, string> = {

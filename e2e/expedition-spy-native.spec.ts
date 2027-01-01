@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type Page} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
@@ -8,6 +9,7 @@ import {beach,spy,net,album,inventory,safe,f,spyBoot,readSpy,beachUpper,beachLow
 import {D,L,R,U} from './fixtures/well-native';
 import {hopToward} from './fixtures/road-native';
 import {stepDown,straightUp} from './fixtures/measure-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 // The full Beach approach includes existing platforming; allow headroom for a shared VM.

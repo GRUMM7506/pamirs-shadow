@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {test,expect} from '@playwright/test';
 import type {Loop} from '../src/engine/loop';
 import {BIT} from '../src/engine/input';
@@ -5,6 +6,7 @@ import {FannTouch,type FannWindow} from './fann-input';
 import {acceptedTouch,auditTouches,core,D,dry,J,L,R,U} from './fixtures/well-native';
 import {brace,cache,crossCrystalUpper,crystal,drip,dripBoot,enterDrip,enterHiddenCoin,fromDripChock,jumpOpenGap,
   leaveDrip,observeDrip,outOfHiddenCoin,pulseExit,toDripChock,whileWarned} from './fixtures/drip-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 

@@ -846,6 +846,10 @@ export abstract class Boss extends Enemy {
   hit(p: Play): number {
     return p.rules.heavy ? 2 : 1;
   }
+  /** У стража свой темп (bossTempo): второй раз его не ускоряем. */
+  override paced(_p: Play): boolean {
+    return false;
+  }
   override touchHit(p: Play): number {
     return this.touchDamage > 0 && this.heavyNow ? this.touchDamage * this.hit(p) : this.touchDamage;
   }
@@ -972,8 +976,7 @@ export abstract class Boss extends Enemy {
     p.flashColor = '#ffffff';
     p.shake(8, 40);
     if (!p.rush) this.grantVictoryCoins(p);
-    p.heal(99);
-    p.light = p.save.lightMax;
+    // победа не лечит и не наполняет свет: до чайханы доходишь тем, что осталось
     sound.sfx('upgrade');
     sound.music(p.zone.music);
     if (!p.rush) p.victory = { title: this.title, t: 0, color: this.color, head: this.victoryHead };

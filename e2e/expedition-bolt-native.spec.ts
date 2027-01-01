@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type Page} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import type {Loop} from '../src/engine/loop';
@@ -10,6 +11,7 @@ import {
   workFromRoof,workFromWest,
 } from './fixtures/bolt-native';
 import {D,J,L,R,U,V,type WellNative} from './fixtures/well-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 const writeFlag=(key:string,value:number)=>({[key]:value});

@@ -6,6 +6,7 @@ import {CHASM_VOLLEY} from '../../world/chasm-route';
 import { EAGLE_NEST_LAYOUT,isAuthoredEagleNest } from '../../world/expedition-eagle-nest';
 import { isAuthoredWindLedge } from '../../world/expedition-wind-ledge';
 /** Враги: 19 видов с разным поведением и читаемыми телеграфами атак. */
+import { danger } from '../../world/expedition-danger';
 import { TILE, VIEW_H, VIEW_W } from '../../config';
 import { animFrame, drawFrame, getAtlas, type Frame } from '../../gfx/atlas';
 import { PK } from '../../gfx/particles';
@@ -50,6 +51,12 @@ export abstract class Enemy extends Entity {
   dazzleT = 0;
   /** Лёгкий: тяжёлый удар подбрасывает. */
   light = false;
+  /** Тяжёлый: на «Сложном» касание снимает два сердца. */
+  brute = false;
+  /** Живёт в воде. */
+  swims = false;
+  /** Накопленная доля лишнего шага (темп сложности). */
+  private paceT = 0;
   /** Вид (набор кадров в enemysprites.ts). Пусто — старая отрисовка (стражи). Только картинка. */
   mobLook = '';
   private kitC: MobKit | null = null;
@@ -104,6 +111,22 @@ export abstract class Enemy extends Entity {
   setState(s: number): void {
     this.state = s;
     this.stateT = 0;
+  }
+
+  override touchHit(p: Play): number {
+    return this.touchDamage * (this.brute && p.rules.mobHeavy ? 2 : 1);
+  }
+
+  /**
+   * Пора ли сделать лишний шаг в этом кадре. Авторские поединки (challengeOnly) идут своим темпом;
+   * пловцов не ускоряем: в воде герой сам медленный и уйти от рывка уже не успел бы.
+   */
+  paced(p: Play): boolean {
+    if (!danger || this.challengeOnly || this.swims) return false;
+    this.paceT += p.rules.mobTempo - 1;
+    if (this.paceT < 1) return false;
+    this.paceT--;
+    return true;
   }
 
   /** Щит отражает удар с этой стороны? */
@@ -738,6 +761,7 @@ function swimMove(e: Enemy, p: Play, vx: number, vy: number): [boolean, boolean]
 export class Fish extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 14, 7, 3);
+    this.swims = true;
     this.anim = 'fish';
     this.mobLook = 'fish';
     this.flies = true;
@@ -798,6 +822,7 @@ export class Fish extends Enemy {
 export class Jelly extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 12, 9, 3);
+    this.swims = true;
     this.anim = 'jelly';
     this.mobLook = 'jelly';
     this.flies = true;
@@ -904,6 +929,7 @@ export class Crab extends Enemy {
 export class Guardian extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 14, 13, 6);
+    this.brute = true;
     this.anim = 'guardian';
     this.mobLook = 'guardian';
     this.coins = 8;
@@ -1188,6 +1214,10 @@ export class CrystalBug extends Enemy {
     for(let i=1;i<=steps;i++)if(p.map.solidRect(this.cx+dx*i/steps,this.cy+dy*i/steps,1,1))return false;
     return true;
   }
+  /** Часовой Расщелины — авторская засада с выверенным ритмом: сложность её не ускоряет. */
+  override paced(p: Play): boolean {
+    return !this.chasmSentry && super.paced(p);
+  }
   override shoot(p:Play,speed:number,spread=0,grav=0,color='#ff3d8b'):void {
     if(!this.chasmSentry){super.shoot(p,speed,spread,grav,color);return;}
     const a=Math.atan2(p.player.cy-this.cy,p.player.cx-this.cx)+spread;
@@ -1409,6 +1439,7 @@ export class Eagle extends Enemy {
 export class Golem extends Enemy {
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 20, 26, 26);
+    this.brute = true;
     this.anim = 'golem';
     this.mobLook = 'golem';
     this.coins = 30;
@@ -1467,6 +1498,7 @@ export class Knight extends Enemy {
   combo = 0;
   constructor(p: Play, tx: number, ty: number) {
     super(p, tx, ty, 12, 15, 9);
+    this.brute = true;
     this.anim = 'knight';
     this.mobLook = 'knight';
     this.coins = 12;

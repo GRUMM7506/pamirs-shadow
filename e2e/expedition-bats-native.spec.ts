@@ -1,8 +1,10 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import type {SaveData} from '../src/game/save';
 import {acceptedTouch,auditTouches,dry} from './fixtures/well-native';
 import {FANN_TRAIL as F} from '../src/world/fann-trail';
 import {actualTalk,advanceTalk,approachActor,bats,batsBoot,crystal,dark,done,echo,entry,entryBottom,fromCrystalShoulder,joinBats,L,letter,maze,R,readBats,reply,returnEntry,scheme,somon,song,U,toCrystalShoulder,toEntryDeck,toMazeShelf,toRefuge,useAllFuel,v3} from './fixtures/bats-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 

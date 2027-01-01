@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import type {Play} from '../src/game/play';
 import {BIT} from '../src/engine/input';
@@ -8,6 +9,7 @@ import {boardCabin,deck,dry,enterResonance,exitResonance,future,lowerArrived,mir
   receipts,resonance,resonanceBoot,rideLift,upperArrived,waitLift} from './fixtures/resonance-native';
 
 import {D,J,L,R} from './fixtures/well-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 

@@ -1,8 +1,10 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type TestInfo} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {BOSS,HOOK,oldTrack,oldBosses,historic,oldHistory,oldFlags,trackRead,safeTrack,netRaw,netWrites,watchNetWrites,trackGate,rawOpen,revokeTrackProof,restoreTrackProof,captureTrack,dryTrackWalk,trackLaunchToUpper,trackToRear,rearTrackReturn,continuousTrackKeys,startSled,boardSled,sledWindow,sledLandMarker,readTrackMarker,type TrackNative,type Stroke} from './fixtures/pamir-track-native';
 import {BACK,TRACK,TRACK2,TRACK3,ROPE,BEACON,D,R,L,J,U,oldTrackTwo,trackTwoRead,trackOneEarnedDeck,oneToCollar,untilTwo,twoToOne,twoInitial,oneCollarToNet,oneNetToLever,trackOneToTwo,twoInventory,twoFine,waitGust,gustGap,twoLowerRetry,twoLowerRetryTouch,twoUpperRetry,twoUpperRetryTouch,twoLowerToUpper,twoUpperToLower} from './fixtures/pamir-track-two-native';
+quietPassages();
 test.use({serviceWorkers:'block'});test.setTimeout(240_000);
 
 test('193: imported Track Two checkpoint requires genuine rooted Track One, canonical Hook and Leopard and actual visited linkage; old Track One independent',async({browser,baseURL})=>{

@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import type {SaveData} from '../src/game/save';
@@ -10,6 +11,7 @@ import {camp,lambFooting,mapMarks,orchard,pastureBoot,stepWestOnTrail,type Pastu
 import {healthy,pasture,pier,trail,trailBoot,trailCloseMap,trailMap,trailStored} from './fixtures/asht-trail-native';
 
 import {J,L,R,V} from './fixtures/well-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 

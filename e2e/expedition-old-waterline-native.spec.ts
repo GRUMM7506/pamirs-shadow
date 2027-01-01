@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type Page} from '@playwright/test';
 import type {SaveData} from '../src/game/save';
 import type {Lang} from '../src/game/settings';
@@ -5,6 +6,7 @@ import {D,J,L,R,U,wellBoot} from './fixtures/well-native';
 import {album,beachApron,beachLower,beachUpper,readSpy,spyBoot,throughSpy} from './fixtures/spy-native';
 import {routeProof} from './fixtures/rigger-native';
 import {press,readOut,readQuest} from './fixtures/side-quests-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(420_000);

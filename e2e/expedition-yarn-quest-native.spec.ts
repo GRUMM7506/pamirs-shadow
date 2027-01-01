@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type Browser,type Page,type TestInfo} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
@@ -27,6 +28,7 @@ import {hopToward} from './fixtures/road-native';
 import {quietUntil,SHEARS,SETTLED,shearsBoot,shearsRead,toStation} from './fixtures/shears-native';
 import {CANOPY,HISTORY,WOOL,woolBoot,woolRead,waitYarnCycle,WEST} from './fixtures/wool-native';
 import {D,L,R,U,type WellNative} from './fixtures/well-native';
+quietPassages();
 
 type W=Window&{__game:Game};
 const key='expedition4:pamir_shadow_slot_0';

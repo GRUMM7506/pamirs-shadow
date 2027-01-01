@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {settleJournalCapture} from './fixtures/journal-capture';
 import {expect,test,type Page,type TestInfo} from '@playwright/test';
 import type {Game} from '../src/game/game';
@@ -9,6 +10,7 @@ import {earnChalk,crossFault} from './fixtures/fault-native';
 import {earnRim,reachDryFaultHatch,enterMirror,mirrorUpperDeck} from './fixtures/mirror-native';
 import {trulyAlign,crossFromMirror,ropeAnchor,tieRope,toRopeRoof,roofToMarks,inspectRope} from './fixtures/rope-native';
 import {kitchenAdvance as advanceTalk} from './fixtures/kitchen-native';
+quietPassages();
 
 type J=Awaited<ReturnType<typeof chalkBoot>>;
 async function journalState(page:Page){return page.evaluate(()=>{

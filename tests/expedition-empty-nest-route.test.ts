@@ -1,3 +1,4 @@
+import './helpers/quiet-passages';
 import {EMPTY_NEST_ROOM as ROOM} from '../src/world/empty-nest-route';
 import {expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';

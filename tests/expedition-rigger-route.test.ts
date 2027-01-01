@@ -1,3 +1,4 @@
+import './helpers/quiet-passages';
 import {T} from '../src/engine/tilemap';
 import {makeRigger} from '../src/world/expedition-rigger';
 import {makeUpperPierRoom,UPPER_PIER_LAYOUT as C,UPPER_PIER_NET,UPPER_PIER_ROOM as CROWN} from '../src/world/expedition-upper-pier';

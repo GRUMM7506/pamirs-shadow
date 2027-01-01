@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {BIT} from '../src/engine/input';
@@ -7,6 +8,7 @@ import {hopToward} from './fixtures/road-native';
 import {frameBoot,oldHall} from './fixtures/under-frame-native';
 import {oldCutForLamp,oldFrameForLamp,oldLamp,lampRead,lamp,lampSafe,letter,cut,frame,hall,waves,retake,keep,purse,D,J,L,R,
  fromCut,toCut,fromFrame,toFrame,downRoof,downSwitchback,upSwitchback,armLamp,waitPhase,lampUp,gapCatch,gapBack,hallLetter,returnFrame,returnHall,pressView,followLamp} from './fixtures/under-lamp-native';
+quietPassages();
 
 test.use({serviceWorkers:'block',launchOptions:{args:['--mute-audio'],...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})}});
 test.setTimeout(600_000);

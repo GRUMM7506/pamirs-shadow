@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {at,readFlume,verifyBlocked} from './fixtures/flume-native';
 import {D,J,U,acceptedTouch,auditTouches} from './fixtures/well-native';
@@ -7,6 +8,7 @@ import {camp} from './fixtures/poplars-native';
 import {forkBoot,readFork} from './fixtures/survey-fork-native';
 import {NEST,OBSERVED,SHORE,SPLIT_ROOM,SPLIT_SHAPE,readSplit,reedToLowerSplitHatch,reachSplitFloor,
   toSplitMarkDry,splitMarkToRoof,liftReedBack,splitTopology,walkSplitWet} from './fixtures/split-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(330_000);

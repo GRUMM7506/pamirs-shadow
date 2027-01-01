@@ -18,7 +18,7 @@ export function makeFrescoHall(palmLink=false){return build(FRESCO_HALL_ROOM,'З
     [1,1,9,4],[17,1,28,3],[29,1,57,2],[58,1,66,4],...(palmLink?[[67,1,72,3],[77,1,83,3]] as [number,number,number,number][]:[[67,1,83,3] as [number,number,number,number]]),[84,1,88,15],
     [1,11,16,16],[26,11,29,15],[30,12,32,15],[33,15,55,15],
     [56,12,60,15],[61,11,83,15],
-    [1,17,3,22],[26,17,28,22],
+    [1,17,3,22],[26,16,29,16],[26,17,28,22],
   ],
   steps:[...FRESCO_HALL_ACCESS,...FRESCO_HALL_RESTORATION,...FRESCO_HALL_WALKWAYS,...(palmLink?L.hallSteps:[])]
     .map(([l,r,y]):[number,number,number]=>[l,r,y]),

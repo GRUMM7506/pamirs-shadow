@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import type {Loop} from '../src/engine/loop';
 import {BIT} from '../src/engine/input';
@@ -8,6 +9,7 @@ import {useAllFuel} from './fixtures/bats-native';
 import {attack,fault} from './fixtures/fault-native';
 import {earnRim,enterMirror,exitMirror,faultHatchToMarks,inspectMirror,mirror,mirrorBoot,mirrorWestMouth,mirrorRefillBench,resonance,
   mirrorStance,mirrorUpperDeck,reachDryFaultHatch,reachFaultFromCave,turnMirror,upperAfterRefill,verifyMirror} from './fixtures/mirror-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 

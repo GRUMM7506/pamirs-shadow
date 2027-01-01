@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {CUT_WORDS} from '../src/story/expedition-under-cut';
@@ -10,6 +11,7 @@ import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
 import {watchNetWrites,netRaw,netWrites} from './fixtures/pamir-track-native';
 import {ROAD as ECHO_ROAD,RECEIPT as ECHO_RECEIPT,echoControl,echoRead,continuousTrackKeys} from './fixtures/rim-echo-road-native';
+quietPassages();
 
 test.use({serviceWorkers:'block',launchOptions:{args:['--mute-audio'],...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})}});
 test.setTimeout(600_000);

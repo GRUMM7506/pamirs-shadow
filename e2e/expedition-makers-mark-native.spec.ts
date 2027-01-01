@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type Page} from '@playwright/test';
 import type {SaveData} from '../src/game/save';
 import {D,R,V,core} from './fixtures/well-native';
@@ -8,6 +9,7 @@ import {VAULT,YARD,lineBoot} from './fixtures/line-native';
 import {enterVault,lineEastToVaultMouth,yardApproachToLine} from './fixtures/vault-native';
 import {enterRest,finishRestReading,leaveRest,restServiceWest,sitAtRest} from './fixtures/rest-native';
 import {press,readOut,readQuest} from './fixtures/side-quests-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(420_000);

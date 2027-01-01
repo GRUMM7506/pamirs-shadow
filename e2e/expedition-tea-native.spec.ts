@@ -1,9 +1,11 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {verifyBlocked} from './fixtures/flume-native';
 import {TRUE} from './fixtures/line-native';
 import {D,J,U} from './fixtures/well-native';
 import {bodySnapshot,CLOUD,HORN,TEA,THREADS,WEST,CALLED,MOUTHS,hornBoot,cloudToHorn,hornToCloud,stepAt,stepRead} from './fixtures/horn-native';
 import {FREED,SERVED,TEA_FACE,hornRoof,hornToTea,teaUpper,teaDown,teaToHorn,hornFromRoof,teaStation,teaRead,waitTea,teaArchive} from './fixtures/tea-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(240_000);

@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import type {SaveData} from '../src/game/save';
 import {T} from '../src/engine/tilemap';
@@ -8,6 +9,7 @@ import {FRAME_WORDS} from '../src/story/expedition-frame';
 import {hallRead,restAtBed,standFromBed} from './fixtures/under-hall-native';
 import {frameBoot,frameRead,hall,frame,purse,keep,good,hallCollar,enterFrame,frameUpper,midGallery,
   crossGap,lowerView,returnFrame,returnHall,missGap,retryGap,pressView,airView,D,J,U} from './fixtures/under-frame-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(240_000);

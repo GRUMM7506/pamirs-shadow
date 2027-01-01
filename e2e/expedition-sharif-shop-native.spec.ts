@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {settleJournalCapture} from './fixtures/journal-capture';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
@@ -10,6 +11,7 @@ import {T} from '../src/engine/tilemap';
 import {advanceOnce,arch,archWestLanding,dry,eastAcrossArch,eastLiftRise,enterShopEast,finishShopSpeech,keeper,keys,mirror,noBoot,passLanes,proof,readShop,receipts,
   resonance,shop,sill,shopBoot,shopToEast,shopToWest,speakAtUsto,toArchBench,toRightOfArchBoard,toUsto,westToShop,workshop} from './fixtures/sharif-shop-native';
 import {J,L,R} from './fixtures/well-native';
+quietPassages();
 
 type W=Window&{__game:Game};type JNative=Awaited<ReturnType<typeof shopBoot>>;
 async function bootJournalState(page:Page){

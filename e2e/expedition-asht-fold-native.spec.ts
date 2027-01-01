@@ -1,3 +1,4 @@
+import { quietPassages, refillHearts } from './quiet-passages';
 import { mkdir, writeFile } from 'node:fs/promises';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
@@ -14,6 +15,7 @@ import {camp,lambFooting,orchard,pastureBoot,stepWestOnTrail} from './fixtures/a
 import {healthy,pasture,trailBoot,trailStored} from './fixtures/asht-trail-native';
 import {hopToward} from './fixtures/road-native';
 import {L,R,V} from './fixtures/well-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 
@@ -278,6 +280,9 @@ test('137 Fold • genuine Normal sword-only victory clears the expanded last st
   await finishFoldTalk(j);
   expect(await foldRead(page)).toMatchObject({room:fold,coins:81,shards:0,flags:{[victory]:1,'talk:kh1':1}});
   expect((await trailStored(page)).coins).toBe(81);
+  // Победа сердец не возвращает. Дальше проверяется дорога, а не раны: сердца доливает сам сценарий.
+  expect((await foldRead(page)).hp).toBe(done.hp);
+  await refillHearts(page);
   await leaveFoldArena(j);await enterFold(j);
   expect(await foldRead(page)).toMatchObject({room:fold,...healthy,boss:null,coins:81,shards:0,flags:{[victory]:1,'talk:kh1':1},
     bosses:[khurshed],people:[expect.objectContaining({id:khurshed})]});

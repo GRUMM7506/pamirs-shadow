@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {at,readFlume,verifyBlocked} from './fixtures/flume-native';
 import {L,R,U,acceptedTouch,auditTouches} from './fixtures/well-native';
@@ -5,6 +6,7 @@ import {REED,POST,reedBoot,reedDrop,auditReedWrites,reedInventory} from './fixtu
 import {NEST,OBSERVED,SHORE,SPLIT_ROOM,splitTopology} from './fixtures/split-native';
 import {WILLOW,OXBOW,NEST_PAYOFF,NEST_SHAPE,readNest,splitHighToWest,splitHighToNest,nestIntoSplit,climbSplitWest,
   takeRealTwigs,twigToPerch,perchToEast,returnFromLowerNest,pickBoarPhase,retreatFromBoarWarning} from './fixtures/empty-nest-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(330_000);

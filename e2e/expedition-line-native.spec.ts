@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
@@ -10,6 +11,7 @@ import {
   dropLine,riseLine,lineEastToYard,lineToRail,lineToStairs,railFromOldGallery,railToOldGallery,stairsToLine,untilPhysical,
   yardBypassToWest,yardEastOntoLedgerBypass,yardLedgerVision,yardOldEastToCenter,yardWestOntoLedgerBypass,yardWestToLine,
 } from './fixtures/line-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(240_000);

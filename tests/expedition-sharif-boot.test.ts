@@ -1,3 +1,4 @@
+import './helpers/quiet-passages';
 import { expect,test,vi } from 'vitest';
 import { sound } from '../src/audio/sound';
 import { MOVE,TILE } from '../src/config';

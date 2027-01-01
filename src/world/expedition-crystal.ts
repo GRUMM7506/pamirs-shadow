@@ -37,7 +37,7 @@ const c=CRYSTAL_LAYOUT;
 export const crystalWalk=build('k_crystal','Кристальный ход',-15,10,['01110','11011','10001','00001'],{
   sealBoundaries:true,piers:[],
   blocks:[
-    [0,28,10,42],[18,28,26,42],[27,28,42,33],
+    [0,28,10,42],[18,28,26,42],[27,28,42,33],[27,34,28,42],
     [1,43,10,49],[11,43,15,43],[11,44,12,49],[18,43,28,49],
     // Leave the two-tile hatch lane clear of the old left-side beetle patrol.
     [...c.westBaffle],

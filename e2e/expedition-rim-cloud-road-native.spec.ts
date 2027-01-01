@@ -1,9 +1,11 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type TestInfo} from '@playwright/test';
 import type {Game} from '../src/game/game';import type {Play} from '../src/game/play';
 import {auditTouches,type FannWindow} from './fann-input';
 import {safeTrack,captureTrack,watchNetWrites,netRaw,netWrites,type TrackNative,type Stroke} from './fixtures/pamir-track-native';
 import {snowSlot} from './fixtures/pamir-track-ten-native';
 import {CLOUD,ROAD,GATE,RECEIPT,oldCloudVisits,cloudRoadBoot,cloudRoadRead,cw,fine,oldLookout,cloudRoof,enterRoof,launch,retry,fly,readStand,retreat,returnCloud,windTouch,continuousTrackKeys,L,R,J,U,T} from './fixtures/rim-cloud-road-native';
+quietPassages();
 type W=Window&{__game:Game};test.use({serviceWorkers:'block'});test.setTimeout(540000);
 const gate=(closed:boolean)=>expect.objectContaining({flag:GATE,x:103,y:0,w:4,h:1,closed,physical:closed,allowed:!closed});
 const shot=(j:TrackNative,i:TestInfo,n:string)=>captureTrack(j,i,'234-'+n);

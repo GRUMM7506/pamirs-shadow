@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type TestInfo} from '@playwright/test';
 import type {Play} from '../src/game/play';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
@@ -6,6 +7,7 @@ import {safeTrack,rawOpen,captureTrack,continuousTrackKeys,type TrackNative,type
 import {sixFine} from './fixtures/pamir-track-six-native';
 import {trackTenRead,snowSlot,untilTen} from './fixtures/pamir-track-ten-native';
 import {PIVOT,COIN,SCALE,DISCOVER,ENTRY,F,four,flags,visits,coinBoot,coinState,pivotRise,pivotToCoin,coinToPivot,coinWest,coinToScale,scaleToCoin,coinEast,coinRetry,coinMeasures,coinLift,scaleFlags,scaleVisits,coinDrop,settle,scaleBoard,scaleDisembark,coinLedgeToWest,L,R,U,D,J} from './fixtures/ruins-coin-native';
+quietPassages();
 test.use({serviceWorkers:'block'});test.setTimeout(360_000);
 const gate=(f:readonly[number,number,number,number],flag:string,closed:boolean)=>expect.objectContaining({x:f[0],y:f[1],w:f[2],h:f[3],flag,closed,physical:closed,allowed:!closed});
 test('206: genuine ordinary historical Pivot, each mandatory key physically cold, actual hidden Coin and reciprocal with no kit, no disclosure',async({page},info)=>{

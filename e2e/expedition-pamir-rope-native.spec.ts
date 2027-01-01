@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {installPureObservers} from './fixtures/preview-source-observers';
 import {expect,test} from '@playwright/test';
 import type {AdjacentCells} from '../src/gfx/adjacent-cells';
@@ -7,6 +8,7 @@ import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {BOSS,HOOK,oldBosses,historic,oldHistory,oldFlags,oldTrack,trackRead,trackInitial,safeTrack,netRaw,netWrites,watchNetWrites,ropeGate,rawOpen,revokeTrackProof,restoreTrackProof,captureTrack,dryTrackWalk,hopToward,riseTrack,continuousTrackKeys,type Stroke,type TrackNative} from './fixtures/pamir-track-native';
 import {lawfulTrackNine,oldTrackTen,trackTenRead,nineToTenRoof,nineToTen,tenControl,snowSlot,untilTen} from './fixtures/pamir-track-ten-native';
 import {TRACK,TRACK9,TRACK10,ROPE,BACK,BEACON,D,J,R,L,U,SNOW,oldRope,trailVisits,snowEarnedFlags,ropeFaces as F,snowProof,snowPerchToControl,snowControlToRoof,throughRopeRoof,throughRopeBottom,ropeClimb,ropeDescend,oldSledToBottom,sledAtWinch,sledWinchToBottom,snowRoofToVista,snowVistaToRoof} from './fixtures/pamir-rope-native';
+quietPassages();
 test.use({serviceWorkers:'block'});test.setTimeout(480_000);
 
 test('202: legitimate old independent checkpoints remain valid and Rope requires complete old rooted chain, actual prior visits and exact Snow numeric1',async({browser,baseURL})=>{

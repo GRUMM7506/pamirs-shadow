@@ -1,8 +1,10 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
 import {bodySnapshot,CLOUD,cloudBoot,crossGap,enterCloud,lookout,SHEARS,stepAt,stepRead,walkCloud,backToGap,returnShears} from './fixtures/cloud-native';
 import {toStation} from './fixtures/shears-native';
+quietPassages();
 
 type W=Window&{__game:Game};
 test.use({serviceWorkers:'block'});

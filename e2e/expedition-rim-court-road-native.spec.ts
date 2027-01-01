@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type TestInfo} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
@@ -5,6 +6,7 @@ import {auditTouches,type FannWindow} from './fann-input';
 import {safeTrack,captureTrack,watchNetWrites,netRaw,netWrites,type TrackNative,type Stroke} from './fixtures/pamir-track-native';
 import {snowSlot} from './fixtures/pamir-track-ten-native';
 import {WATCH,ROAD,GATE,RECEIPT,READY,HATCH,T,oldCourtFlags,oldCourtVisits,courtBoot,courtRead,courtWait,oldApron,courtRoof,courtEnterRoof,courtControl,courtArm,courtFirst,courtSecond,courtLeave,courtLeaveLower,firstRetry,secondRetry,windFine,windTouch,continuousTrackKeys,L,R,J,U,C,drop} from './fixtures/rim-court-road-native';
+quietPassages();
 type W=Window&{__game:Game};
 test.use({serviceWorkers:'block'});test.setTimeout(540_000);
 const gate=(closed:boolean)=>expect.objectContaining({flag:GATE,x:13,y:0,w:4,h:1,closed,physical:closed,allowed:!closed});

@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type Page} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {BIT} from '../src/engine/input';
@@ -9,6 +10,7 @@ import {camp,campRead,carriedLambs,downPasture,enterCamp,escapePier,finishUmed,f
   oldCampBoot,openUmed,returnPasture,salt,saveCamp,stagePastureCamp,upFromPen} from './fixtures/asht-camp-native';
 import {L,R,U,V} from './fixtures/well-native';
 import {hopToward} from './fixtures/road-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 

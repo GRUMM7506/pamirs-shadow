@@ -16,7 +16,7 @@ const well = build(RUINS_WELL_ROOM,'Колодец',-16,5,['11','10','11'], {
     // ladder ribs; the broad east upper gallery is an interior, not an exit.
     [1,1,8,5],[1,11,6,18],[19,1,29,2],[31,1,49,3],[50,1,58,6],
     [23,5,26,7],[41,11,44,16],[45,13,58,16],[23,15,38,16],
-    [24,18,28,22],[24,25,28,29],[1,19,4,22],
+    [24,17,28,22],[24,25,28,29],[1,19,4,22],
     // A built stair into the bottom catch basin, with a useful landing
     // at each change of level and clear jumps on the way back.
     [1,28,7,49],[8,30,9,49],[10,33,23,49],[24,36,27,49],

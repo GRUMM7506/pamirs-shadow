@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type TestInfo} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
@@ -7,6 +8,7 @@ import {safeTrack,captureTrack,watchNetWrites,netRaw,netWrites,type TrackNative,
 import {snowSlot} from './fixtures/pamir-track-ten-native';
 import {oldHall} from './fixtures/under-frame-native';
 import {CUT,ROAD,GATE,RECEIPT,T,oldEchoVisits,echoBoot,echoRead,echoControl,echoTouch,continuousTrackKeys,R,D,J,U,C,V} from './fixtures/rim-echo-road-native';
+quietPassages();
 type W=Window&{__game:Game};test.use({serviceWorkers:'block'});test.setTimeout(900000);
 const shot=(j:TrackNative,i:TestInfo,n:string)=>captureTrack(j,i,'237-'+n);
 const oldHallFlags={...oldHall.flags};

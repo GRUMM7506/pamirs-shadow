@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {T} from '../src/engine/tilemap';
@@ -13,6 +14,7 @@ import {
   lineVaultMouthToEast,quenchToWorkingBench,topAfterOpposedGrips,vaultAim,vaultBench,vaultLeftGrip,vaultOpposedGrip,
   vaultRead,vaultToCatch,vaultToRealQuench,yardApproachToLine,
 } from './fixtures/vault-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(240_000);

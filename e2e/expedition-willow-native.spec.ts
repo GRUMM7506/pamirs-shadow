@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
@@ -10,6 +11,7 @@ import {straightUp} from './fixtures/measure-native';
 import {SPOOR,WILLOW_DRY,beforeAlbasty,eastToWillowRoofBank,fromOxbowCheckpoint,nestIntoWillow,nestToWest,
   oxbowBeforeWillow,oxbowIntoWillow,readWillow,returnOldCacheBank,willowIntoOxbow,
   willowRoof,willowRoofToBank,willowToNest} from './fixtures/willow-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(300_000);

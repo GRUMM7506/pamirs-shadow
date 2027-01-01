@@ -34,7 +34,6 @@ const air:readonly Box[]=[
   [117,25,129,31],[118,29,133,32],
   [137,25,145,42],[124,37,146,42],[132,41,136,51],[124,48,137,51],
   [44,28,51,43],[40,41,53,45],
-  [63,29,78,31],[65,31,76,32],
 ];
 export const REED_SEA_TREADS:readonly Span[]=[
   [117,121,28],[124,129,28],[124,129,30],[...a.dryNet],
@@ -144,7 +143,7 @@ export function makeReedSea(campLink=false,edgeLink=false,poplarLink=false,whisp
       ...(poplarLink?[[137,43,140,43],[145,43,146,43],[101,61,102,66],[107,61,109,66]] as Box[]:[]),[119,19,121,23]],
     steps:[...REED_SEA_TREADS,...(poplarLink?REED_POPLAR_TREADS:[])].map(s=>[...s]),
     pockets:[[126,48,129,48],[125,49,131,49],[124,50,131,51]],
-    water:[[64,29,77,32],[120,33,129,33]],
+    water:[[120,33,129,33]],
   },ents,{zone:'tugai',indoor:false,sceneryDensity:.014,platformRating:4,puzzleRating:2,
     note:'Сухие берега и тихая нижняя кромка. Шорох в тростнике предупреждает о живом прыгуне.'}));
   return service&&poplarLink?mountReedService(room):room;

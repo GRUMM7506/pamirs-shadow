@@ -1,3 +1,4 @@
+import { quietPassages, refillHearts } from './quiet-passages';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import type { BossBot } from '../src/bot';
 import type { Leopard } from '../src/game/entities/bosses';
@@ -11,6 +12,7 @@ import type { Gate } from '../src/game/entities/mech';
 import { TUGAI_CITY_RETURN_GATE } from '../src/world/tugai-city-return';
 import type { WaterGaugeRope } from '../src/game/entities/water-gauge-rope';
 import { auditTouches,FannTouch,type FannWindow } from './fann-input';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 type W=Window & {__game:Game;__loop:Loop};
@@ -2664,6 +2666,7 @@ test('Пик: настоящий вход, возврат до агро, поб�
   expect(won).toMatchObject({coins:before.coins+40,collected:before.collected,abilities:kit,room:chasm072});
   expect(won.bosses.filter((id:string)=>id==='leopard')).toHaveLength(1);
   await j.snapshot(info,'073-actual-victory');
+  await refillHearts(page);
   await returnPeak073(j);
   await resume069(page,j);await feet(j,chasm072,11);
   expect(await j.raw()).toEqual(won);

@@ -1,3 +1,4 @@
+import { quietPassages, refillHearts } from './quiet-passages';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import type { Loop } from '../src/engine/loop';
@@ -10,6 +11,7 @@ import type { Gate } from '../src/game/entities/mech';
 import { BIT } from '../src/engine/input';
 import { auditTouches, type FannWindow } from './fann-input';
 import {playActualNormalDark} from './fixtures/dark-fight';
+quietPassages();
 
 test.use({ serviceWorkers: 'block' });
 
@@ -371,8 +373,10 @@ test('Сердце тьмы: настоящая победа на обычной
   expect(initial.flags[dark]??0).toBe(0);
   await countSlotWrites(page);
   const outcome=await playActualNormalDark(page);
-  expect(outcome,JSON.stringify(outcome)).toMatchObject({bossHp:0,playerHp:5,won:1,deaths:0,coins:112,locked:false,
+  expect(outcome,JSON.stringify(outcome)).toMatchObject({bossHp:0,playerHp:outcome.hits.at(-1)?.hp??5,won:1,deaths:0,coins:112,locked:false,
     phaseList:[1,2,3],victory:'Сердце тьмы'});
+  // победа сердец не возвращает: сколько осталось после последнего удара, с тем и уходишь
+  expect(outcome.playerHp).toBeGreaterThan(0);
   expect(outcome.attacks).toBeGreaterThan(5);
   expect(outcome.lightFrames).toBeGreaterThan(0);
   expect(outcome.moves.length).toBeGreaterThan(1);
@@ -386,6 +390,8 @@ test('Сердце тьмы: настоящая победа на обычной
   await j.tick(46);
   expect((await encounter(page)).gates).toEqual(expect.arrayContaining([{x:20,y:6,active:false,open:1},{x:61,y:6,active:false,open:1}]));
   await j.snap(info,'dark-real-native-victory-open-arena');
+  // дальше проверяется дорога, а не раны: сердца доливает сам сценарий
+  await refillHearts(page);
   await noHorizontalExit(page,j,info);
   await leave(j,info);
   await j.boot();

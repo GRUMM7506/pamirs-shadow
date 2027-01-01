@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type TestInfo} from '@playwright/test';
 import type {Play} from '../src/game/play';
 import {BIT} from '../src/engine/input';
@@ -6,6 +7,7 @@ import {safeTrack,rawOpen,captureTrack,continuousTrackKeys,type TrackNative,type
 import {sixFine} from './fixtures/pamir-track-six-native';
 import {trackTenRead,snowSlot} from './fixtures/pamir-track-ten-native';
 import {AIR,NEGATIVE,FRAME,HALL,LATCH,ENTRY,DISCOVER,OLDPASS,F,flags,airVisits,frameVisits,negativeBoot,negativeState,negativeRise,negativeLower,airMouth,airToNegative,negativeToAir,negativeToFrame,frameToNegative,negativeCatch,negativeCatchRise,negativeArm,negativeWalk,untilNegative,D,J,L,R,U} from './fixtures/under-negative-native';
+quietPassages();
 test.use({serviceWorkers:'block'});test.setTimeout(360_000);
 const V='KeyV';
 const gate=(f:readonly[number,number,number,number],flag:string,closed:boolean)=>expect.objectContaining({x:f[0],y:f[1],w:f[2],h:f[3],flag,closed,physical:closed,allowed:!closed});

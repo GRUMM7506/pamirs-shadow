@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
@@ -8,6 +9,7 @@ import {
   oldTurnNearSaddleRoof,saddleToChute,saddleToTurn,stageImpossibleGateNegative,stageLowerLantern,stageRingLaunch,thread,turn,turnToSaddle,vane,vaneToSaddle,
 } from './fixtures/saddle-native';
 import {D,J,R,U} from './fixtures/well-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 

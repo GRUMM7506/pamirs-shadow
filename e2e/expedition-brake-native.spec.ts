@@ -1,7 +1,9 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {at,BEACON,verifyBlocked} from './fixtures/flume-native';
 import {D,J,L,R,U,acceptedTouch,auditTouches} from './fixtures/well-native';
 import {RIBS,BRAKE,DRYING,LOW,OLD_BRAKE,CLUTCH,bootBrake,oldMillInventory,readBrake,readBrakeGeometry,descendRibsToBrake,brakeBay,brakeToRibs,readDryer,finishDryerLadder} from './fixtures/brake-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(330000);

@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test,type Page,type TestInfo} from '@playwright/test';
 import type {Game} from '../src/game/game';
 import type {Play} from '../src/game/play';
@@ -7,6 +8,7 @@ import {
   HISTORIC_KIT,oldSpurCatchToSeam,PATH,returnSpurCatch,SPUR,STEP,stepAt,stepBoot,stepRead,WEST,
 } from './fixtures/salt-step-native';
 import {untilPhysical} from './fixtures/line-native';
+quietPassages();
 
 type W=Window&{__game:Game};
 test.use({serviceWorkers:'block'});

@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {BIT} from '../src/engine/input';
@@ -8,6 +9,7 @@ import {readOiler} from './fixtures/oiler-native';
 import {CLAY,GATE,PUBLIC,DARK,IMPRINT,clayRead,clayBoot,clayInventory,clayEastToUpper,clayUpperToEast,
   clayShaftToUpper,enterClayFromGate,enterClayFromLift,leaveClayViaGate,leaveClayViaLift,liftOldCallToClayRoof,
   liftRoofToOldCall,liftGates,brake,lift,realUpperLift,dryClay,known,standAtMatrix,turnClay,upperClayToD437} from './fixtures/clay-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(260_000);

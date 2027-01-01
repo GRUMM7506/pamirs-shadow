@@ -358,6 +358,7 @@ function drawVictory(ctx: CanvasRenderingContext2D, p: Play): void {
 export function drawBossUi(ctx: CanvasRenderingContext2D, p: Play, lay?: BossLayout): void {
   if (lay) Object.assign(LAY, lay);
   drawIntro(ctx, p);
-  drawBar(ctx, p);
+  // с «Нормального» здоровье стража не видно: читать надо его самого
+  if (!p.bossActive || p.rules.bossBar) drawBar(ctx, p);
   drawVictory(ctx, p);
 }

@@ -1,9 +1,11 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {BACK,TRACK,BEACON,TRACK2,ROPE,BOSS,HOOK,D,J,L,R,U,historic,oldBosses,oldHistory,oldFlags,
  oldRear,oldTrack,trackRead,trackInventory,safeTrack,trackGate,ropeGate,rawOpen,netRaw,netWrites,watchNetWrites,
  isolateTrackKit,revokeTrackProof,restoreTrackProof,captureTrack,dryTrackWalk,untilTrack,freshTrack,rearTrackApproach,rearTrackReturn,rearToTrack,trackToRear,trackLookout,fromTrackLookout,trackToLaunch,trackLaunchToUpper,trackInitial,startSled,boardSled,trackNetRecover,trackNetRecoverTouch,continuousTrackKeys,sledFalseRelease,sledWindow,sledLandMarker,readTrackMarker,markReturnLaunch,type Stroke} from './fixtures/pamir-track-native';
+quietPassages();
 test.use({serviceWorkers:'block'});test.setTimeout(240_000);
 const FACES={back:[119,23,1,5],track:[0,6,1,5],track2:[59,40,1,5],rope:[13,50,4,1],
  bowl:[0,6,1,5],turn:[73,169,4,1],beacon:[30,108,1,5]} as const;

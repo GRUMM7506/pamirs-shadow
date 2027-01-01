@@ -57,7 +57,7 @@ test('Market retains all original gameplay coordinates, guarded identity, painte
   expect(isAuthoredMeasureMarket({...market,x:market.x+1})).toBe(false);
   retired(market,[[1,0],[2,2]]);
   expect(ownsCell(market,3,2)).toBe(true);
-  expect(sha(variant(market))).toBe('447680d39e2af3dd8d75d920cff39405b307518b217d559eb223dee4c6453a2b');
+  expect(sha(variant(market))).toBe('51183d6bc00775c4a410dda740cae51f3a16d374ee412bde0cef9a92164945e7');
   const art=render(marketArchitecture(market));
   expect(art.map(a=>a.length)).toEqual([1993,9]);
   expect(sha(art)).toBe('65277262bd722acf47aaf0e72e30f98abc6c02f135c1e3f500eb88b2fe69a401');

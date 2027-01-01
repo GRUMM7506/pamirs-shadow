@@ -1,8 +1,10 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {dropLine,riseLine,type LineJourney} from './fixtures/line-native';
 import {CANOPY,FOLD,SALT,WATER,WEST,WOOL,woolAt,woolBoot,woolRead,wovenState,waitYarnCycle} from './fixtures/wool-native';
+quietPassages();
 
 test.use({serviceWorkers:'block',viewport:{width:667,height:375},isMobile:true,deviceScaleFactor:1});
 test.setTimeout(175_000);

@@ -1,3 +1,4 @@
+import './helpers/quiet-passages';
 import {afterEach,expect,test,vi} from 'vitest';
 import {TILE} from '../src/config';
 import {Input,type Action} from '../src/engine/input';

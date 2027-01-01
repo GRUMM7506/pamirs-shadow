@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {verifyBlocked} from './fixtures/flume-native';
@@ -8,6 +9,7 @@ import {
   backToLowerSatchelMouth,bodySnapshot,crossIntoSatchel,doorAt,FREED,GAUGE,HISTORIC_KIT,MOUTHS,readBag,reachShelf,reachStrap,returnToStep,ROCK,SATCHEL,satchelBoot,
   shapeRead,SHEARS,SPUR,STEP,STEP_KIT,stepAt,stepFromUpper,stepRead,toStrap,toToe,upperStep,WEST,
 } from './fixtures/satchel-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 test.setTimeout(180_000);

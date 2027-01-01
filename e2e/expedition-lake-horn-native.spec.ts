@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {verifyBlocked} from './fixtures/flume-native';
@@ -6,6 +7,7 @@ import {TRUE} from './fixtures/line-native';
 import {isApparentCollision} from './fixtures/salt-step-native';
 import {crown,net,threads,west} from './fixtures/rigger-native';
 import {BIRD,CHIME,HORN,BEACH,WHEEL,MILL,RECEIPT,FACES,at,beachFromRoof,beachRoof,beachToHorn,birdArchive,birdToHorn,bootRigger,cycleAt,echoRead,hornLower,hornRiseLower,hornToBeach,hornToBird,hornToWheel,hornTraverse,hornUpper,hornUpperBack,inventory,missHornGap,readRigger,removeOldWestProof,wheelCageShelf,wheelDropOldDock,wheelToHorn} from './fixtures/lake-horn-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});test.setTimeout(240_000);
 const historic=['swim','double'] as const;

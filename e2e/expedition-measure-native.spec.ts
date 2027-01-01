@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {test,expect,type Page} from '@playwright/test';
 import {BIT} from '../src/engine/input';
 import type {Loop} from '../src/engine/loop';
@@ -5,6 +6,7 @@ import {FannTouch,type FannWindow} from './fann-input';
 import {acceptedTouch,auditTouches,core,dry,J,L,R,shrine,U,wellBoot,type WellNative} from './fixtures/well-native';
 import {acquireShrineLight,day,dayDownToMarket,enterOldMarket,enterWorkshop,finishOrder,m,market,measureBoot,
   readMeasure,shutters,toZarrina,workDownTo,workEast,workshop,zarrinaToDaylight} from './fixtures/measure-native';
+quietPassages();
 
 test.use({serviceWorkers:'block'});
 const unsolved={quest:1,pin:0,verified:0,coins:41,visitedFuture:[]};

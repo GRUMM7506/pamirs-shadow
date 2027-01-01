@@ -1,3 +1,4 @@
+import { quietPassages } from './quiet-passages';
 import {expect,test} from '@playwright/test';
 import {T} from '../src/engine/tilemap';
 import {BIT} from '../src/engine/input';
@@ -5,6 +6,7 @@ import {auditTouches,FannTouch,type FannWindow} from './fann-input';
 import {raw,airHudPixels} from './fixtures/fann-sump-native';
 import {wavesRead,waves,chain,bucket,bellows,drain,siphon,sump,oldBucket,oldSump,oldChain,kit,dry,original,oldBosses,oldFlags,L,R,D,U,J,
  fromChain,toChain,fromSump,toSump,downChain,upChain,fromBucket,toBucket,bucketRightBank,fresh,capture,until,isolateNone,hopToward,oldBankToSumpCollar,sumpCollarToOldBank,arenaDown,arenaUp,control,engraving,stamp,fightNative,type Stroke} from './fixtures/fann-waves-native';
+quietPassages();
 
 test.use({serviceWorkers:'block',launchOptions:{args:['--mute-audio'],...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})}});
 test.setTimeout(600_000);

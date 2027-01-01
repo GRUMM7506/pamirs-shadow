@@ -1,3 +1,4 @@
+import './helpers/quiet-passages';
 import {MovingPlatform} from '../src/game/entities/mech';
 import {ReedBundle} from '../src/game/entities/reed-bundle';
 import {REED_LAYOUT as R,REED_ROOM as ROOM} from '../src/world/reed-bundles-route';
