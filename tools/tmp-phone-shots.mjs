@@ -53,8 +53,9 @@ for (const [name, [width, height, dpr]] of Object.entries(PHONES)) {
     await ev("(()=>{const p=__game.scene;p.save.amulets=['blade','quick','luck'];p.modal=null})()");
     await go('');
     await shot('9title');
-    await ev("__game.scene.page='settings'").catch(() => {});
-    await page.waitForTimeout(500);
+    const pt = await ev("(()=>{const t=__game.scene,i=t.mainItems().indexOf('Настройки'),q=t.mainPoint(i),v=__view();return {x:(q.x+v.ox)/v.w,y:(q.y+v.oy)/v.h,rot:v.rot}})()");
+    await page.touchscreen.tap(pt.rot ? width * (1 - pt.y) : width * pt.x, pt.rot ? height * pt.x : height * pt.y);
+    await page.waitForTimeout(700);
     await shot('9title2');
   } catch (e) { console.log(name, 'FAILED', e.message); await shot('error'); }
   await ctx.close();
