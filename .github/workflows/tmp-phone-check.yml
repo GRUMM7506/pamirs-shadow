@@ -5,39 +5,17 @@ name: phone check (temporary branch only)
 permissions: {contents: read}
 concurrency: {group: phone-quick, cancel-in-progress: true}
 jobs:
-  shots:
-    strategy:
-      fail-fast: false
-      matrix:
-        side: [after]
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-        with: {persist-credentials: false, ref: "${{ matrix.side == 'before' && '84b9149ff6b83f23de8b5035d70957c496c04766' || github.sha }}", fetch-depth: 0}
-      - uses: actions/setup-node@v5
-        with: {node-version: 24, cache: npm}
-      - run: npm ci
-      - run: npm run build
-      - run: git show ${{ github.sha }}:tools/tmp-phone-shots.mjs > tools/tmp-phone-shots.mjs
-      - run: |
-          npx vite preview --host 127.0.0.1 --port 4173 --strictPort &
-          sleep 4
-          node tools/tmp-phone-shots.mjs out-${{ matrix.side }}
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: "phone-${{ matrix.side }}", path: "out-${{ matrix.side }}", retention-days: 3}
-  quick:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v5
-        with: {persist-credentials: false}
-      - uses: actions/setup-node@v5
-        with: {node-version: 24, cache: npm}
-      - run: npm ci
-      - run: npm run build
-      - run: npx playwright test e2e/phone-ui.spec.ts e2e/screen.spec.ts e2e/mobile-controls.spec.ts e2e/quality-policy.spec.ts e2e/expedition-world-delete.spec.ts
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: quick-results, path: test-results, if-no-files-found: ignore, retention-days: 3}
+  bundle:
+    uses: ./.github/workflows/release-bundle.yml
+    permissions: {contents: read}
+  preflight:
+    uses: ./.github/workflows/release-checks.yml
+    permissions: {contents: read}
+  public_cases:
+    needs: bundle
+    uses: ./.github/workflows/release-cases.yml
+    permissions: {contents: read}
+    with:
+      population: public
+      artifact: ${{ needs.bundle.outputs.artifact }}
+      digest: ${{ needs.bundle.outputs.digest }}
