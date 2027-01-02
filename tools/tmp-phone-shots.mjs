@@ -30,7 +30,7 @@ for (const [name, [width, height, dpr]] of Object.entries(PHONES)) {
     await ev("__game.scene.toastMsg('Замах: держи {attack} и отпусти — получится тяжёлый удар.')");
     await page.waitForTimeout(500);
     await shot('2hint');
-    await ev("(()=>{const p=__game.scene,v=__view();__loop.stop();const q=p.player;q.x=q.prevX=p.cam.x+v.w/2/p.cam.zoom;q.y=q.prevY=p.cam.y+10/p.cam.zoom;__game.render(1)})()");
+    await ev("(()=>{const p=__game.scene,v=__view();__loop.stop();const q=p.player;q.body.x=q.prevX=p.cam.x+v.w/2/p.cam.zoom;q.body.y=q.prevY=p.cam.y+10/p.cam.zoom;__game.render(1)})()");
     await shot('3hint-hero');
     await go('room=l_village&tx=8&ty=10&ab=all');
     await shot('4prompt');
