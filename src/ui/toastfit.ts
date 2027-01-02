@@ -114,6 +114,29 @@ function fitAtScale(text: string, scale: number, blockedTop: BlockedTop): Bottom
 }
 
 
+/**
+ * Телефон: подсказка — в верхней полосе между сердцами (left) и мини-картой (right), подальше от пола,
+ * стика и кнопок. Тесно — ниже блоков HUD (below). blockedBottom отдаёт низ занятой зоны под плашкой или null.
+ * Не нашлось места в верхней половине — null: тогда работает нижняя полоса.
+ */
+export function fitTopToast(
+  text: string, scale: number, left: number, right: number, top: number, below: number,
+  blockedBottom: (x: number, y: number, w: number, h: number) => number | null,
+): BottomToastFit | null {
+  const fit = fitToast(text, left / scale + 18, right / scale - 18, top, below);
+  const w = Math.ceil((fit.w + 36) * scale), h = Math.ceil((fit.lines.length * 13 + 10) * scale);
+  const narrow = fit.y === below && below !== top;
+  const lo = narrow ? 8 : left, hi = (narrow ? VIEW_W - 8 : right) - w;
+  const x = Math.round(Math.max(lo, Math.min(hi, (VIEW_W - w) / 2)));
+  let y = narrow ? below : Math.max(6, top - 6);
+  for (let n = 0; n < 12 && y + h <= VIEW_H * .5; n++) {
+    const bottom = blockedBottom(x - 2, y - 2, w + 4, h + 4);
+    if (bottom === null) return { lines: fit.lines, x, y, w, h, scale };
+    y = Math.max(y + 1, Math.ceil(bottom) + 4);
+  }
+  return null;
+}
+
 /** Phone text remains large wherever practical. At extreme combinations of
  * insets, offsets and button size, a compact 1x strip is preferable to a
  * missing hint. Always try the largest size first. */

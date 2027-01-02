@@ -55,6 +55,6 @@ export class MineHatchLever extends Entity {
     for(let i=0;i<6;i++)rect(i===5?'#edc787':'#ba9167',4+d*i,6-i,2,2);
     rect(raised?RAISED:'#b99777',3,-13,4,2);
     if(!raised&&this.near(p))promptLabel(p,x+5,y-26,MINE_HATCH_COPY[p.game.settings.lang].use,
-      p.game.input.device==='touch'?null:'↑');
+      p.game.input.device==='touch'?null:'↑',1,true);
   }
 }

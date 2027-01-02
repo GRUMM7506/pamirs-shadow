@@ -270,7 +270,7 @@ export class PauseMenu implements Modal {
     drawPanel(ctx, x, y, w, h, { title: t('Пауза') });
     it.forEach((s, i) => {
       const yy = this.mainRowY(i, it.length);
-      menuItem(ctx, t(s), x + 26, yy, i === this.sel, { icon: PAUSE_ICONS[s], barW: w - 12, textScale: mobile ? Math.min(1.5, (w-42)/Math.max(1,textWidth(t(s)))) : 1 });
+      menuItem(ctx, t(s), x + 26, yy, i === this.sel, { icon: PAUSE_ICONS[s], barW: w - 12, textScale: mobile ? Math.min(1.34, (w-42)/Math.max(1,textWidth(t(s)))) : 1 });
       if (mobile) Object.assign(lastTap()!, { x0: x + 4, x1: x + w - 4, y0: yy - 5, y1: yy - 5 + step, preciseY: true });
     });
     if (p.rush) {
@@ -498,7 +498,7 @@ export class PauseMenu implements Modal {
       FRESCO_IDS.forEach((id, i) => {
         const has = s.frescoes.includes(id);
         const label=has ? frescoTranscription(id, FRESCOES[id]!, localized).title : localized ? frescoUnknown() : '— не найдена —';
-        menuItem(ctx, label, LX, 54 + i * 19, i === this.sub, { textScale:phoneUI()?Math.min(1.4,169/Math.max(1,textWidth(label))):1, disabled: !has, icon:'fresco', barW:196 });
+        menuItem(ctx, label, LX, 54 + i * 19, i === this.sub, { disabled: !has, icon:'fresco', barW:196 });
       });
       const id = FRESCO_IDS[this.sub]!;
       if (s.frescoes.includes(id)) {

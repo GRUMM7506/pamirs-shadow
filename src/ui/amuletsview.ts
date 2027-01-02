@@ -59,23 +59,23 @@ export class AmuletView implements Modal {
       const lang=p.game.settings.lang,used=usedSlots(p.save.equipped,expeditionAmuletMode(p));
       const word={ru:{slots:'Ячейки',on:'Надет',off:'Снят'},tg:{slots:'Ҷойҳо',on:'Пӯшида',off:'Гирифта'},en:{slots:'Slots',on:'Equipped',off:'Unequipped'}}[lang];
       drawPanel(ctx,10,8,VIEW_W-20,VIEW_H-16,{style:'glass',accent:K.gold,flat:true});
-      drawText(ctx,t('Амулеты'),22,13,{color:K.sel,scale:1.8});
-      drawText(ctx,word.slots+' '+used+'/'+p.save.slotsMax,314,15,{align:'right',color:UI.teal,scale:1.45});
+      drawText(ctx,t('Амулеты'),22,13,{color:K.sel,scale:1.5});
+      drawText(ctx,word.slots+' '+used+'/'+p.save.slotsMax,314,15,{align:'right',color:UI.teal,scale:1.34});
       drawDivider(ctx,20,32,420);
       owned.forEach((a,i)=>{
         const on=p.save.equipped.includes(a.id);
         drawTeaPhoneRow(ctx,teaGearRow(owned.length,i),i,isExpeditionAmuletId(a.id)?t(a.name):a.name,i===this.sel,{
-          icon:'amulet',accent:a.color,color:on?UI.teal:UI.text,suffix:(on?'+ ':'')+a.slots,suffixColor:on?UI.teal:UI.dim,desiredScale:1.5,
+          icon:'amulet',accent:a.color,color:on?UI.teal:UI.text,suffix:(on?'+ ':'')+a.slots,suffixColor:on?UI.teal:UI.dim,desiredScale:1.34,
         });
       });
       const a=owned[this.sel];
       if(a){
         const on=p.save.equipped.includes(a.id),name=isExpeditionAmuletId(a.id)?t(a.name):a.name,desc=isExpeditionAmuletId(a.id)?t(a.desc):a.desc;
         drawDivider(ctx,20,219,440);
-        drawText(ctx,name,24,222,{color:K.sel,scale:teaTextScale(name,285,1.5)});
-        drawText(ctx,on?word.on:word.off,454,222,{align:'right',color:on?UI.teal:UI.dim,scale:1.4});
-        const lines=wrapText(desc,420/1.4);
-        lines.forEach((line,i)=>drawText(ctx,line,24,239+i*14,{color:UI.text,scale:teaTextScale(line,430,1.4)}));
+        drawText(ctx,name,24,222,{color:K.sel,scale:teaTextScale(name,285,1.34)});
+        drawText(ctx,on?word.on:word.off,454,222,{align:'right',color:on?UI.teal:UI.dim,scale:1.1});
+        const lines=wrapText(desc,420);
+        lines.forEach((line,i)=>drawText(ctx,line,24,239+i*14,{color:UI.text,scale:teaTextScale(line,430,1)}));
       }
       return;
     }

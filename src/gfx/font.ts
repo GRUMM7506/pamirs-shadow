@@ -4,6 +4,7 @@
  * Формат глифа: 'верхняя_строка:ряд|ряд|...'. Ячейка 11 строк, базовая линия — строка 8.
  */
 import { makeCanvas } from './canvas';
+import { crispText } from './hd';
 
 const G: Record<string, string> = {
   // цифры
@@ -310,7 +311,7 @@ export interface TextOpts {
 /** Нарисовать строку. Возвращает ширину. */
 export function drawText(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, o: TextOpts = {}): number {
   const f = getFont();
-  const scale = o.scale ?? 1;
+  const scale = crispText(o.scale ?? 1);
   const w = textWidth(s, scale);
   const sx = Math.round(o.align === 'center' ? x - w / 2 : o.align === 'right' ? x - w : x);
   const sy = Math.round(y);

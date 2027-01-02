@@ -38,7 +38,7 @@ export class TurnPedal extends Entity {
     c.strokeStyle='#9b805c';c.lineWidth=2;c.beginPath();c.moveTo(x+4,y+10);c.lineTo(x+13,y+(down?11:2));c.stroke();
     c.fillStyle=down?'#92b6a6':'#cc9a6e';c.fillRect(x+11,y+(down?10:1),9,3);
     c.fillStyle='#b28a6d';c.fillRect(x-16,y+10,19,2);
-    if(!down&&this.beside(p))promptLabel(p,x+8,y-18,COPY[p.game.settings.lang][0],p.game.input.device==='touch'?null:'↑');
+    if(!down&&this.beside(p))promptLabel(p,x+8,y-18,COPY[p.game.settings.lang][0],p.game.input.device==='touch'?null:'↑',1,true);
   }
 }
 

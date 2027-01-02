@@ -318,19 +318,19 @@ export class SettingsPanel {
       if(sel){ctx.fillStyle=K.goldL;ctx.fillRect(x,y+5,2,h-10);}
       const val = r.kind === 'toggle' ? t(r.get() ? 'вкл' : 'выкл') :
         r.kind === 'choice' ? r.get() : r.kind === 'slider' ? String(Math.round(r.get()*100)/100) : r.value ?? '›';
-      const valW = Math.min(w * 0.46, Math.max(r.kind === 'slider' || r.kind === 'choice' ? 66 : 16, textWidth(val)*1.28+12));
+      const valW = Math.min(w * 0.46, Math.max(r.kind === 'slider' || r.kind === 'choice' ? 66 : 16, textWidth(val)*1.1+12));
       if(r.kind!=='action'){
         ctx.fillStyle='rgba(6,4,12,.42)';
         ctx.fillRect(x+w-valW,y+4,valW-2,h-8);
       }
       const ys = y + (h-14)/2;
-      const target = Math.min(1.55, (w-valW-22)/Math.max(1,textWidth(r.label)));
+      const target = Math.min(1.34, (w-valW-22)/Math.max(1,textWidth(r.label)));
       drawText(ctx,r.label,x+8,ys,{color:sel?UI.sel:UI.text,scale:target});
-      const scaledVal = Math.min(1.35, (valW-8-(r.kind === 'slider' || r.kind === 'choice'?18:0))/Math.max(1,textWidth(val)));
+      const scaledVal = Math.min(1.1, (valW-8-(r.kind === 'slider' || r.kind === 'choice'?18:0))/Math.max(1,textWidth(val)));
       drawText(ctx,val,x+w-valW/2,ys+1,{align:'center',color:UI.teal,scale:scaledVal});
       if (r.kind === 'slider' || r.kind === 'choice') {
-        drawText(ctx,'‹',x+w-valW,ys+1,{color:K.goldL,scale:1.4});
-        drawText(ctx,'›',x+w-4,ys+1,{align:'right',color:K.goldL,scale:1.4});
+        drawText(ctx,'‹',x+w-valW,ys+1,{color:K.goldL,scale:1.34});
+        drawText(ctx,'›',x+w-4,ys+1,{align:'right',color:K.goldL,scale:1.34});
       }
       // Keep logical list anchors independent of grid columns, so a tap crosses them
       // using exactly the same up/down order as a keyboard selection.

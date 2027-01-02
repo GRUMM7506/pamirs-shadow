@@ -583,10 +583,10 @@ import { hashStr, Rng } from '../engine/rng';
 import { isSolid, T, type Tilemap } from '../engine/tilemap';
 import { drawFrame, type Frame } from '../gfx/atlas';
 import { drawBackground, getBackground, type Background } from '../gfx/backgrounds';
-import { mix } from '../gfx/canvas';
+import { makeCanvas, mix } from '../gfx/canvas';
 import { drawGlow, LightLayer } from '../gfx/light';
 import { Particles, PK } from '../gfx/particles';
-import { flushHalos } from '../gfx/mobfx';
+import { dropHalos, flushHalos } from '../gfx/mobfx';
 import { bakeRoom, drawEdges, roomPixelJob, type RoomLayers } from '../gfx/tiles';
 import { isFannMine, paintFannMine } from '../gfx/fann-mine';
 import { ByteBudgetCache, canvasBytes, RENDER_CACHE_BUDGET, rgbaBytes } from '../gfx/resource-cache';
@@ -637,7 +637,7 @@ import { skinPerk } from './skins';
 import { deleteSlot, maxHearts, restoreGuardianFlags, writeSlot, type SaveData } from './save';
 import { rulesOf, type Rules } from './difficulty';
 import { ngExtras, spawnEntity } from './spawn';
-import { drawHud } from '../ui/hud';
+import { drawHud, drawPhoneHint, phoneHint } from '../ui/hud';
 import { drawRoomFade } from '../ui/transition';
 import { RoomGlide, type WorldView } from '../gfx/room-glide';
 import { ledgeOnMap } from '../world/ledge';
@@ -4358,6 +4358,9 @@ export class Play implements Scene, PlayerHost {
     if (!this.plateOnly) this.drawnRoom = this.def.id;
     ctx.save();
     ctx.scale(zoom, zoom);
+    // мир увеличен: герой, враги и частицы встают на его сетку пикселей, а не на сетку интерфейса
+    const worldPx = zoom * HD.s;
+    HD.grid = Math.abs(worldPx - Math.round(worldPx)) < 1e-6 ? Math.round(worldPx) : HD.s;
     const camX = Math.floor(fcx);
     const camY = Math.floor(fcy);
     const roomWX = this.def.x * ROOM_PX_W;
@@ -4508,6 +4511,7 @@ export class Play implements Scene, PlayerHost {
 
     // свечение огней и тон зоны (вместе с виньеткой)
     ctx.restore();
+    HD.grid = HD.s;
     renderProfile.mark('post');
     const glitch = this.game.settings.flashes && !this.modal?.hidesHud ? this.glitch : 0;
     // полосы сбоя снимаются с кадра здесь: следом кадр читает свечение, и второе чтение ничего не стоит
@@ -4536,6 +4540,7 @@ export class Play implements Scene, PlayerHost {
       }
     }
     renderProfile.mark('ui');
+    if (!this.cinematic && !this.modal?.hidesHud) this.renderHintBehind(ctx, a, zoom, camX, camY, fcx, fcy);
     if (this.labels.length && gliding < 0.2 && !this.modal?.hidesHud && !this.modal?.quietHud) {
       ctx.save();
       ctx.translate((camX - fcx) * zoom + FRAME.il, (camY - fcy) * zoom + FRAME.it);
@@ -4599,6 +4604,54 @@ export class Play implements Scene, PlayerHost {
       drawFrame(ctx, c.frame, snap(c.x - camX), c.y - camY, c.flip, c.t < 4, 1 + k * 0.5, 1 - k * 0.55);
     }
     ctx.globalAlpha = 1;
+  }
+
+  /** Вырезка героя и врагов из готового кадра: её кладём поверх подсказки. */
+  private hintMask: HTMLCanvasElement | null = null;
+
+  /**
+   * Телефон: подсказка лежит позади героя и врагов, а не закрывает их. Кадр уже освещён, поэтому
+   * фигуры берём из него же по силуэту: рисуем силуэты отдельно, оставляем под ними пиксели кадра
+   * и возвращаем поверх плашки.
+   */
+  private renderHintBehind(ctx: CanvasRenderingContext2D, a: number, zoom: number, camX: number, camY: number, fcx: number, fcy: number): void {
+    const box = phoneHint(this);
+    if (!box) return;
+    const s = HD.s;
+    const over = (x: number, y: number, w: number, h: number, pad: number): boolean => {
+      const sx = (x - fcx) * zoom, sy = (y - fcy) * zoom;
+      return sx - pad < box.x + box.w && sx + w * zoom + pad > box.x && sy - pad < box.y + box.h && sy + h * zoom + pad > box.y;
+    };
+    const p = this.player;
+    const hero = over(p.x, p.y, p.body.w, p.body.h, 24);
+    const foes = this.ents.filter((e) => e.enemy && !e.dead && over(e.x, e.y, e.w, e.h, 16));
+    if (!hero && foes.length === 0) {
+      drawPhoneHint(ctx, this);
+      return;
+    }
+    const w = Math.ceil(box.w * s), h = Math.ceil(box.h * s);
+    const px = Math.round(box.x * s), py = Math.round(box.y * s);
+    const cv = (this.hintMask ??= makeCanvas(w, h, true));
+    // новый размер заодно очищает холст
+    cv.width = w;
+    cv.height = h;
+    const g = cv.getContext('2d')!;
+    g.imageSmoothingEnabled = false;
+    g.save();
+    g.setTransform(s * zoom, 0, 0, s * zoom, (camX - fcx) * zoom * s - px, (camY - fcy) * zoom * s - py);
+    const labels = this.labels.length;
+    if (hero) this.renderPlayer(g, camX, camY, a);
+    for (const e of foes) e.render(g, this, snap(e.px + (e.x - e.px) * a) - camX, snap(e.py + (e.y - e.py) * a) - camY);
+    this.labels.length = labels;
+    // ореолы врагов уже в кадре — второй раз им светиться незачем
+    dropHalos();
+    g.restore();
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-in';
+    g.drawImage(this.game.canvas, px, py, w, h, 0, 0, w, h);
+    g.globalCompositeOperation = 'source-over';
+    drawPhoneHint(ctx, this);
+    ctx.drawImage(cv, px / s, py / s, w / s, h / s);
   }
 
   private renderPlayer(ctx: CanvasRenderingContext2D, camX: number, camY: number, a: number): void {

@@ -19,7 +19,7 @@ import { sumpAllows, sumpLinked } from '../story/expedition-fann-sump-route';
 import { getRoom } from '../world/world';
 import { FRAME, MOVE, TILE, SAFE_H as VIEW_H, SAFE_W as VIEW_W } from '../config';
 import { charWidth, drawText, textWidth } from '../gfx/font';
-import { fitBottomToast, type BottomToastFit } from './toastfit';
+import { fitBottomToast, fitTopToast, type BottomToastFit } from './toastfit';
 import type { Play } from '../game/play';
 import { formatTime } from '../game/completion';
 import { breadLeft } from '../game/quests';
@@ -27,7 +27,7 @@ import { drawMinimap } from './minimap';
 import { captionAlpha, captionMem, fadeStep } from './hudfade';
 import { t as tr } from './i18n';
 import { makeCanvas } from '../gfx/canvas';
-import { bakeScale, HD } from '../gfx/hd';
+import { bakeScale, crispText, HD } from '../gfx/hd';
 import { drawGlow } from '../gfx/light';
 import { drawCached } from './textcache';
 import { clearZones, fpsSpot, overlap, reserve, hitZone, zoneAt } from './layout';
@@ -201,6 +201,8 @@ const L = {
   laneTop: 12,
   below: 58,
   hint: null as BottomToastFit | null,
+  /** Телефон: подсказка наверху и позади героя (её рисует Play, а не HUD). */
+  hintBehind: false,
   achX: 0,
   achY: 0,
   achW: 0,
@@ -342,11 +344,15 @@ export function hudLayout(p: Play): void {
 
   L.hint = null;
   if (detailedHint) {
-    const f = fitBottomToast(hint.text, mobile ? Math.max(1.25, Math.min(1.5, sc)) : 1,
-      (x, y, w, h) => {
-        const i = hitZone(x, y, w, h);
-        return i < 0 ? null : zoneAt(i).y;
-      });
+    const scale = mobile ? crispText(Math.max(1, Math.min(1.5, st.uiScale))) : 1;
+    L.hintBehind = mobile;
+    const f = (mobile ? fitTopToast(hint.text, scale, L.laneL, L.laneR, L.laneTop, L.below, (x, y, w, h) => {
+      const i = hitZone(x, y, w, h);
+      return i < 0 ? null : zoneAt(i).y + zoneAt(i).h;
+    }) : null) ?? fitBottomToast(hint.text, scale, (x, y, w, h) => {
+      const i = hitZone(x, y, w, h);
+      return i < 0 ? null : zoneAt(i).y;
+    });
     L.hint = f;
     if (f) reserve(f.x - 4, f.y - 4, f.w + 8, f.h + 8);
   }
@@ -579,7 +585,7 @@ function drawHudSafe(ctx: CanvasRenderingContext2D, p: Play): void {
   drawBossUi(ctx, p, { barY: L.bossBarY, victoryY: L.victoryY, lift: L.touch ? 44 : 0 });
   ctx.globalAlpha = A;
   drawQuest(ctx, p, A);
-  drawHint(ctx, A);
+  if (!L.hintBehind) drawHint(ctx, A);
   drawAchievement(ctx, p, A);
   ctx.globalAlpha = 1;
 }
@@ -815,7 +821,28 @@ function hintIcon(text: string): HintIcon {
   return '';
 }
 
-/** Игровая подсказка: читаемая компактная плашка над кнопками, крупнее на телефонах. */
+const hintBox = { x: 0, y: 0, w: 0, h: 0 };
+/** Место подсказки на телефоне в координатах всего кадра; null — показывать нечего. */
+export function phoneHint(p: Play): Readonly<typeof hintBox> | null {
+  hudLayout(p);
+  const f = L.hint;
+  if (!f || !L.hintBehind || hint.alpha <= 0 || quiet.k <= 0.01) return null;
+  // запас в 4 пикселя — на выезд плашки при появлении
+  hintBox.x = f.x + FRAME.il;
+  hintBox.y = f.y + FRAME.it;
+  hintBox.w = f.w;
+  hintBox.h = f.h + 4;
+  return hintBox;
+}
+export function drawPhoneHint(ctx: CanvasRenderingContext2D, p: Play): void {
+  if (!phoneHint(p)) return;
+  ctx.save();
+  ctx.translate(FRAME.il, FRAME.it);
+  drawHint(ctx, quiet.k);
+  ctx.restore();
+}
+
+/** Игровая подсказка: компактная плашка. На телефоне — полупрозрачная: сквозь неё видна комната. */
 function drawHint(ctx: CanvasRenderingContext2D, A: number): void {
   const f = L.hint;
   if (!f || hint.alpha <= 0) return;
@@ -827,7 +854,7 @@ function drawHint(ctx: CanvasRenderingContext2D, A: number): void {
   ctx.translate(f.x, f.y + Math.round((1 - ease(hint.t / 12)) * 3));
   ctx.scale(f.scale, f.scale);
   const w = f.w / f.scale, h = f.h / f.scale;
-  ctx.fillStyle = 'rgba(10,6,20,0.92)';
+  ctx.fillStyle = L.hintBehind ? 'rgba(10,6,20,0.6)' : 'rgba(10,6,20,0.92)';
   ctx.fillRect(1, 0, w - 2, h);
   ctx.fillRect(0, 1, w, h - 2);
   ctx.fillStyle = hint.color;

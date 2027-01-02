@@ -92,7 +92,7 @@ export class UpperPierCrane extends Entity {
       }
     }
     if((!this.winch||!down)&&this.beside(p)) {
-      promptLabel(p,x+8,y-18,cpy[this.winch?2:0],p.game.input.device==='touch'?null:'↑');
+      promptLabel(p,x+8,y-18,cpy[this.winch?2:0],p.game.input.device==='touch'?null:'↑',1,true);
     }
   }
 }

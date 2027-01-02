@@ -60,6 +60,11 @@ export function flushHalos(ctx: CanvasRenderingContext2D): void {
   hqN = 0;
 }
 
+/** Забыть накопленные ореолы, не рисуя (фигуру рисовали только ради силуэта). */
+export function dropHalos(): void {
+  hqN = 0;
+}
+
 /** Ореол радиуса r (наложение и прозрачность задаёт вызывающий). */
 export function mobGlow(ctx: CanvasRenderingContext2D, color: string, x: number, y: number, r: number): void {
   ctx.drawImage(glowSprite(color), x - r, y - r, r * 2, r * 2);

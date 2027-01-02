@@ -26,6 +26,24 @@ export interface TapItem {
 let cur: TapItem[] = [];
 let last: TapItem[] = [];
 
+/** Подпись «Действие» над предметом или жителем: на телефоне её можно нажать пальцем (координаты кадра HUD). */
+interface PromptTap {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+let curPrompts: PromptTap[] = [];
+let lastPrompts: PromptTap[] = [];
+
+export function addPrompt(x: number, y: number, w: number, h: number): void {
+  curPrompts.push({ x, y, w, h });
+}
+
+export function hitPrompt(x: number, y: number): boolean {
+  return lastPrompts.some((p) => x >= p.x - PAD_X && x <= p.x + p.w + PAD_X && y >= p.y - PAD_Y && y <= p.y + p.h + PAD_Y);
+}
+
 let offX = 0;
 let offY = 0;
 
@@ -55,18 +73,38 @@ export function dropTaps(): void {
 export function beginTapFrame(): void {
   last = cur;
   cur = [];
+  lastPrompts = curPrompts;
+  curPrompts = [];
 }
 
 export function tapItems(): readonly TapItem[] {
   return last;
 }
 
+/** Невидимая кайма вокруг пункта: палец толще строки. */
+const PAD_X = 6;
+const PAD_Y = 5;
+
+/**
+ * Пункт под пальцем. Каймы соседей перекрываются, поэтому берётся не первый по списку, а ближайший:
+ * раньше верх строки и левый край вкладки доставались предыдущему пункту.
+ */
 export function hitTap(x: number, y: number): TapItem | undefined {
-  return last.find((i) => {
+  let best: TapItem | undefined;
+  let near = Infinity;
+  for (const i of last) {
     const lx = x - (i.dx ?? 0);
     const ly = y - (i.dy ?? 0);
-    return lx >= i.x0 - 6 && lx <= i.x1 + 6 && (i.preciseY?ly>=i.y0&&ly<i.y1:ly>=i.y0-3&&ly<=i.y1+3);
-  });
+    const dx = Math.max(i.x0 - lx, lx - i.x1, 0);
+    const dy = Math.max(i.y0 - ly, ly - i.y1, 0);
+    if (dx > PAD_X || (i.preciseY ? ly < i.y0 || ly >= i.y1 : dy > PAD_Y)) continue;
+    const d = dx * dx + dy * dy;
+    if (d < near) {
+      near = d;
+      best = i;
+    }
+  }
+  return best;
 }
 
 /**
@@ -75,7 +113,9 @@ export function hitTap(x: number, y: number): TapItem | undefined {
  */
 export function tapPlan(hit: TapItem, x: number): ('up' | 'down' | 'left' | 'right' | 'confirm')[] {
   x -= hit.dx ?? 0;
-  if (hit.sel && hit.valueX !== undefined && x > hit.valueX) return [x < hit.x1 - 35 ? 'left' : 'right'];
+  // зона значения: левая половина — «меньше», правая — «больше»
+  const arrow = hit.valueX !== undefined && x > hit.valueX ? (x < (hit.valueX + hit.x1) / 2 ? 'left' : 'right') : null;
+  if (hit.sel && arrow) return [arrow];
   const v = last.filter((i) => i.ax === hit.ax).sort((a, b) => a.ay - b.ay);
   const h = last.filter((i) => i.ay === hit.ay).sort((a, b) => a.ax - b.ax);
   const out: ('up' | 'down' | 'left' | 'right' | 'confirm')[] = [];
@@ -88,6 +128,7 @@ export function tapPlan(hit: TapItem, x: number): ('up' | 'down' | 'left' | 'rig
   };
   if (!move(v, 'up', 'down')) move(h, 'left', 'right');
   if (hit.noConfirm || (hit.twoStep && !hit.sel)) return out;
-  out.push('confirm');
+  // коснулись стрелки значения в невыбранной строке — перейти к ней и сразу сдвинуть значение
+  out.push(arrow ?? 'confirm');
   return out;
 }

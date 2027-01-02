@@ -389,7 +389,7 @@ export function menuItem(ctx: CanvasRenderingContext2D, text: string, x: number,
   const color = o.disabled ? K.faint : selected ? K.sel : (o.color ?? K.text);
   drawText(ctx, text, x0 + iw + dx, y + dy, { color, scale: o.textScale, ...(o.compactRow?{shadow:null}:{}) });
   if (a < 1) ctx.globalAlpha = 1;
-  addTap({ x0: o.compactRow?(align==='center'?x-(o.barW??w+28)/2:x0-14):x0-10, x1: o.compactRow?(align==='center'?x+(o.barW??w+28)/2:x0-14+(o.barW??w+28)):x0+w, y0: o.compactRow?y:y-2, y1: o.compactRow?y+11:y+10, ax: x, ay: y, sel: selected, twoStep: o.twoStep,...(o.compactRow?{preciseY:true}:{}) });
+  addTap({ x0: o.compactRow?(align==='center'?x-(o.barW??w+28)/2:x0-14):x0-10, x1: o.compactRow?(align==='center'?x+(o.barW??w+28)/2:x0-14+(o.barW??w+28)):align==='left'?Math.max(x0+w,x0-14+(o.barW??0)):x0+w, y0: o.compactRow?y:y-2, y1: o.compactRow?y+11:y+10, ax: x, ay: y, sel: selected, twoStep: o.twoStep,...(o.compactRow?{preciseY:true}:{}) });
 }
 
 // ───────────── вкладки, полосы, подсказки ─────────────
@@ -407,7 +407,7 @@ export function drawTabs(ctx: CanvasRenderingContext2D, labels: readonly string[
     out.push(cx);
     const on = i === sel;
     const label = labels[i]!;
-    const phone=phoneUI(), sc=phone?Math.min(1.4,(step-(icons?13:0)-4)/Math.max(1,textWidth(label))):1;
+    const phone=phoneUI(), sc=phone?Math.min(1.1,(step-(icons?13:0)-4)/Math.max(1,textWidth(label))):1;
     const tw = textWidth(label,sc) + (icons ? 13 : 0);
     if (on) {
       const gx = glide('tabs', cx);

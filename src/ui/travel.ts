@@ -63,7 +63,7 @@ export class TravelView implements Modal {
     const mobile=phoneUI(),area=mobile?{x:18,y:36,w:208,h:174}:AREA;
     if(mobile){
       drawPanel(ctx,8,8,VIEW_W-16,VIEW_H-16,{style:'glass',accent:K.gold,flat:true});
-      drawText(ctx,this.camp?.road??'Тропа чайханщиков',22,13,{color:K.sel,scale:1.8});
+      drawText(ctx,this.camp?.road??'Тропа чайханщиков',22,13,{color:K.sel,scale:1.5});
     }else drawPanel(ctx, 8, 12, VIEW_W - 16, VIEW_H - 20, { title: this.camp?.road??'Тропа чайханщиков' });
     // карта слева: видно, куда едем
     const f = fitCam(area, p);
@@ -107,16 +107,16 @@ export class TravelView implements Modal {
       const {start,end,scroll}=travelWindow(this.stops.length,this.sel,TEA_TRAVEL_ROWS);
       this.stops.slice(start,end).forEach((d,row)=>{
         const i=start+row,b=teaTravelRow(row),name=d.name??d.id;
-        drawTeaPhoneRow(ctx,b,i,fitTravelName(name,174/1.5),i===this.sel,{
-          icon:'tea',accent:ZONES[d.zone].accent,disabled:d.id===p.def.id,twoStep:scroll,desiredScale:1.5,
+        drawTeaPhoneRow(ctx,b,i,fitTravelName(name,174/1.34),i===this.sel,{
+          icon:'tea',accent:ZONES[d.zone].accent,disabled:d.id===p.def.id,twoStep:scroll,desiredScale:1.34,
         });
       });
-      if(scroll)drawText(ctx,`${start+1}-${end} / ${this.stops.length}`,346,222,{align:'center',color:UI.dim,scale:1.2});
+      if(scroll)drawText(ctx,`${start+1}-${end} / ${this.stops.length}`,346,222,{align:'center',color:UI.dim});
       const z=ZONES[to.zone],label=`${z.name} · ${to.name??''}`;
       drawDivider(ctx,18,217,208);
-      drawText(ctx,label,20,235,{color:z.accent,scale:teaTextScale(label,440,1.5)});
+      drawText(ctx,label,20,235,{color:z.accent,scale:teaTextScale(label,440,1.34)});
       const hint=to.id===here.id?this.camp?.here??'Ты здесь. Чай ещё горячий.':this.camp?.away??'Чайханщик знает короткую дорогу.';
-      drawText(ctx,hint,20,250,{color:UI.text,scale:teaTextScale(hint,440,1.25)});
+      drawText(ctx,hint,20,250,{color:UI.text,scale:teaTextScale(hint,440,1)});
       return;
     }
     // список справа

@@ -1,4 +1,5 @@
 import { VIEW_H, VIEW_W } from '../config';
+import { crispZoom, HD } from '../gfx/hd';
 import { clamp } from './math';
 import type { Rng } from './rng';
 
@@ -19,6 +20,7 @@ export class Camera {
   viewH = VIEW_H;
   private frameW = 0;
   private frameH = 0;
+  private frameS = 0;
   look = 0;
   shakeT = 0;
   shakeMag = 0;
@@ -60,11 +62,12 @@ export class Camera {
 
   /** Keep the current centre on resize, including while paused or taking a photo. */
   fit(): void {
-    if (this.frameW === VIEW_W && this.frameH === VIEW_H) return;
+    if (this.frameW === VIEW_W && this.frameH === VIEW_H && this.frameS === HD.s) return;
     const cx = this.x + this.viewW / 2, cy = this.y + this.viewH / 2;
     this.frameW = VIEW_W;
     this.frameH = VIEW_H;
-    this.zoom = Math.max(1, VIEW_W / this.boundsW, VIEW_H / this.boundsH);
+    this.frameS = HD.s;
+    this.zoom = crispZoom(Math.max(1, VIEW_W / this.boundsW, VIEW_H / this.boundsH));
     this.viewW = Math.min(this.boundsW, VIEW_W / this.zoom);
     this.viewH = Math.min(this.boundsH, VIEW_H / this.zoom);
     this.px = this.x = this.clampX(cx - this.viewW / 2);

@@ -703,7 +703,7 @@ export class Title implements Scene {
       ctx.globalAlpha = sa;
       if (this.page === 'main' && this.canSwitchEdition()) {
         const active = worldSwitchWords(expedition, this.game.settings.lang).active;
-        const scale = phoneUI() ? 1.45 : 1.25;
+        const scale = 1.25;
         const w = textWidth(active, scale) + 18;
         const y = ly + L.h + 10;
         if (phoneUI()) ctx.globalAlpha *= Math.max(0, Math.min(1, (17 - this.logoY) / 8));
@@ -725,10 +725,10 @@ export class Title implements Scene {
         ctx.drawImage(pc, Math.round(VIEW_W / 2 - pc.width / 2), 174);
         ctx.globalAlpha = a * pulse;
         const s = t(anyKey());
-        if (phoneUI()) drawText(ctx,s,VIEW_W / 2,183,{align:'center',scale:1.6,color:K.sel});
+        if (phoneUI()) drawText(ctx,s,VIEW_W / 2,183,{align:'center',scale:1.34,color:K.sel});
         else neonText(ctx, s, VIEW_W / 2, 186, K.sel, '#ff9a5a', 0.25, 'center');
         ctx.globalAlpha = a;
-        const hw = textWidth(s,phoneUI()?1.6:1) / 2;
+        const hw = textWidth(s,phoneUI()?1.34:1) / 2;
         drawStar(ctx, VIEW_W / 2 - hw - 12, 191);
         drawStar(ctx, VIEW_W / 2 + hw + 12, 191);
         ctx.globalAlpha = 1;
@@ -819,7 +819,7 @@ export class Title implements Scene {
       for(const [i,it] of items.entries()){
         const {x,y,w,h}=phoneTitleBox(items.length,i), primary=i===0, on=i===this.sel, cx=x+w/2;
         const switching=it===WORLD_SWITCH_ITEM;
-        const text=this.mainLabel(it), sc=primary?1.65:1.3;
+        const text=this.mainLabel(it), sc=primary?1.5:1.1;
         // Echo the gold frame and neon lettering of the game, without hiding the city.
         const bg=ctx.createLinearGradient(x,y,x,y+h);
         bg.addColorStop(0,primary?'rgba(61,33,34,.91)':'rgba(23,15,35,.78)');
@@ -866,7 +866,7 @@ export class Title implements Scene {
   private renderEdition(ctx: CanvasRenderingContext2D): void {
     const words = worldSwitchWords(expedition, this.game.settings.lang);
     drawPanel(ctx, 70, 58, 340, 156, { style:'glass' });
-    const scale = phoneUI() ? 1.45 : 1.25;
+    const scale = 1.25;
     drawText(ctx, words.active, 240, 72, {align:'center',scale,color:K.teal});
     const rows = wrapText(words.note, 300 / scale);
     rows.forEach((line,i)=>drawText(ctx,line,240,96+i*14*scale,{align:'center',scale,color:K.text}));
@@ -1076,11 +1076,11 @@ export class Title implements Scene {
       ctx.fillRect(78, y + 1, 7, 7);
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
       if (!locked) ctx.fillRect(79, y + 2, 2, 1);
-      menuItem(ctx, locked ? `${r.name} — закрыто` : r.name, 96, y, on, { disabled: locked, barW: 300, noStar: true, textScale:mobile?1.4:1 });
+      menuItem(ctx, locked ? `${r.name} — закрыто` : r.name, 96, y, on, { disabled: locked, barW: 300, noStar: true, textScale:mobile?1.34:1 });
       if (mobile) Object.assign(lastTap()!,{x0:74,x1:VIEW_W-74,y0:y-5,y1:y+36,preciseY:true});
       if (locked) drawIcon(ctx, 'lock', VIEW_W - 86, y + 5);
       const lines = locked ? ['Откроется после первого прохождения игры.'] : r.desc;
-      lines.forEach((l, k) => drawText(ctx, l, 96, y + (mobile ? 16 : 13) + k * (mobile ? 12 : 10), { scale:mobile?Math.min(1.25,286/Math.max(1,textWidth(l))):1,color: on ? UI.text : UI.dim }));
+      lines.forEach((l, k) => drawText(ctx, l, 96, y + (mobile ? 16 : 13) + k * (mobile ? 12 : 10), { color: on ? UI.text : UI.dim }));
     });
     drawDivider(ctx, 90, 218, VIEW_W - 180);
     if(routeGuidanceEnabled()){
@@ -1128,7 +1128,7 @@ export class Title implements Scene {
   }
   renderSlots(ctx: CanvasRenderingContext2D): void {
     const mobile = phoneUI();
-    const sc = mobile ? 1.4 : 1;
+    const sc = mobile ? 1.1 : 1;
     const w = 128;
     const gap = 12;
     const x0 = (VIEW_W - (w * 3 + gap * 2)) / 2;
@@ -1240,7 +1240,7 @@ export class Title implements Scene {
     // All choices share a vertical axis. Touch uses the same up/down actions as the keyboard.
     const cx = VIEW_W / 2, w = 280;
     drawPanel(ctx, cx - w / 2, y, w, h, { style: 'glass', accent: selected ? K.sel : color });
-    drawText(ctx, label, cx, y + Math.floor(h / 2) - 7, { align: 'center', color: selected ? K.sel : color, scale: 1.6 });
+    drawText(ctx, label, cx, y + Math.floor(h / 2) - 7, { align: 'center', color: selected ? K.sel : color, scale: 1.34 });
     addTap({ x0: cx - w / 2, x1: cx + w / 2, y0: y, y1: y + h, ax: cx, ay: y + h / 2, sel: selected, preciseY: true });
   }
   private renderSlotConfirmation(ctx: CanvasRenderingContext2D): void {
@@ -1252,7 +1252,7 @@ export class Title implements Scene {
     fillFrame(ctx);
     drawPanel(ctx, cx - panelW / 2, 38, panelW, 202, { accent: '#ff7aa0' });
     const heading = t(title).replace('{n}', String(this.slotSel + 1));
-    drawText(ctx, heading, cx, 57, { align: 'center', color: K.sel, scale: Math.min(1.5, (panelW - 32) / textWidth(heading)) });
+    drawText(ctx, heading, cx, 57, { align: 'center', color: K.sel, scale: Math.min(1.34, (panelW - 32) / textWidth(heading)) });
     const detail = t(this.incoming ? 'Текущий прогресс будет заменён.' : 'Прогресс в этом слоте не восстановить.');
     drawText(ctx, detail, cx, 81, { align: 'center', color: K.text, scale: Math.min(1.25, (panelW - 32) / textWidth(detail)) });
     const labels = [this.incoming ? 'Заменить' : (expedition ? 'Удалить мир' : 'Стереть'), 'Отмена'];

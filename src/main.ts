@@ -59,13 +59,20 @@ window.addEventListener('touchstart', unlock, { passive: true });
 
 const AUTO_KEY = 'pamir_shadow_hdcap';
 /**
- * Предел масштаба холста. В «авто» на телефоне и планшете — не больше 3×: на маленьком экране
- * 4× от 3× не отличить, а пикселей на каждый проход света и фона — почти вдвое больше.
- * «Высокое» в настройках по-прежнему даёт 4×.
+ * Предел масштаба холста. В «авто» на телефоне и планшете — 3×, пока экрану этого хватает. Если на логический
+ * пиксель приходится заметно больше трёх настоящих (телефоны 1080p — ровно 4), картинка 3× растягивалась
+ * бы дробно и мылилась, поэтому там 4×. Не тянет — авто-качество само опустит масштаб.
  */
 function autoCap(): number {
   const cap = capFor(game.settings.quality, game.settings.customGraphics.resolution);
-  return game.settings.quality === 0 && coarse.matches ? Math.min(cap, 3) : cap;
+  return game.settings.quality === 0 && coarse.matches && windowFit() < 3.3 ? Math.min(cap, 3) : cap;
+}
+/** Настоящих пикселей экрана на логический в этом окне. */
+function windowFit(): number {
+  const dpr = window.devicePixelRatio || 1;
+  const ww = window.innerWidth || document.documentElement.clientWidth;
+  const wh = window.innerHeight || document.documentElement.clientHeight;
+  return fitScreen(ww, wh, dpr, wh > ww && coarse.matches, false).fit;
 }
 const hdQuery = /[?&]hd=(\d)/.exec(location.search);
 if (hdQuery) {
@@ -126,10 +133,14 @@ function resize(): void {
   const fit = f.fit;
   // холст держит целое число настоящих пикселей на логический: пиксель-арт остаётся ровным,
   // а свет и фоны рисуются в полном разрешении. Лишнее браузер плавно ужимает до окна.
-  if (!HD.forced && game.settings.quality === 0) HD.cap = Math.min(HD.cap, autoCap());
+  if (!HD.forced && game.settings.quality === 0) {
+    // предел зависит от окна: ушли панели браузера — экран вырос. Если машина уже просила меньшего, её выбор в силе
+    HD.cap = restoreAdaptiveQuality(storeGet(AUTO_KEY), autoCap()).cap;
+  }
   const s = HD.forced ? HD.cap : Math.max(1, Math.min(HD.cap, Math.ceil(fit - 0.02)));
   if (s !== HD.s || canvas.width !== VIEW_W * s || canvas.height !== VIEW_H * s) {
     HD.s = s;
+    HD.grid = s;
     canvas.width = VIEW_W * s;
     canvas.height = VIEW_H * s;
   }
@@ -137,8 +148,9 @@ function resize(): void {
   canvas.style.imageRendering = Math.abs(ratio - Math.round(ratio)) < 0.01 ? 'pixelated' : 'auto';
   canvas.style.width = `${f.cw}px`;
   canvas.style.height = `${f.ch}px`;
-  canvas.style.left = `${(ww - f.cw) / 2}px`;
-  canvas.style.top = `${(wh - f.ch) / 2}px`;
+  // край холста — на целом пикселе экрана: сдвиг на полпикселя размывал бы весь кадр
+  canvas.style.left = `${Math.round(((ww - f.cw) / 2) * dpr) / dpr}px`;
+  canvas.style.top = `${Math.round(((wh - f.ch) / 2) * dpr) / dpr}px`;
   canvas.style.transform = rot ? 'rotate(90deg)' : '';
   qualityPolicy.configure(qualityContext(), performance.now());
 }

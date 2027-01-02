@@ -76,9 +76,15 @@ test('планшет 4:3: кадр выше 16:9 и закрывает экра�
     const w=window as unknown as {__dev:{state():{room:string;scene:string;fading:boolean}};__game:{scene:{cam:{x:number;y:number;boundsW:number;boundsH:number;viewW:number;viewH:number;zoom:number;minX:number;maxX:number;minY:number;maxY:number}}}};
     const c=w.__game.scene.cam;return {state:w.__dev.state(),x:c.x,y:c.y,boundsW:c.boundsW,boundsH:c.boundsH,viewW:c.viewW,viewH:c.viewH,zoom:c.zoom,minX:c.minX,maxX:c.maxX,minY:c.minY,maxY:c.maxY};
   });
-  await expect.poll(cam,{timeout:30000}).toMatchObject({state:{room:'c_antenna',scene:'Play',fading:false},boundsW:480,boundsH:272,y:0,minY:0,maxY:0});
+  await expect.poll(cam,{timeout:30000}).toMatchObject({state:{room:'c_antenna',scene:'Play',fading:false},boundsW:480,boundsH:272,minY:0});
   const c=await cam();
-  expect(c.zoom).toBeCloseTo(360/272);
+  // Увеличение — ближайшее сверху, при котором пиксель мира занимает целое число пикселей холста.
+  const s=await page.evaluate(()=>(document.getElementById('game') as HTMLCanvasElement).width)/v.w;
+  expect(c.zoom).toBeGreaterThanOrEqual(360/272-1e-9);
+  expect(c.zoom).toBeLessThanOrEqual(360/272*1.1);
+  expect(c.zoom*s).toBeCloseTo(Math.round(c.zoom*s),6);
+  expect(c.y).toBeGreaterThanOrEqual(c.minY);
+  expect(c.y).toBeLessThanOrEqual(c.maxY);
   expect(c.viewW*c.zoom).toBeCloseTo(v.w);
   expect(c.viewH*c.zoom).toBeCloseTo(v.h);
   expect(c.x).toBeGreaterThanOrEqual(c.minX);

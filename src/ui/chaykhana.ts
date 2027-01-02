@@ -84,11 +84,11 @@ export class ChaykhanaMenu implements Modal {
       const labels={Амулеты:words.amulets,'Отдохнуть ещё':words.stay,'В путь':words.travel,Встать:words.stand};
       const b=teaMenuBox(items.length);
       drawPanel(ctx,b.x,b.y,b.w,b.h,{style:'glass',accent:K.gold,flat:true});
-      drawText(ctx,camp?.title??({ru:'Чайхана',tg:'Чойхона',en:'Teahouse'}[lang]),b.x+14,b.y+10,{color:K.sel,scale:1.9});
+      drawText(ctx,camp?.title??({ru:'Чайхана',tg:'Чойхона',en:'Teahouse'}[lang]),b.x+14,b.y+10,{color:K.sel,scale:1.5});
       const cs=String(p.save.coins);
       drawIcon(ctx,'coin',b.x+b.w-24-textWidth(cs,1.4),b.y+20);
-      drawText(ctx,cs,b.x+b.w-12,b.y+12,{align:'right',color:K.coin,scale:1.4});
-      items.forEach((it,i)=>drawTeaPhoneRow(ctx,teaMenuRow(items.length,i),i,labels[it as keyof typeof labels]??it,i===this.sel,{icon:ICONS[it],desiredScale:1.9}));
+      drawText(ctx,cs,b.x+b.w-12,b.y+12,{align:'right',color:K.coin,scale:1.34});
+      items.forEach((it,i)=>drawTeaPhoneRow(ctx,teaMenuRow(items.length,i),i,labels[it as keyof typeof labels]??it,i===this.sel,{icon:ICONS[it],desiredScale:1.5}));
       return;
     }
     const w = 150;

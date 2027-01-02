@@ -11,7 +11,6 @@ import { fillFrame } from './viewframe';
 import { IntroArt, ramp } from './prologue-art';
 import { expedition } from '../world/expedition-mode';
 import { expeditionCueAt, LINE_FOUR_CUT, type FilmCue } from './prologue-cues';
-import { phoneUI } from './phone-menu';
 
 const END = expedition ? 2590 : 2340;
 const lineCuts = LINE_FOUR_CUT;
@@ -214,7 +213,7 @@ export class Prologue implements Scene {
       const text = language === 0 ? cue[3] : language === 1 ? cue[4] : cue[5];
       // An electrical label, not a revealed speaker name. It stays readable in monochrome or silence.
       const tagW = cue[2] === 'caller' ? 30 : 0;
-      const scale = phoneUI() ? 1.5 : 1.25;
+      const scale = 1.25;
       const padding = 18;
       const lines = wrapText(text, (Math.min(414, right - left) - padding - tagW) / scale);
       const textW = Math.ceil(Math.max(...lines.map((s) => textWidth(s, scale))));

@@ -88,7 +88,7 @@ export class AuthoredCaveChock extends Entity {
     }
     if(!this.beside(p)) return;
     const copy=COPY[p.game.settings.lang];
-    if(done) promptLabel(p,x+8,y-15,copy.marks,p.game.input.device==='touch'?null:'↑');
+    if(done) promptLabel(p,x+8,y-15,copy.marks,p.game.input.device==='touch'?null:'↑',1,true);
     else if(routeGuidanceMode(p.save.routeGuidance)!=='explore')
       promptLabel(p,x+8,y-15,copy.wedge,null);
   }

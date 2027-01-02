@@ -14,7 +14,7 @@ import { touchLabels,touchLocale } from './touch-labels';
 import { drawText, textWidth } from '../gfx/font';
 import { makeCanvas } from '../gfx/canvas';
 import { HD } from '../gfx/hd';
-import { hitTap, tapItems, tapPlan } from './taps';
+import { hitPrompt, hitTap, tapItems, tapPlan } from './taps';
 import { toView } from './screen';
 import { reserve } from './layout';
 
@@ -457,8 +457,9 @@ export class TouchControls {
       if (e.pointerType === 'mouse') return mouse(e);
       cancelledLightPointers.delete(e.pointerId);
       const p = pos(e);
-      // меню: касание по пункту — перейти к нему и выбрать
-      const item = this.menuMode() ? hitTap(p.x + FRAME.il, p.y + FRAME.it) : undefined;
+      // меню: касание по пункту — перейти к нему и выбрать. Видимый круг «назад» важнее каймы пункта под ним
+      const menu = this.menuMode();
+      const item = menu && !hitButton(this.buttons(), p.x, p.y, 0) ? hitTap(p.x + FRAME.il, p.y + FRAME.it) : undefined;
       if (item) {
         e.preventDefault();
         const inp = this.game.input;
@@ -479,6 +480,10 @@ export class TouchControls {
       } else if (this.menuMode() || this.advanceMode()) {
         // мимо пунктов меню — ничего, чтобы случайно не выбрать; экран без пунктов и диалог — «дальше»
         if (tapItems().length === 0) this.held.set(e.pointerId, { id: 'tap', label: '', bits: BIT.confirm, x: p.x, y: p.y, r: 0, color: '' });
+      } else if (hitPrompt(p.x, p.y)) {
+        // подпись «Говорить», «Читать»… — нажать прямо на неё
+        if (this.game.input.queue.length === 0) this.game.input.queue.push(BIT.up, 0);
+        if (this.game.settings.vibrate) navigator.vibrate?.(8);
       } else if (p.x < VIEW_W * 0.45 && !this.stick) {
         this.stick = { id: e.pointerId, ox: p.x, oy: p.y, x: p.x, y: p.y };
       } else {
@@ -565,7 +570,8 @@ export class TouchControls {
   private sync(): void {
     let m = 0;
     for (const b of this.held.values()) m |= b.bits;
-    const s = this.stick;
+    // палец остался на стике, а сверху открылось меню: стик не листает пункты вместе с касаниями
+    const s = this.menuMode() || this.advanceMode() ? null : this.stick;
     if (s) {
       const dx = s.x - s.ox;
       const dy = s.y - s.oy;

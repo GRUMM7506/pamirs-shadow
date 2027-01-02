@@ -71,7 +71,7 @@ export class WaterGaugeRope extends Entity {
     c.fillRect(x+6,y-(raised?52:30),8,4);
     c.fillStyle='#c7a183';c.fillRect(x+7,y+1,5,4);
     if (!raised && this.beside(p)) {
-      promptLabel(p,x+8,y-17,COPY[p.game.settings.lang][0],p.game.input.device==='touch'?null:'↑');
+      promptLabel(p,x+8,y-17,COPY[p.game.settings.lang][0],p.game.input.device==='touch'?null:'↑',1,true);
     }
   }
 }

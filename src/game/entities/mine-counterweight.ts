@@ -82,7 +82,7 @@ export class MineCounterweight extends Entity {
     const dock=this.localDock(p),rider=this.canRide(p);
     if(!rider&&(dock===null||this.y===dock*TILE))return;
     const lang=p.game.settings.lang,caption=rider?(lang==='tg'?'Рафтан':lang==='en'?'Ride':'Ехать'):(lang==='tg'?'Қафасро ҷеғ зан':lang==='en'?'Call cage':'Позвать клеть');
-    promptLabel(p,p.player.cx-this.x+x,p.player.y-this.y+y-8,caption,p.game.input.device==='touch'?null:'↑');
+    promptLabel(p,p.player.cx-this.x+x,p.player.y-this.y+y-8,caption,p.game.input.device==='touch'?null:'↑',1,true);
   }
 }
 

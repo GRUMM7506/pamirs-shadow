@@ -45,12 +45,13 @@ export class DialogModal implements Modal {
   /** Окно наверху: внизу оно закрыло бы героя и собеседника. Решается один раз на разговор. */
   private top: boolean | null = null;
   lines: string[][] = [];
-  private readonly textScale = phoneUI() ? 1.5 : 1;
+  /** Телефон: окно всегда наверху — внизу пальцы, пол и сам герой. */
+  private readonly phone = phoneUI();
   constructor(
     readonly script: Line[],
     readonly onEnd?: (p: Play) => void,
   ) {
-    this.lines = script.map((l) => wrapText(l.text, (VIEW_W - 120) / this.textScale));
+    this.lines = script.map((l) => wrapText(l.text, VIEW_W - 120));
   }
   update(p: Play): void {
     this.t++;
@@ -90,10 +91,11 @@ export class DialogModal implements Modal {
     // окно рисуется в опорном кадре 480×270, а камера считает от края видимого: на широком или высоком экране — со сдвигом
     const speaker = other ? other.x + other.w / 2 : pl.x + pl.body.w / 2;
     const speakX = (speaker - p.cam.x) * p.cam.zoom - FRAME.ox;
-    const lineH = Math.ceil(11 * this.textScale);
+    const lineH = 11;
     const h = Math.max(60, lines.length * lineH + 24);
     const w = VIEW_W - 24;
     const x = 12;
+    if (this.phone) this.top = true;
     if (this.top === null) {
       // окно не должно закрыть ни героя, ни кого-то из говорящих в этом разговоре
       let top = pl.y;
@@ -109,7 +111,7 @@ export class DialogModal implements Modal {
     }
     const k = Math.min(1, this.age / 10);
     const slide = Math.round((1 - k) * (1 - k) * 8) * (this.top ? -1 : 1);
-    const y = (this.top ? 14 : VIEW_H - h - 10) + slide;
+    const y = (this.top ? Math.max(14, 10 + FRAME.it - FRAME.oy) : VIEW_H - h - 10) + slide;
     const a0 = ctx.globalAlpha;
     ctx.globalAlpha = k;
     drawFrame(ctx, x, y, w, h);
@@ -178,8 +180,8 @@ export class DialogModal implements Modal {
     let left = Math.floor(this.shown);
     for (let k2 = 0; k2 < lines.length && left > 0; k2++) {
       const l = lines[k2]!;
-      if (left >= l.length && this.textScale === 1) drawCached(ctx, l, tx0, ty + k2 * lineH, { color: UI.text });
-      else drawText(ctx, l.slice(0, left), tx0, ty + k2 * lineH, { color: UI.text, scale: this.textScale });
+      if (left >= l.length) drawCached(ctx, l, tx0, ty + k2 * lineH, { color: UI.text });
+      else drawText(ctx, l.slice(0, left), tx0, ty + k2 * lineH, { color: UI.text });
       left -= l.length + 1;
     }
     const total = lines.join(' ').length;

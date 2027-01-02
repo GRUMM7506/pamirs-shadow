@@ -562,7 +562,7 @@ export class MapView implements Modal {
     // о тайных ходах легенда молчит, пока не найден первый
     if (Object.keys(p.save.flags).some((k) => k.startsWith('pass:'))) items.push([MAP_SECRET, 'тайный ход']);
     // в одну строку или в две — сколько влезет
-    const sc=phoneUI()?1.3:1, lineH=phoneUI()?15:12;
+    const sc=1, lineH=12;
     const iw = (l: string): number => 13 + textWidth(l,sc) + 8;
     const rows: (typeof items)[] = [[]];
     let acc = 0;
@@ -604,7 +604,7 @@ export class MapView implements Modal {
       ctx.strokeStyle = sel ? K.sel : '#8a7aa8';
       ctx.lineWidth = 1;
       ctx.stroke();
-      drawText(ctx, label, x, y - (phone?7:5), { scale:phone?1.4:1, align: 'center', color: sel ? K.sel : '#c8bfd8', shadow: null });
+      drawText(ctx, label, x, y - (phone?7:5), { scale:phone?1.34:1, align: 'center', color: sel ? K.sel : '#c8bfd8', shadow: null });
       ctx.globalAlpha = 1;
       addTap({ x0: x - radius-1, x1: x + radius+1, y0: y - radius-1, y1: y + radius+1, ax: x, ay: y, sel, noConfirm: !sel });
     };

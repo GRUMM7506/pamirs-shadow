@@ -22,7 +22,7 @@ export const TEA_TRAVEL_ROWS=8;
 export function teaTravelRow(index:number):TeaRow {
   return {x:239,y:37+index*23,w:215,h:23};
 }
-export function teaTextScale(text:string,width:number,desired=1.6):number {
+export function teaTextScale(text:string,width:number,desired=1.34):number {
   return Math.min(desired,width/Math.max(1,textWidth(text)));
 }
 export function drawTeaPhoneRow(ctx:CanvasRenderingContext2D,b:TeaRow,index:number,label:string,selected:boolean,o:{
@@ -37,9 +37,9 @@ export function drawTeaPhoneRow(ctx:CanvasRenderingContext2D,b:TeaRow,index:numb
   if(selected){ctx.fillStyle=K.goldL;ctx.fillRect(x,y+4,2,h-8);}
   const inset=o.icon?25:10;
   if(o.icon)drawIcon(ctx,o.icon,x+13,y+h/2,o.accent?{t:o.accent,T:o.accent}:undefined);
-  const suffixW=o.suffix?textWidth(o.suffix,1.2)+16:0;
-  const scale=teaTextScale(label,w-inset-suffixW-8,o.desiredScale??1.6);
+  const suffixW=o.suffix?textWidth(o.suffix)+16:0;
+  const scale=teaTextScale(label,w-inset-suffixW-8,o.desiredScale??1.34);
   drawText(ctx,label,x+inset,y+(h-11*scale)/2,{color:o.disabled?K.dim:selected?K.sel:o.color??K.text,scale});
-  if(o.suffix)drawText(ctx,o.suffix,x+w-7,y+(h-13.2)/2,{color:o.suffixColor??K.dim,scale:1.2,align:'right'});
+  if(o.suffix)drawText(ctx,o.suffix,x+w-7,y+(h-11)/2,{color:o.suffixColor??K.dim,align:'right'});
   addTap({x0:x,x1:x+w,y0:y,y1:y+h,ax:0,ay:index,sel:selected,preciseY:true,twoStep:o.twoStep});
 }
