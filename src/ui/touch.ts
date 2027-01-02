@@ -303,6 +303,8 @@ export class TouchControls {
   private veil = new Map<string, number>();
   private stick: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
   private held = new Map<number, Btn>();
+  /** Палец лёг на подпись над предметом. */
+  private promptTap: { id: number; x: number; y: number; at: number } | null = null;
   /** Когда кнопку нажали (для кольца-отклика) — по настоящему времени. */
   private pressAt = new Map<string, number>();
   private cache: Btn[] = [];
@@ -474,6 +476,8 @@ export class TouchControls {
       this.active = true;
       this.game.input.setDevice('touch');
       const hit = hitButton(this.buttons(), p.x, p.y, 6);
+      // подпись «Поговорить», «Читать»…: короткое касание — действие, а если палец поехал — это обычный стик
+      if (!hit && !this.menuMode() && !this.advanceMode() && hitPrompt(p.x, p.y)) this.promptTap = { id: e.pointerId, x: p.x, y: p.y, at: performance.now() };
       if (hit) {
         this.held.set(e.pointerId, hit);
         this.pressAt.set(hit.id, performance.now());
@@ -481,10 +485,6 @@ export class TouchControls {
       } else if (this.menuMode() || this.advanceMode()) {
         // мимо пунктов меню — ничего, чтобы случайно не выбрать; экран без пунктов и диалог — «дальше»
         if (tapItems().length === 0) this.held.set(e.pointerId, { id: 'tap', label: '', bits: BIT.confirm, x: p.x, y: p.y, r: 0, color: '' });
-      } else if (hitPrompt(p.x, p.y)) {
-        // подпись «Говорить», «Читать»… — нажать прямо на неё
-        if (this.game.input.queue.length === 0) this.game.input.queue.push(BIT.up, 0);
-        if (this.game.settings.vibrate) navigator.vibrate?.(8);
       } else if (p.x < VIEW_W * 0.45 && !this.stick) {
         this.stick = { id: e.pointerId, ox: p.x, oy: p.y, x: p.x, y: p.y };
       } else {
@@ -528,6 +528,16 @@ export class TouchControls {
     const up = (e: PointerEvent): void => {
       if (e.pointerType === 'mouse') return mouse(e);
       if (this.stick?.id === e.pointerId) this.stick = null;
+      const tap = this.promptTap;
+      if (tap?.id === e.pointerId) {
+        this.promptTap = null;
+        const q = pos(e);
+        const still = Math.hypot(q.x - tap.x, q.y - tap.y) < 7 && performance.now() - tap.at < 400;
+        if (still && e.type === 'pointerup' && !this.menuMode() && this.game.input.queue.length === 0) {
+          this.game.input.queue.push(BIT.up, 0);
+          if (this.game.settings.vibrate) navigator.vibrate?.(8);
+        }
+      }
       const light=this.held.get(e.pointerId)?.id==='light';
       const cancelled=cancelledLightPointers.delete(e.pointerId);
       this.held.delete(e.pointerId);

@@ -81,6 +81,6 @@ export class PostBasketLever extends Entity {
     c.moveTo(x+5,y+13);c.lineTo(x+12,y+(open?13:5));c.stroke();
     if(!open&&this.beside(p)&&this.delivered(p))promptLabel(p,x+8,y-17,
       {ru:'Снять задвижку',tg:'Зулфинро кушоед',en:'Release the latch'}[p.game.settings.lang],
-      p.game.input.device==='touch'?null:'↑',1,true);
+      p.game.input.device==='touch'?null:'↑');
   }
 }

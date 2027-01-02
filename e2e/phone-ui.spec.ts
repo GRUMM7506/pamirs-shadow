@@ -103,14 +103,24 @@ test.describe('телефон 1080p', () => {
     });
     expect(moved.top).toBeGreaterThan(2000);
     expect(moved.low).toBeLessThan(moved.top / 2);
-    // герой прямо на плашке: кадр рисуется без ошибок и его видно
-    await page.evaluate(() => {
+    // герой прямо на плашке: он поверх неё, а не под ней
+    const seen = await page.evaluate(() => {
       const w = window as unknown as Probe, p = w.__game.scene, v = w.__view();
-      const q = p.player as unknown as { x: number; y: number; prevX: number; prevY: number };
-      q.x = q.prevX = p.cam.x + v.w / 2 / p.cam.zoom;
-      q.y = q.prevY = p.cam.y + 14 / p.cam.zoom;
-      w.__game.render(1);
+      const q = p.player as unknown as { body: { x: number; y: number }; prevX: number; prevY: number };
+      const canvas = document.getElementById('game') as HTMLCanvasElement, s = canvas.width / v.w, z = p.cam.zoom;
+      const at = (x: number): Uint8ClampedArray => {
+        q.body.x = q.prevX = p.cam.x + x / z;
+        q.body.y = q.prevY = p.cam.y + 12 / z;
+        for (let i = 0; i < 40; i++) w.__game.render(1); // плашка успевает сменить яркость
+        return canvas.getContext('2d')!.getImageData((v.w / 2 - 14) * s, 8 * s, 40 * s, 24 * s).data;
+      };
+      const away = at(v.w / 2 - 70), here = at(v.w / 2);
+      let n = 0;
+      for (let i = 0; i < away.length; i += 4) if (Math.abs(away[i]! - here[i]!) + Math.abs(away[i + 1]! - here[i + 1]!) + Math.abs(away[i + 2]! - here[i + 2]!) > 60) n++;
+      return n / (s * s);
     });
+    // герой около 12×24 пикселей мира; под плашкой от него осталось бы только пятно в щелях текста
+    expect(seen).toBeGreaterThan(150);
     if (!process.env.NO_SHOTS) await page.screenshot({ path: info.outputPath('hint-behind-hero.png') });
     expect(errors).toEqual([]);
   });

@@ -86,9 +86,9 @@ function keycap(c: CanvasRenderingContext2D, x: number, y: number, glyph: string
 /**
  * «↑ Действие» над предметом. cx — центр, y — верх подписи (экранные координаты).
  * key — глиф клавиши (на таче — null: там кнопки «вверх» нет, есть стик).
- * act — действие «вверх»: на таче подпись сама служит кнопкой.
+ * На таче подпись сама служит кнопкой: короткое касание — то же «вверх».
  */
-export function promptLabel(p: Play, cx: number, y: number, text: string, key: string | null, alpha = 1, act = false): void {
+export function promptLabel(p: Play, cx: number, y: number, text: string, key: string | null, alpha = 1): void {
   if (alpha < 0.03) return;
   p.label((c) => {
     hudLayout(p);
@@ -104,7 +104,7 @@ export function promptLabel(p: Play, cx: number, y: number, text: string, key: s
     reserve(pos.x, pos.y, w, h + 3);
     const x = Math.round(t.x);
     const yy = Math.round(t.y);
-    if (act && alpha > 0.5) addPrompt(x, yy, w, h);
+    if (alpha > 0.5) addPrompt(x, yy, w, h);
     c.globalAlpha = alpha;
     plate(c, x, yy, w, h, EDGE);
     if (!moved) tail(c, cx, x, yy + h, w, EDGE);

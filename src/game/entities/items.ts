@@ -41,7 +41,7 @@ export function itemKey(p: Play, x: number, y: number, kind: string): string {
 
 /** Подпись «↑ Действие» над объектом: рисует и раскладывает её src/ui/labels.ts. */
 export function prompt(p: Play, x: number, y: number, text: string): void {
-  promptLabel(p, x, y, text, p.game.input.device === 'touch' ? null : '↑', 1, true);
+  promptLabel(p, x, y, text, p.game.input.device === 'touch' ? null : '↑');
 }
 
 /** Стрелка-указатель 7×8, по умолчанию смотрит вниз. */
