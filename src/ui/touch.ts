@@ -457,9 +457,10 @@ export class TouchControls {
       if (e.pointerType === 'mouse') return mouse(e);
       cancelledLightPointers.delete(e.pointerId);
       const p = pos(e);
-      // меню: касание по пункту — перейти к нему и выбрать. Видимый круг «назад» важнее каймы пункта под ним
-      const menu = this.menuMode();
-      const item = menu && !hitButton(this.buttons(), p.x, p.y, 0) ? hitTap(p.x + FRAME.il, p.y + FRAME.it) : undefined;
+      // меню: касание по пункту — перейти к нему и выбрать
+      let item = this.menuMode() ? hitTap(p.x + FRAME.il, p.y + FRAME.it) : undefined;
+      // видимый круг «назад» важнее вкладки, на угол которой он заходит
+      if (item && hitButton(this.buttons(), p.x, p.y, 0)) item = undefined;
       if (item) {
         e.preventDefault();
         const inp = this.game.input;

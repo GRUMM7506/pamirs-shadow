@@ -33,7 +33,7 @@ test('автоматизация явно блокирует авто, не вы
 });
 
 test('старый desktop cap4 не поднимает телефон выше автоматического cap3', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 2, hasTouch: true });
+  const context = await browser.newContext({ viewport: { width: 768, height: 432 }, deviceScaleFactor: 2, hasTouch: true });
   const page = await context.newPage();
   await page.addInitScript(() => {
     localStorage.setItem('pamir_shadow_settings', JSON.stringify({ quality: 0 }));
@@ -42,5 +42,10 @@ test('старый desktop cap4 не поднимает телефон выше 
   const s = await ready(page);
   expect(s.hd).toMatchObject({ scale: 3, cap: 3, forced: false, lite: false });
   expect(s.quality).toMatchObject({ mode: 'auto', baseCap: 3, maxScale: 3, adaptiveCap: 3, blockedReason: 'webdriver' });
+  // Экран 1080p: на логический пиксель ровно четыре настоящих — рисуем 1:1, а не растягиваем 3×.
+  await page.setViewportSize({ width: 960, height: 540 });
+  const sharp = await ready(page);
+  expect(sharp.hd).toMatchObject({ scale: 4, cap: 4, forced: false, lite: false });
+  expect(sharp.quality).toMatchObject({ mode: 'auto', baseCap: 4, maxScale: 4, adaptiveCap: 4 });
   await context.close();
 });
