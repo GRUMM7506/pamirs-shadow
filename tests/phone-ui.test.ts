@@ -3,6 +3,7 @@ import { setView, SAFE_H, SAFE_W } from '../src/config';
 import { Camera } from '../src/engine/camera';
 import { crispText, crispZoom, HD, snap } from '../src/gfx/hd';
 import { overlap } from '../src/ui/layout';
+import { fitScreen } from '../src/ui/screen';
 import { addPrompt, addTap, beginTapFrame, dropTaps, hitPrompt, hitTap, tapPlan, type TapItem } from '../src/ui/taps';
 import { fitTopToast } from '../src/ui/toastfit';
 
@@ -89,6 +90,10 @@ describe('чёткость: пиксель мира и буквы — целое
     HD.s = 4;
     cam.fit();
     expect(cam.zoom).toBe(1.25);
+  });
+  it('экран «почти 16:9» не растягивает мир на доли процента', () => {
+    expect(fitScreen(667, 375, 2, false, true)).toMatchObject({ w: 480, h: 270 });
+    expect(fitScreen(832, 384, 2.8125, false, true)).toMatchObject({ w: 586, h: 270 });
   });
   it('шрифт и сетка мира', () => {
     HD.s = 4;

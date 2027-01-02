@@ -32,6 +32,9 @@ export function fitScreen(ww: number, wh: number, dpr: number, rot: boolean, ada
     // чётная добавка — опорный кадр остаётся ровно по центру; округление вверх — без щелей по краям
     w = Math.min(VIEW_MAX_W, UI_W + 2 * Math.ceil(((sw * dpr) / fit - UI_W) / 2 - 0.01));
     h = Math.min(VIEW_MAX_H, UI_H + 2 * Math.ceil(((sh * dpr) / fit - UI_H) / 2 - 0.01));
+    // «почти 16:9» (667×375): ради полоски в пиксель-другой мир пришлось бы растянуть в 1,004 раза и смазать
+    if (w - UI_W <= 4) w = UI_W;
+    if (h - UI_H <= 4) h = UI_H;
   }
   return { w, h, fit, cw: (w * fit) / dpr, ch: (h * fit) / dpr, rot };
 }
