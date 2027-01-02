@@ -56,7 +56,7 @@ export class ShelterRibbons extends Entity {
       ribbon();c.strokeStyle=col;c.lineWidth=2;ribbon();
       c.fillStyle='#d0c7a5';c.fillRect(x0-1,y0,2,1);
     }
-    if(this.beside(p)&&!this.unfolded)promptLabel(p,x+8,y-35,COPY[p.game.settings.lang][0],p.game.input.device==='touch'?null:'↑',1,true);
+    if(this.beside(p)&&!this.unfolded)promptLabel(p,x+8,y-35,COPY[p.game.settings.lang][0],p.game.input.device==='touch'?null:'↑');
   }
 }
 

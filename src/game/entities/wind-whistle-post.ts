@@ -62,7 +62,7 @@ export class WindWhistlePost extends Entity {
       c.fillStyle='#544c4a';c.fillRect(xx,y-11+dy,4,3);
       c.fillStyle='#cfb07b';c.fillRect(xx,y-23,1,9+dy);
     }
-    if(this.beside(p)&&this.age<0)promptLabel(p,x+8,y-36,COPY[p.game.settings.lang][0],p.game.input.device==='touch'?null:'↑',1,true);
+    if(this.beside(p)&&this.age<0)promptLabel(p,x+8,y-36,COPY[p.game.settings.lang][0],p.game.input.device==='touch'?null:'↑');
   }
 }
 
