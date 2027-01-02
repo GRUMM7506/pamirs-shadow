@@ -14,7 +14,8 @@ async function measure(page: Page) {
     const old=ctx.fillRect, frame=w.__view(), hd=canvas.width/frame.w;
     const plates:{x:number;y:number;w:number;h:number}[]=[];
     ctx.fillRect=function(x,y,width,height){
-      if(this.fillStyle==='rgba(10, 6, 20, 0.92)'){
+      // компьютер и планшет — плотная плашка внизу, телефон — полупрозрачная наверху
+      if(this.fillStyle==='rgba(10, 6, 20, 0.92)'||this.fillStyle==='rgba(10, 6, 20, 0.6)'){
         const m=this.getTransform();
         plates.push({x:(m.e+x*m.a)/hd-frame.il,y:(m.f+y*m.d)/hd-frame.it,w:width*m.a/hd,h:height*m.d/hd});
       }
@@ -33,6 +34,7 @@ async function measure(page: Page) {
 for (const [lang, viewport] of [
   ['ru',{width:844,height:390}],['tg',{width:390,height:844}],['en',{width:1024,height:768}],
 ] as const) {
+  const phone=Math.min(viewport.width,viewport.height)<=600;
   test.describe('нижняя подсказка '+lang,()=>{
     test.use({viewport,hasTouch:true,isMobile:true});
     test('actual roof lesson survives touch, remains clear of buttons and hides behind pause',async({page},info)=>{
@@ -70,7 +72,9 @@ for (const [lang, viewport] of [
       const result=await measure(page), card=result.card!;
       expect(result.device).toBe('touch');
       expect(card).toBeTruthy();
-      expect(card.bottom).toBeGreaterThan(result.frame.h*.58);
+      // Автор попросил убрать подсказки на телефоне из-под рук: там они в верхней полосе.
+      if(phone){expect(card.y).toBeGreaterThanOrEqual(3);expect(card.bottom).toBeLessThan(result.frame.h*.5);}
+      else expect(card.bottom).toBeGreaterThan(result.frame.h*.58);
       expect(card.x).toBeGreaterThanOrEqual(3);
       expect(card.right).toBeLessThanOrEqual(result.frame.w-result.frame.il-result.frame.ir-3);
       expect(card.bottom).toBeLessThanOrEqual(result.frame.h-result.frame.it-result.frame.ib-3);

@@ -81,28 +81,32 @@ test.describe('телефон 1080p', () => {
   test('подсказка наверху; герой в прыжке проходит перед ней', async ({ page }, info) => {
     const errors = await open(page, 'room=c_roof&ab=dash');
     await tap(page, 300, 120);
-    const moved = await page.evaluate(() => {
+    const plate = await page.evaluate(() => {
       const w = window as unknown as Probe, p = w.__game.scene, v = w.__view();
       (window as unknown as { __loop: { stop(): void } }).__loop.stop();
-      const canvas = document.getElementById('game') as HTMLCanvasElement, s = canvas.width / v.w;
-      const g = canvas.getContext('2d')!;
-      const pixels = (y: number, h: number): Uint8ClampedArray => g.getImageData(0, y * s, canvas.width, h * s).data;
-      const diff = (a: Uint8ClampedArray, b: Uint8ClampedArray): number => {
-        let n = 0;
-        for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i]! - b[i]!) + Math.abs(a[i + 1]! - b[i + 1]!) + Math.abs(a[i + 2]! - b[i + 2]!) > 60) n++;
-        return n;
-      };
-      // верх — под плашку, низ — чтобы убедиться, что там её больше нет
-      w.__game.render(1);
-      const top = pixels(0, v.h / 2), low = pixels(v.h / 2, v.h / 2);
+      const canvas = document.getElementById('game') as HTMLCanvasElement, s = canvas.width / v.w, g = canvas.getContext('2d')!;
       p.toastMsg('Замах: держи Удар и отпусти');
       const game = w.__game as unknown as { update(): void };
       for (let i = 0; i < 14; i++) game.update();
-      w.__game.render(1);
-      return { top: diff(top, pixels(0, v.h / 2)), low: diff(low, pixels(v.h / 2, v.h / 2)) };
+      // где на самом деле нарисована полупрозрачная плашка
+      const old = g.fillRect, rows: number[] = [];
+      g.fillRect = function (x, y, width, height) {
+        if (this.fillStyle === 'rgba(10, 6, 20, 0.6)') {
+          const m = this.getTransform();
+          rows.push((m.f + y * m.d) / s, (m.f + (y + height) * m.d) / s);
+        }
+        old.call(this, x, y, width, height);
+      };
+      try {
+        w.__game.render(1);
+      } finally {
+        g.fillRect = old;
+      }
+      return { n: rows.length, top: Math.min(...rows), bottom: Math.max(...rows), h: v.h };
     });
-    expect(moved.top).toBeGreaterThan(2000);
-    expect(moved.low).toBeLessThan(moved.top / 2);
+    expect(plate.n).toBeGreaterThan(0);
+    expect(plate.top).toBeGreaterThanOrEqual(3);
+    expect(plate.bottom).toBeLessThan(plate.h / 2);
     // герой прямо на плашке: он поверх неё, а не под ней
     const seen = await page.evaluate(() => {
       const w = window as unknown as Probe, p = w.__game.scene, v = w.__view();
