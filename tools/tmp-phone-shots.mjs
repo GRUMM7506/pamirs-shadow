@@ -1,3 +1,4 @@
+/* eslint-disable */
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 const dir = process.argv[2];
@@ -15,7 +16,12 @@ for (const [name, [width, height, dpr]] of Object.entries(PHONES)) {
     await page.touchscreen.tap(width / 2, height / 2);
     await page.waitForTimeout(600);
   };
-  const shot = async (n) => { await page.screenshot({ path: `${dir}/${name}-${n}.png` }); };
+  const emit = (n, b) => { const t = b.toString('base64'); for (let i = 0; i < t.length; i += 6000) console.log('IMG ' + n + ' ' + t.slice(i, i + 6000)); };
+  const shot = async (n) => {
+    emit(`${name}-${n}`, await page.screenshot({ type: 'jpeg', quality: 72, scale: 'css' }));
+    // кусок в настоящих пикселях экрана — видно чёткость
+    if (name === 's26' && /^(1|3|5)/.test(n)) emit(`${name}-${n}-crop`, await page.screenshot({ type: 'png', clip: n[0] === '5' ? { x: 80, y: 0, width: 300, height: 120 } : { x: 300, y: n[0] === '3' ? 0 : 150, width: 220, height: 140 } }));
+  };
   const ev = (s) => page.evaluate(s);
   try {
     await go('room=c_antenna&ab=dash,light');
