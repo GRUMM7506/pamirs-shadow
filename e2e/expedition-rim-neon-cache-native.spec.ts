@@ -121,10 +121,10 @@ async function labels(j:TrackNative,lang:'en'|'ru'|'tg',paid:boolean,combined=fa
  const mobile=await j.page.evaluate(()=>matchMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px)').matches);
  const tabY=mobile?27:28;
  if(!paid){expect(w.some(r=>r.text===title)).toBe(false);expect(w.some(r=>r.text===tab&&r.y===tabY)).toBe(combined);return;}
- // Six tab cells, the authorized phone layout adds 1.4x (as space allows)
- // and raises the label 1px. Assert the live atlas destination against
+ // Six tab cells, the phone layout keeps the 1x glyph (author asked for a
+ // smaller phone font, 2 Jan 2027) and raises the label 1px. Assert the live atlas destination against
  // that exact layout and the old panel-boundary/expected-text contract.
- const step=440/6,cx=Math.round(20+step*5.5),scale=mobile?Math.min(1.4,(step-13-4)/textWidth(tab)):1;
+ const step=440/6,cx=Math.round(20+step*5.5),scale=mobile?Math.min(1,(step-13-4)/textWidth(tab)):1;
  const tabX=Math.round(cx-(textWidth(tab,scale)+13)/2+13);
  const ink=w.filter(r=>r.text===tab&&r.y===tabY&&r.x>=386&&r.x+textWidth(tab,r.scale)<=460&&Math.abs(r.scale-scale)<1e-6&&r.x===tabX);
  expect(ink,JSON.stringify(w)).toHaveLength(1);

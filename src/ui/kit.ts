@@ -407,7 +407,7 @@ export function drawTabs(ctx: CanvasRenderingContext2D, labels: readonly string[
     out.push(cx);
     const on = i === sel;
     const label = labels[i]!;
-    const phone=phoneUI(), sc=phone?Math.min(1.1,(step-(icons?13:0)-4)/Math.max(1,textWidth(label))):1;
+    const phone=phoneUI(), sc=phone?Math.min(1,(step-(icons?13:0)-4)/Math.max(1,textWidth(label))):1;
     const tw = textWidth(label,sc) + (icons ? 13 : 0);
     if (on) {
       const gx = glide('tabs', cx);
