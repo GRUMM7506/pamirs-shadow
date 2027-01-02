@@ -55,7 +55,7 @@ export class BeachSafety extends Entity {
       c.beginPath();c.ellipse(x+23,y+8,7,4,0,0,2*Math.PI);c.stroke();
       c.beginPath();c.ellipse(x+23,y+8,4,2,0,0,2*Math.PI);c.stroke();
     }
-    if(!fixed&&this.beside(p))promptLabel(p,x+8,y-18,COPY[p.game.settings.lang][0],p.game.input.device==='touch'?null:'↑',1,true);
+    if(!fixed&&this.beside(p))promptLabel(p,x+8,y-18,COPY[p.game.settings.lang][0],p.game.input.device==='touch'?null:'↑');
   }
 }
 
