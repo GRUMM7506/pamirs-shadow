@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        side: [before, after]
+        side: [after]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -19,4 +19,4 @@ jobs:
         with: {node-version: 24, cache: npm}
       - run: npm ci
       - run: npm run build
-      - run: npx playwright test e2e/expedition-water-gauge.spec.ts:2783 e2e/expedition-conversation-memory.spec.ts:66 e2e/expedition-old-waterline-native.spec.ts:41 e2e/expedition-rafik-letters-dialogue.spec.ts:121 --repeat-each=12 --workers=2
+      - run: npx playwright test e2e/phone-ui.spec.ts e2e/tutorial-bottom.spec.ts e2e/expedition-rim-neon-cache-native.spec.ts e2e/mobile-controls.spec.ts e2e/screen.spec.ts --repeat-each=2 --workers=3
